@@ -44,7 +44,11 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     CC0-Paketen von OpenGameArt (Kenney, artisticdude, rubberduck), zusammen ca. 200 KB, dazu Donner und Alarm synthetisch.
     Atmosphären werden mit der Web Audio API erzeugt (keine Dateien). Alle Quellen in `audio/QUELLEN.md`.
     Kenney.nl selbst blockiert automatische Downloads; dessen RPG-Paket kam vom Spiegel auf OpenGameArt.
-    Noch nicht umgesetzt aus dem Konzept: eigene Dateien hochladen, Szenen-Voreinstellungen, Stimmungswechsel durch die KI-SL.
+11. **Klangkulisse komplett:** 9 fertige Szenen plus eigene (Musik + Atmosphären), eigene Klangdateien als Musik oder Effekt
+    (Blob in IndexedDB `kv` unter `audio:<id>`, nicht im JSON-Export), und die KI-Spielleitung steuert per Marker
+    `[STIMMUNG: id]`, `[ATMO: id, id]`, `[KLANG: id]` (abschaltbar, im Verlauf als kleine Hinweise angezeigt).
+    Ton wird im Klick auf „Handeln“ freigeschaltet, damit die spätere KI-Antwort abspielen darf.
+    Behoben: Die Klang-Ansicht hängte ihren Klick-Handler bei jedem Neuaufbau erneut an `main` (Knöpfe lösten mehrfach aus).
 
 ## Offene Hindernisse
 
@@ -71,10 +75,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 2. ~~v0.2: Statblöcke in den Kampf, Glossar pro System, Handout-Generator~~ (erledigt).
 3. v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges.
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
-5. v0.5: **Klangkulisse** – Grundversion erledigt (Musik, Atmosphäre, Effekte). Offen: eigene Dateien, Szenen-Voreinstellungen, Stimmungswechsel durch die KI-SL.
+5. ~~v0.5: Klangkulisse~~ (erledigt, inkl. Szenen, eigener Dateien und KI-Steuerung).
 6. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
 
-## Konzept: Klangkulisse (v0.5, Grundversion umgesetzt)
+## Konzept: Klangkulisse (v0.5, umgesetzt)
 
 Wunsch: musikalische Untermalung am Tisch, Effekte und Hintergrundmusik per Knopf wählbar.
 

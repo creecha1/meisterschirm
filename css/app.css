@@ -372,3 +372,7 @@ kbd { font-size: .72rem; opacity: .6; border: 1px solid currentColor; border-rad
 .regler { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 160px; }
 .regler input { margin: 0; }
 input[type=range] { accent-color: var(--gold); }
+.klang-chip { display: inline-block; font-size: .8rem; padding: 2px 10px; border-radius: 12px; background: var(--flaeche2); color: var(--grau); border: 1px dashed var(--feld-rand); margin: 2px 4px 2px 0; }
+button.klang.szene { background: var(--flaeche2); }
+.ablage-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+.kurz-auto { width: auto; flex: 0 1 auto; }
