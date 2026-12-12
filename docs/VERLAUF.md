@@ -25,6 +25,9 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 6. **v0.2 begonnen:** Knopf „⚔️ In den Kampf“ an jeder Assistenten-Antwort. Die KI liest Gegner mit Werten aus dem Text
    (ohne neue zu erfinden, fehlende Werte als „geschätzt“ markiert), man wählt sie in einem Dialog aus, und sie landen mit
    gewürfelter Initiative im Tracker. Getestet mit Playwright und simulierten Antworten.
+7. **Drei Designs** (Fantasy, Lovecraft, Sci-Fi), umschaltbar in der Kopfleiste. Alle Farben liegen als CSS-Variablen
+   in `css/app.css`; ein Design ist ein Block `:root[data-theme="…"]`. Keine externen Schriften (offline-fähig).
+   Ein kleines Skript in `index.html` setzt das Design vor dem ersten Zeichnen (kein Aufblitzen).
 
 ## Offene Hindernisse
 

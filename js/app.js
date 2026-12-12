@@ -1017,9 +1017,23 @@ function viewEinstellungen(main) {
 }
 
 // ======================================================================
+// Designs
+// ======================================================================
+const DESIGNS = { fantasy: "#2b1d14", lovecraft: "#0b110f", scifi: "#040a12" };
+function applyDesign(name) {
+  if (!DESIGNS[name]) name = "fantasy";
+  document.documentElement.dataset.theme = name;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", DESIGNS[name]);
+  $("#design").value = name;
+  try { localStorage.setItem("ms-design", name); } catch {}
+}
+
+// ======================================================================
 // Start
 // ======================================================================
 await loadState();
+applyDesign(state.settings.design || document.documentElement.dataset.theme);
+$("#design").onchange = (e) => { state.settings.design = e.target.value; save(); applyDesign(e.target.value); };
 renderNav();
 window.addEventListener("hashchange", route);
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
