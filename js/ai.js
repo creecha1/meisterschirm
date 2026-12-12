@@ -1,0 +1,106 @@
+// Anbindung an die Claude-API (direkt aus dem Browser mit dem eigenen Schlüssel des Nutzers).
+import Anthropic from "../vendor/anthropic-sdk.mjs";
+import { state } from "./store.js";
+
+let client, clientKey;
+function getClient() {
+  const key = state.settings.apiKey?.trim();
+  if (!key) throw new Error("Kein API-Schlüssel hinterlegt. Bitte unter ‚Einstellungen' eintragen.");
+  if (!client || clientKey !== key) {
+    client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+    clientKey = key;
+  }
+  return client;
+}
+
+export function hasKey() {
+  return !!state.settings.apiKey?.trim();
+}
+
+const BASE_SYSTEM = `Du bist „Meisterschirm", ein erfahrener Assistent für Spielleiterinnen und Spielleiter von Pen-&-Paper-Rollenspielen.
+Grundsätze:
+- Antworte in der Sprache, die in den Einstellungen gewählt ist, sofern nicht anders verlangt.
+- Wenn dir Auszüge aus Regelwerken gegeben werden, stütze Regelantworten darauf und nenne die Quelle als [Buchname S. X].
+- Erfinde keine Regeln und gib sie nicht als offiziell aus. Fehlt eine Regel in den Auszügen, sag das klar und schlage eine Hausregel vor, deutlich als „Hausregel-Vorschlag" gekennzeichnet.
+- Sei am Spieltisch knapp und sofort verwendbar: Stichpunkte, fette Namen, vorlesbare Texte in Anführungszeichen.
+- Achte auf Kontinuität mit dem Kampagnengedächtnis.`;
+
+export function systemPrompt(extra = "") {
+  const s = state.settings;
+  const parts = [BASE_SYSTEM, `Ausgabesprache: ${s.language || "Deutsch"}.`];
+  if (s.system) parts.push(`Zusätzliche Wünsche der Spielleitung:\n${s.system}`);
+  if (extra) parts.push(extra);
+  return parts.join("\n\n");
+}
+
+/**
+ * Streamt eine Antwort. onText erhält jeweils den neuen Textschnipsel.
+ * Gibt den vollständigen Text zurück.
+ */
+export async function ask({ system, messages, onText, maxTokens = 16000, effort, signal }) {
+  const c = getClient();
+  const s = state.settings;
+  const model = s.model || "claude-opus-5-5";
+  // Serverseitiger Ersatz bei Ablehnung – nur für Modelle, die das unterstützen.
+  const fb = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model)
+    ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }
+    : {};
+  const stream = c.beta.messages.stream(
+    {
+      model,
+      max_tokens: maxTokens,
+      system,
+      messages,
+      thinking: { type: "adaptive" },
+      output_config: { effort: effort || s.effort || "medium" },
+      ...fb,
+    },
+    { signal }
+  );
+  if (onText) stream.on("text", (t) => onText(t));
+  const msg = await stream.finalMessage();
+  if (msg.stop_reason === "refusal") {
+    throw new Error("Die Anfrage wurde vom Modell abgelehnt. Bitte anders formulieren.");
+  }
+  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  if (msg.stop_reason === "max_tokens") return text + "\n\n*(Antwort wurde wegen Längenbegrenzung abgeschnitten.)*";
+  return text;
+}
+
+/** Fragt nach JSON und parst es robust. */
+export async function askJSON({ system, prompt, maxTokens = 16000, effort, onText }) {
+  const text = await ask({
+    system: (system || systemPrompt()) + "\n\nAntworte AUSSCHLIESSLICH mit gültigem JSON, ohne Erklärtext und ohne Markdown-Codeblock.",
+    messages: [{ role: "user", content: prompt }],
+    maxTokens,
+    effort,
+    onText,
+  });
+  return parseJSON(text);
+}
+
+export function parseJSON(text) {
+  const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.search(/[\[{]/);
+    const endObj = cleaned.lastIndexOf("}");
+    const endArr = cleaned.lastIndexOf("]");
+    const end = Math.max(endObj, endArr);
+    if (start >= 0 && end > start) return JSON.parse(cleaned.slice(start, end + 1));
+    throw new Error("Die KI-Antwort war kein gültiges JSON.");
+  }
+}
+
+/** Kurzer Verbindungstest. */
+export async function testKey() {
+  const c = getClient();
+  const msg = await c.messages.create({
+    model: state.settings.model || "claude-opus-5-5",
+    max_tokens: 200,
+    output_config: { effort: "low" },
+    messages: [{ role: "user", content: "Antworte nur mit: Verbindung steht." }],
+  });
+  return msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+}

@@ -1,0 +1,24 @@
+// Offline-Fähigkeit: App-Dateien zwischenspeichern (KI braucht natürlich Internet).
+const CACHE = "meisterschirm-v1";
+const FILES = ["./", "index.html", "css/app.css", "js/app.js", "js/store.js", "js/ai.js", "js/library.js", "js/dice.js", "js/maps.js", "js/ui.js", "icon.svg", "manifest.webmanifest", "vendor/anthropic-sdk.mjs", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs"];
+
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener("activate", (e) =>
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
+);
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.hostname === "api.anthropic.com") return;
+  // Netzwerk zuerst (damit Updates ankommen), Cache als Rückfall
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        if (res.ok && (url.origin === location.origin)) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});

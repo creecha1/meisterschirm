@@ -1,0 +1,974 @@
+import { state, loadState, save, uid, replaceState, chunks, defaultState } from "./store.js";
+import { ask, askJSON, systemPrompt, hasKey, testKey } from "./ai.js";
+import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
+import { roll, describe } from "./dice.js";
+import { generate, STYLES, TYPES } from "./maps.js";
+import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
+
+// ======================================================================
+// Kontext für die KI
+// ======================================================================
+const ENTITY_TYPES = { nsc: "NSC", ort: "Ort", fraktion: "Fraktion", faden: "Offener Faden", gegenstand: "Gegenstand", notiz: "Notiz" };
+
+function memoryContext(limit = 9000) {
+  const c = state.campaign;
+  let out = `KAMPAGNE: ${c.name}\n`;
+  if (c.pitch) out += `Prämisse: ${c.pitch}\n`;
+  if (c.tone) out += `Ton/Stil: ${c.tone}\n`;
+  if (state.docs.length) out += `Geladene Bücher: ${state.docs.map((d) => `${d.name} (${d.kind})`).join(", ")}\n`;
+  const ents = c.entities.slice().reverse();
+  if (ents.length) {
+    out += "\nKAMPAGNENGEDÄCHTNIS:\n";
+    for (const e of ents) {
+      const line = `- [${ENTITY_TYPES[e.type] || e.type}] ${e.name}: ${e.text.replace(/\n+/g, " ")}\n`;
+      if (out.length + line.length > limit) break;
+      out += line;
+    }
+  }
+  const sums = state.summaries.slice(-3);
+  if (sums.length) out += "\nBISHERIGE SITZUNGEN:\n" + sums.map((s) => `Sitzung ${s.session}: ${s.text}`).join("\n");
+  const recent = state.log.slice(-15);
+  if (recent.length) out += "\nLETZTE LOGEINTRÄGE:\n" + recent.map((l) => `- (S${l.session}) ${l.text}`).join("\n");
+  return out;
+}
+
+async function buildSystem({ query = "", useLib = true, useMem = true, extra = "" } = {}) {
+  let ctx = "";
+  let hits = [];
+  if (useMem) ctx += memoryContext() + "\n\n";
+  if (useLib && query && state.docs.length) {
+    hits = await search(query, { k: 8 });
+    ctx += formatExcerpts(hits);
+  }
+  return { system: systemPrompt(ctx + (extra ? "\n\n" + extra : "")), hits };
+}
+
+// Streaming-Ausgabe in ein Element
+async function streamInto(el, opts) {
+  el.innerHTML = '<p class="denkt">Denkt nach …</p>';
+  let text = "";
+  try {
+    text = await ask({
+      ...opts,
+      onText: (t) => {
+        text += t;
+        el.innerHTML = md(text);
+      },
+    });
+    el.innerHTML = md(text);
+    return text;
+  } catch (e) {
+    el.innerHTML = `<p class="fehler">${esc(errMsg(e))}</p>`;
+    throw e;
+  }
+}
+
+function needKey() {
+  if (hasKey()) return false;
+  toast("Bitte zuerst den Claude-API-Schlüssel in den Einstellungen eintragen.", "warn");
+  go("einstellungen");
+  return true;
+}
+
+// ======================================================================
+// Navigation
+// ======================================================================
+const VIEWS = {
+  start: { title: "Kampagne", icon: "🏰", render: viewStart },
+  assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
+  bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
+  karten: { title: "Karten", icon: "🗺️", render: viewKarten },
+  charaktere: { title: "Charaktere", icon: "🛡️", render: viewCharaktere },
+  kampf: { title: "Würfel & Kampf", icon: "🎲", render: viewKampf },
+  log: { title: "Sitzungslog", icon: "📜", render: viewLog },
+  uebersetzen: { title: "Übersetzen", icon: "🌐", render: viewUebersetzen },
+  spielleitung: { title: "KI-Spielleitung", icon: "🎭", render: viewSpielleitung },
+  einstellungen: { title: "Einstellungen", icon: "⚙️", render: viewEinstellungen },
+};
+
+function go(name) {
+  if (!VIEWS[name]) name = "start";
+  location.hash = name;
+}
+function route() {
+  const name = location.hash.slice(1) || "start";
+  const v = VIEWS[name] || VIEWS.start;
+  $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === name));
+  $("#titel").textContent = v.title;
+  const main = $("#inhalt");
+  main.innerHTML = "";
+  main.scrollTop = 0;
+  v.render(main);
+  document.body.classList.remove("nav-offen");
+}
+
+function renderNav() {
+  $("#nav").innerHTML = Object.entries(VIEWS)
+    .map(([k, v]) => `<a href="#${k}" data-view="${k}"><span class="ico">${v.icon}</span><span>${v.title}</span></a>`)
+    .join("");
+}
+
+// ======================================================================
+// Ansicht: Kampagne (Start + Gedächtnis)
+// ======================================================================
+function viewStart(main) {
+  const c = state.campaign;
+  main.innerHTML = `
+    ${!hasKey() ? `<div class="hinweis">👋 Willkommen! Für die KI-Funktionen brauchst du einen eigenen Claude-API-Schlüssel. <a href="#einstellungen">Jetzt eintragen →</a><br><small>Würfel, Kampf-Tracker, Karten, Bibliothekssuche und Log funktionieren auch ohne.</small></div>` : ""}
+    <section class="karte">
+      <h2>Kampagne</h2>
+      <label>Name <input id="c-name" value="${esc(c.name)}"></label>
+      <label>Prämisse / Worum geht es? <textarea id="c-pitch" rows="3" placeholder="z. B. Ein Dorf am Rand des Finsterwalds wird von verschwundenen Kindern heimgesucht …">${esc(c.pitch)}</textarea></label>
+      <label>Ton, Stil, System <input id="c-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, DSA 5, wenig Magie"></label>
+      <div class="zeile">
+        <span class="stat">📚 ${state.docs.length} Bücher</span>
+        <span class="stat">🧠 ${c.entities.length} Einträge</span>
+        <span class="stat">🛡️ ${state.characters.length} Charaktere</span>
+        <span class="stat">📜 ${state.log.length} Logeinträge</span>
+      </div>
+    </section>
+
+    <section class="karte">
+      <div class="kopf"><h2>Kampagnengedächtnis</h2>
+        <div><button id="e-neu">+ Eintrag</button></div></div>
+      <p class="klein">NSCs, Orte, Fraktionen und offene Fäden. Der Assistent bekommt diese Einträge automatisch als Kontext und bleibt so konsistent.</p>
+      <div class="zeile"><input id="e-filter" placeholder="Suchen …">
+        <select id="e-typ"><option value="">Alle Typen</option>${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <div id="e-liste" class="eintraege"></div>
+    </section>`;
+
+  const bind = (id, key) => $(id).addEventListener("input", (e) => { c[key] = e.target.value; save(); });
+  bind("#c-name", "name"); bind("#c-pitch", "pitch"); bind("#c-tone", "tone");
+
+  const list = () => {
+    const f = $("#e-filter").value.toLowerCase(), t = $("#e-typ").value;
+    const items = c.entities.filter((e) => (!t || e.type === t) && (!f || (e.name + e.text).toLowerCase().includes(f)));
+    $("#e-liste").innerHTML = items.length
+      ? items.slice().reverse().map((e) => `
+        <article class="eintrag" data-id="${e.id}">
+          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>
+          <span class="aktionen"><button class="mini" data-act="edit">✎</button><button class="mini" data-act="del">🗑</button></span></header>
+          <div class="md">${md(e.text)}</div>
+        </article>`).join("")
+      : '<p class="leer">Noch keine Einträge. Generierte NSCs und Orte kannst du im Assistenten mit „Ins Gedächtnis" übernehmen.</p>';
+  };
+  list();
+  $("#e-filter").addEventListener("input", list);
+  $("#e-typ").addEventListener("change", list);
+  $("#e-neu").onclick = () => editEntity(null, list);
+  $("#e-liste").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button"); if (!btn) return;
+    const id = btn.closest(".eintrag").dataset.id;
+    if (btn.dataset.act === "del" && confirm("Eintrag löschen?")) { c.entities = c.entities.filter((e) => e.id !== id); save(); list(); }
+    if (btn.dataset.act === "edit") editEntity(c.entities.find((e) => e.id === id), list);
+  });
+}
+
+function editEntity(e, after, prefilledNew = false) {
+  const isNew = !e || prefilledNew;
+  e = e || { id: uid(), type: "nsc", name: "", text: "" };
+  dialog(`
+    <h3>${isNew ? "Neuer Eintrag" : "Eintrag bearbeiten"}</h3>
+    <label>Typ <select id="d-typ">${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}" ${k === e.type ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+    <label>Name <input id="d-name" value="${esc(e.name)}"></label>
+    <label>Beschreibung <textarea id="d-text" rows="8">${esc(e.text)}</textarea></label>`,
+    () => {
+      e.type = $("#d-typ").value; e.name = $("#d-name").value.trim() || "Ohne Namen"; e.text = $("#d-text").value;
+      if (isNew) state.campaign.entities.push(e);
+      save(); after?.();
+    });
+}
+
+function dialog(html, onOk, okText = "Speichern") {
+  const d = document.createElement("dialog");
+  d.innerHTML = `<form method="dialog">${html}<div class="zeile rechts"><button value="abbrechen" class="zweit">Abbrechen</button><button value="ok">${okText}</button></div></form>`;
+  document.body.appendChild(d);
+  d.addEventListener("close", () => { if (d.returnValue === "ok") onOk?.(d); d.remove(); });
+  d.showModal();
+  return d;
+}
+
+// ======================================================================
+// Ansicht: SL-Assistent
+// ======================================================================
+const GENERATORS = [
+  { k: "nsc", label: "NSC", prompt: "Erzeuge einen spontan einsetzbaren NSC passend zur Kampagne und aktuellen Lage: Name, Rolle, Aussehen (1 Satz), Persönlichkeit, Sprechweise/Marotte, Wunsch, Geheimnis, was er/sie über aktuelle Ereignisse weiß, ein Zitat zum Vorlesen. Wenn Regeln geladen sind, ergänze kompakte Spielwerte nach dem Regelwerk.", type: "nsc" },
+  { k: "taverne", label: "Taverne/Laden", prompt: "Erzeuge eine Taverne oder einen Laden: Name, Atmosphäre zum Vorlesen (3 Sätze), Besitzer:in mit Marotte, 3 Gäste mit Haken, Speisekarte oder Waren mit Preisen im Stil des Regelwerks, ein Gerücht.", type: "ort" },
+  { k: "ort", label: "Ort", prompt: "Beschreibe einen Ort, den die Gruppe gerade betritt: Vorlesetext (Sinne: Sehen, Hören, Riechen), 3 interessante Details zum Untersuchen, eine versteckte Sache, eine mögliche Gefahr.", type: "ort" },
+  { k: "gegner", label: "Gegner", prompt: "Erstelle eine Begegnung mit Gegnern, die zur Gruppe passt: Gegnertypen mit vollständigen Spielwerten nach dem geladenen Regelwerk (mit Quellenangabe, wenn aus dem Buch), Taktik, Moral (wann fliehen sie), Beute. Fehlen Regeln, nutze ein generisches System und sag das.", type: "notiz" },
+  { k: "beute", label: "Beute", prompt: "Würfle eine passende Beute für die aktuelle Szene aus: Münzen, 3 gewöhnliche Gegenstände, 1 besonderer Gegenstand mit kurzer Geschichte. Preise und Werte nach Regelwerk, wenn vorhanden.", type: "gegenstand" },
+  { k: "namen", label: "10 Namen", prompt: "Gib 10 passende Namen für die Spielwelt: 4 Personen (mit Halbsatz Beschreibung), 3 Orte, 3 Gasthäuser oder Schiffe. Nur eine Liste.", type: "notiz" },
+  { k: "geruecht", label: "Gerüchte", prompt: "Erzeuge 6 Gerüchte, die in der aktuellen Gegend kursieren. Markiere jeweils (wahr / halb wahr / falsch) und wie sie mit offenen Fäden verbunden sind.", type: "faden" },
+  { k: "twist", label: "Wendung", prompt: "Schlage 3 mögliche Wendungen für die aktuelle Situation vor, die auf bisherigen Ereignissen und offenen Fäden aufbauen. Jeweils mit Auslöser und Folgen.", type: "faden" },
+  { k: "wetter", label: "Wetter & Reise", prompt: "Bestimme Wetter für die nächsten 3 Tage und eine Reisebegegnung (nicht zwingend Kampf) passend zur Region.", type: "notiz" },
+];
+
+function viewAssistent(main) {
+  main.innerHTML = `
+    <div class="chat-layout">
+      <section class="karte schnell">
+        <h3>Schnell-Generatoren</h3>
+        <div class="knoepfe">${GENERATORS.map((g) => `<button class="gen" data-k="${g.k}">${g.label}</button>`).join("")}</div>
+        <label class="klein"><input type="checkbox" id="a-lib" checked> Bibliothek durchsuchen (Regeln zitieren)</label>
+        <label class="klein"><input type="checkbox" id="a-mem" checked> Kampagnengedächtnis nutzen</label>
+        <button class="zweit" id="a-leer">Verlauf leeren</button>
+      </section>
+      <section class="karte chat">
+        <div id="a-verlauf" class="verlauf"></div>
+        <div class="eingabe">
+          <textarea id="a-text" rows="2" placeholder="Frag etwas … z. B. „Wie funktioniert Klettern?" oder „Die Gruppe betritt die Schmiede – was passiert?"  (Strg+Enter sendet)"></textarea>
+          <button id="a-senden">Senden</button>
+        </div>
+      </section>
+    </div>`;
+  const verlauf = $("#a-verlauf");
+  const renderAll = () => {
+    verlauf.innerHTML = state.chat.length
+      ? state.chat.map((m, i) => bubble(m, i)).join("")
+      : `<div class="leer"><p>Ich bin dein Co-Spielleiter. Ich kenne deine geladenen Bücher und das Kampagnengedächtnis.</p>
+         <p>Beispiele: <em>„Welche Schwierigkeit hat Spurenlesen im Regen?"</em>, <em>„Fasse die Motive von Baron Tannfeld zusammen"</em>, <em>„Die Spieler wollen den Dieb verfolgen – gib mir eine Verfolgungsjagd-Regel"</em>.</p></div>`;
+    verlauf.scrollTop = verlauf.scrollHeight;
+  };
+  renderAll();
+
+  const send = async (text, genType) => {
+    if (needKey() || !text.trim()) return;
+    state.chat.push({ role: "user", content: text });
+    renderAll();
+    const box = document.createElement("div");
+    box.className = "bubble ki";
+    box.innerHTML = '<div class="md"></div>';
+    verlauf.appendChild(box);
+    verlauf.scrollTop = verlauf.scrollHeight;
+    const { system, hits } = await buildSystem({ query: text + " " + state.chat.slice(-3, -1).map((m) => m.content).join(" "), useLib: $("#a-lib").checked, useMem: $("#a-mem").checked });
+    try {
+      const msgs = state.chat.slice(-16).map((m) => ({ role: m.role, content: m.content }));
+      const answer = await streamInto(box.querySelector(".md"), { system, messages: msgs });
+      state.chat.push({ role: "assistant", content: answer, sources: hits.map((h) => `${h.docName} S. ${h.page}`), genType });
+      save();
+      renderAll();
+    } catch {
+      state.chat.pop();
+    }
+  };
+  $("#a-senden").onclick = () => { const t = $("#a-text").value; $("#a-text").value = ""; send(t); };
+  $("#a-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#a-senden").click(); });
+  $$(".gen", main).forEach((b) => (b.onclick = () => { const g = GENERATORS.find((x) => x.k === b.dataset.k); send(g.prompt, g.type); }));
+  $("#a-leer").onclick = () => { if (confirm("Chatverlauf leeren?")) { state.chat = []; save(); renderAll(); } };
+  verlauf.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-act]"); if (!b) return;
+    const m = state.chat[Number(b.dataset.i)];
+    if (b.dataset.act === "mem") {
+      const name = (m.content.match(/\*\*([^*]{2,60})\*\*/) || m.content.match(/^#+\s*(.+)$/m) || [, "Notiz"])[1];
+      editEntity({ id: uid(), type: m.genType || "notiz", name, text: m.content }, null, true);
+    }
+    if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
+    if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
+  });
+}
+
+function bubble(m, i) {
+  if (m.role === "user") return `<div class="bubble du">${esc(m.content)}</div>`;
+  return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
+    ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button></div></div>`;
+}
+
+// ======================================================================
+// Ansicht: Bibliothek
+// ======================================================================
+function viewBibliothek(main) {
+  main.innerHTML = `
+    <section class="karte">
+      <h2>Regelwerke & Gamebooks laden</h2>
+      <p class="klein">PDF (mit Textebene), TXT, Markdown oder HTML. Die Dateien bleiben in deinem Browser. Bei Fragen schickt die App nur die passenden Abschnitte an die KI.</p>
+      <div class="zeile">
+        <select id="b-art"><option value="regelwerk">Regelwerk</option><option value="gamebook">Gamebook / Abenteuer</option><option value="setting">Weltbeschreibung</option><option value="sonstiges">Sonstiges</option></select>
+        <label class="datei">📂 Dateien wählen<input type="file" id="b-datei" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label>
+      </div>
+      <div id="b-status" class="klein"></div>
+      <div id="b-liste"></div>
+    </section>
+    <section class="karte">
+      <h2>Durchsuchen</h2>
+      <div class="zeile"><input id="b-suche" placeholder="Stichworte, z. B. Klettern Probe Schwierigkeit"><button id="b-los">Suchen</button><button id="b-frag" class="zweit">🧙 Frag das Buch</button></div>
+      <div id="b-antwort" class="md"></div>
+      <div id="b-treffer"></div>
+    </section>`;
+  const renderDocs = () => {
+    $("#b-liste").innerHTML = state.docs.length
+      ? `<table class="tabelle"><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>Abschnitte</th><th></th></tr>${state.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.kind)}</td><td>${d.pages}</td><td>${d.chunks}</td><td class="rechts"><button class="mini" data-act="sum" data-id="${d.id}">Überblick</button><button class="mini" data-act="del" data-id="${d.id}">🗑</button></td></tr>`).join("")}</table>`
+      : '<p class="leer">Noch keine Bücher geladen.</p>';
+  };
+  renderDocs();
+  $("#b-datei").onchange = async (e) => {
+    for (const f of e.target.files) {
+      try {
+        $("#b-status").textContent = `Lese „${f.name}" …`;
+        const r = await importFile(f, $("#b-art").value, (i, n) => ($("#b-status").textContent = `Lese „${f.name}": Seite ${i} von ${n}`));
+        toast(`„${f.name}" geladen: ${r.pages} Seiten, ${r.chunks} Abschnitte.`);
+      } catch (err) { toast(`${f.name}: ${errMsg(err)}`, "fehler"); }
+    }
+    $("#b-status").textContent = ""; e.target.value = ""; renderDocs();
+  };
+  $("#b-liste").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    const d = state.docs.find((x) => x.id === b.dataset.id);
+    if (b.dataset.act === "del" && confirm(`„${d.name}" entfernen?`)) { await removeDoc(d.id); renderDocs(); }
+    if (b.dataset.act === "sum") {
+      if (needKey()) return;
+      const parts = await docText(d.id);
+      // Überblick aus gleichmäßig verteilten Stichproben (spart Kosten bei großen Büchern)
+      const step = Math.max(1, Math.floor(parts.length / 60));
+      const sample = parts.filter((_, i) => i % step === 0).slice(0, 60).map((c) => `[S. ${c.page}] ${c.text.slice(0, 600)}`).join("\n\n");
+      $("#b-antwort").scrollIntoView({ behavior: "smooth" });
+      streamInto($("#b-antwort"), {
+        system: systemPrompt(),
+        messages: [{ role: "user", content: `Hier sind Stichproben aus dem Buch „${d.name}" (${d.kind}). Erstelle einen Überblick für die Spielleitung: Worum geht es, Aufbau/Kapitel mit Seitenzahlen soweit erkennbar, Kernmechaniken (bei Regelwerken) bzw. Handlung, wichtige NSCs, Orte und Twists (bei Abenteuern, als SPOILER markiert), und was man vor der ersten Sitzung lesen sollte.\n\n${sample}` }],
+      }).catch(() => {});
+    }
+  });
+  const doSearch = async () => {
+    const q = $("#b-suche").value;
+    const hits = await search(q, { k: 12 });
+    $("#b-treffer").innerHTML = hits.length
+      ? hits.map((h) => `<article class="treffer"><header><b>${esc(h.docName)}</b> · Seite ${h.page}</header><p>${highlight(esc(h.text), q)}</p></article>`).join("")
+      : '<p class="leer">Keine Treffer.</p>';
+    return hits;
+  };
+  $("#b-los").onclick = doSearch;
+  $("#b-suche").addEventListener("keydown", (e) => e.key === "Enter" && doSearch());
+  $("#b-frag").onclick = async () => {
+    if (needKey()) return;
+    const q = $("#b-suche").value; if (!q.trim()) return;
+    await doSearch();
+    const { system } = await buildSystem({ query: q, useMem: false });
+    streamInto($("#b-antwort"), { system, messages: [{ role: "user", content: `Beantworte anhand der Auszüge: ${q}\nNenne Seitenzahlen. Wenn die Auszüge nicht reichen, sag das.` }] }).catch(() => {});
+  };
+}
+function highlight(text, q) {
+  const words = q.split(/\s+/).filter((w) => w.length > 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 8));
+  if (!words.length) return text;
+  return text.replace(new RegExp(`(${words.join("|")})`, "gi"), "<mark>$1</mark>");
+}
+
+// ======================================================================
+// Ansicht: Karten
+// ======================================================================
+let mapState = { type: "welt", style: "pergament", seed: String(Math.floor(Math.random() * 99999)), sea: 0.5, mountains: 0.5, forest: 0.5, moisture: 0.5, coast: "keine", river: true, names: {}, title: "", desc: "", legend: [], keywords: "" };
+
+function viewKarten(main) {
+  main.innerHTML = `
+    <div class="karten-layout">
+      <section class="karte steuer">
+        <label>Kartenart <select id="m-typ">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+        <label>Stil <select id="m-stil">${Object.entries(STYLES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select></label>
+        <label>Beschreibung (für KI-Beschriftung)
+          <textarea id="m-desc" rows="4" placeholder="z. B. Raue Küstenregion im Norden, Sumpf im Süden, ein Bergzug teilt das Land, Hauptstadt am Fluss">${esc(mapState.desc)}</textarea></label>
+        <button id="m-ki">✨ Mit KI gestalten & beschriften</button>
+        <details><summary>Feineinstellungen</summary>
+          <label>Titel <input id="m-title" value="${esc(mapState.title)}"></label>
+          <label>Meeresspiegel <input type="range" id="m-sea" min="0" max="1" step="0.05" value="${mapState.sea}"></label>
+          <label>Gebirge <input type="range" id="m-mountains" min="0" max="1" step="0.05" value="${mapState.mountains}"></label>
+          <label>Wald <input type="range" id="m-forest" min="0" max="1" step="0.05" value="${mapState.forest}"></label>
+          <label>Feuchtigkeit <input type="range" id="m-moisture" min="0" max="1" step="0.05" value="${mapState.moisture}"></label>
+          <label>Küste <select id="m-coast">${["keine", "nord", "süd", "ost", "west"].map((c) => `<option ${c === mapState.coast ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+          <label><input type="checkbox" id="m-river" ${mapState.river ? "checked" : ""}> Flüsse</label>
+          <label>Startwert (Seed) <input id="m-seed" value="${esc(mapState.seed)}"></label>
+        </details>
+        <div class="zeile"><button id="m-neu" class="zweit">🎲 Neu würfeln</button><button id="m-png" class="zweit">⬇ PNG</button></div>
+        <button id="m-mem" class="zweit">🧠 Orte ins Gedächtnis</button>
+      </section>
+      <section class="karte leinwand">
+        <canvas id="m-canvas"></canvas>
+        <div id="m-legende" class="md"></div>
+      </section>
+    </div>`;
+  $("#m-typ").value = mapState.type; $("#m-stil").value = mapState.style;
+  const canvas = $("#m-canvas");
+  const draw = () => {
+    mapState.labels = generate(canvas, { ...mapState, keywords: mapState.keywords || mapState.desc });
+    $("#m-legende").innerHTML = mapState.legend?.length ? md("### Legende\n" + mapState.legend.map((l) => `- **${l.name}**: ${l.text}`).join("\n")) : "";
+  };
+  const read = () => {
+    mapState.type = $("#m-typ").value; mapState.style = $("#m-stil").value; mapState.title = $("#m-title").value;
+    for (const k of ["sea", "mountains", "forest", "moisture"]) mapState[k] = Number($("#m-" + k).value);
+    mapState.coast = $("#m-coast").value; mapState.river = $("#m-river").checked; mapState.seed = $("#m-seed").value; mapState.desc = $("#m-desc").value;
+  };
+  $$("select, input", $(".steuer")).forEach((el) => el.addEventListener("change", () => { read(); draw(); }));
+  $("#m-desc").addEventListener("change", () => { mapState.desc = $("#m-desc").value; mapState.keywords = mapState.desc; });
+  $("#m-neu").onclick = () => { $("#m-seed").value = String(Math.floor(Math.random() * 99999)); read(); draw(); };
+  $("#m-png").onclick = () => canvas.toBlob((b) => download(`${(mapState.title || "karte").replace(/\W+/g, "_")}.png`, b));
+  $("#m-mem").onclick = () => {
+    if (!mapState.legend?.length) return toast("Erst mit KI beschriften, dann gibt es Ortsbeschreibungen.", "warn");
+    for (const l of mapState.legend) state.campaign.entities.push({ id: uid(), type: "ort", name: l.name, text: l.text + (mapState.title ? ` (Karte: ${mapState.title})` : "") });
+    save(); toast(`${mapState.legend.length} Orte übernommen.`);
+  };
+  $("#m-ki").onclick = async () => {
+    if (needKey()) return;
+    read();
+    const btn = $("#m-ki"); btn.disabled = true; btn.textContent = "✨ KI arbeitet …";
+    try {
+      const j = await askJSON({
+        system: systemPrompt(memoryContext(4000)),
+        effort: "low",
+        prompt: `Gestalte eine Karte vom Typ "${TYPES[mapState.type]}". Beschreibung der Spielleitung: "${mapState.desc || "frei, passend zur Kampagne"}".
+Gib JSON mit genau diesen Feldern zurück:
+{"title": string,
+ "params": {"sea": 0-1 (Anteil Wasser), "mountains": 0-1, "forest": 0-1, "moisture": 0-1, "coast": "keine"|"nord"|"süd"|"ost"|"west", "river": bool},
+ "names": {"cities": [8-12 Ortsnamen, wichtigster zuerst], "regions": [2-4 Regionen bzw. bei Städten Stadtviertel], "mountains": [2-3], "forests": [2-3], "waters": [2-3 Meere/Seen], "places": [bei Stadt/Dungeon: 6-12 besondere Orte bzw. Raumnamen in Reihenfolge]},
+ "legend": [{"name": string, "text": "1-2 Sätze mit Spielaufhänger"}] (6-10 Einträge),
+ "keywords": "kurze Schlagworte zum Gelände, z. B. hohlweg wald fluss ruine"}
+Die Namen sollen zur Sprache und zum Ton der Kampagne passen.`,
+      });
+      Object.assign(mapState, j.params || {});
+      mapState.names = j.names || {}; mapState.title = j.title || mapState.title; mapState.legend = j.legend || []; mapState.keywords = (j.keywords || "") + " " + mapState.desc;
+      viewKarten(main);
+      return;
+    } catch (e) { toast(errMsg(e), "fehler"); }
+    btn.disabled = false; btn.textContent = "✨ Mit KI gestalten & beschriften";
+  };
+  draw();
+}
+
+// ======================================================================
+// Ansicht: Charaktere
+// ======================================================================
+const GENERIC_TEMPLATE = {
+  system: "Generisch (W20)",
+  sections: [
+    { title: "Grunddaten", fields: [{ key: "name", label: "Name" }, { key: "spieler", label: "Spieler:in" }, { key: "volk", label: "Volk/Herkunft" }, { key: "klasse", label: "Klasse/Profession" }, { key: "stufe", label: "Stufe", type: "number" }, { key: "konzept", label: "Konzept", type: "textarea" }] },
+    { title: "Attribute", fields: ["Stärke", "Geschick", "Konstitution", "Intelligenz", "Weisheit", "Charisma"].map((l) => ({ key: l.toLowerCase(), label: l, type: "number" })) },
+    { title: "Werte", fields: [{ key: "lp", label: "Lebenspunkte", type: "number" }, { key: "ruestung", label: "Rüstung/Verteidigung", type: "number" }, { key: "ini", label: "Initiative", type: "number" }, { key: "bewegung", label: "Bewegung" }] },
+    { title: "Fertigkeiten & Fähigkeiten", fields: [{ key: "fertigkeiten", label: "Fertigkeiten", type: "textarea" }, { key: "faehigkeiten", label: "Besondere Fähigkeiten/Zauber", type: "textarea" }] },
+    { title: "Ausrüstung", fields: [{ key: "waffen", label: "Waffen", type: "textarea" }, { key: "ausruestung", label: "Ausrüstung", type: "textarea" }, { key: "geld", label: "Geld" }] },
+    { title: "Hintergrund", fields: [{ key: "hintergrund", label: "Hintergrund", type: "textarea" }, { key: "ziele", label: "Ziele & Bindungen", type: "textarea" }, { key: "notizen", label: "Notizen", type: "textarea" }] },
+  ],
+};
+const tpl = () => state.sheetTemplate || GENERIC_TEMPLATE;
+
+function viewCharaktere(main) {
+  main.innerHTML = `
+    <section class="karte">
+      <div class="kopf"><h2>Charakterbögen</h2><div>
+        <button id="ch-neu" class="zweit">+ Leerer Bogen</button>
+        <button id="ch-gen">✨ Aus Konzept erzeugen</button></div></div>
+      <p class="klein">Vorlage: <b>${esc(tpl().system)}</b> · <button class="mini" id="ch-tpl">Vorlage aus Regelwerk ableiten</button> <button class="mini" id="ch-tpl-reset">Generische Vorlage</button></p>
+      <div id="ch-liste" class="charliste"></div>
+    </section>
+    <section id="ch-bogen"></section>`;
+  const list = () => {
+    $("#ch-liste").innerHTML = state.characters.length
+      ? state.characters.map((c) => `<button class="charkarte" data-id="${c.id}"><b>${esc(c.data.name || "Ohne Namen")}</b><small>${esc([c.data.volk, c.data.klasse].filter(Boolean).join(" · "))}</small></button>`).join("")
+      : '<p class="leer">Noch keine Charaktere.</p>';
+  };
+  list();
+  $("#ch-liste").onclick = (e) => { const b = e.target.closest(".charkarte"); if (b) sheet(state.characters.find((c) => c.id === b.dataset.id), list); };
+  $("#ch-neu").onclick = () => { const c = { id: uid(), data: {} }; state.characters.push(c); save(); list(); sheet(c, list); };
+  $("#ch-tpl-reset").onclick = () => { state.sheetTemplate = null; save(); viewCharaktere(main); };
+  $("#ch-tpl").onclick = async () => {
+    if (needKey()) return;
+    if (!state.docs.some((d) => d.kind === "regelwerk")) return toast("Lade zuerst ein Regelwerk in die Bibliothek.", "warn");
+    toast("Leite Vorlage aus dem Regelwerk ab …");
+    try {
+      const hits = await search("Charakter Erschaffung Charakterbogen Attribute Eigenschaften Fertigkeiten Talente Lebenspunkte Lebensenergie character creation abilities skills hit points", { k: 14 });
+      const j = await askJSON({
+        system: systemPrompt(formatExcerpts(hits)),
+        prompt: `Leite aus den Regelauszügen eine Charakterbogen-Vorlage ab. JSON: {"system": "Name des Regelsystems", "sections": [{"title": string, "fields": [{"key": "eindeutiger_schluessel_ohne_leerzeichen", "label": string, "type": "text"|"number"|"textarea"}]}]}. Nimm alle Attribute/Eigenschaften einzeln als number-Felder auf, abgeleitete Werte, Fertigkeiten (als textarea, wenn es sehr viele sind), Ausrüstung, Hintergrund. Das erste Feld muss key "name" haben.`,
+      });
+      if (!j.sections?.length) throw new Error("Keine Vorlage erkannt.");
+      state.sheetTemplate = j; save(); toast(`Vorlage für „${j.system}" erstellt.`); viewCharaktere(main);
+    } catch (e) { toast(errMsg(e), "fehler"); }
+  };
+  $("#ch-gen").onclick = () => {
+    if (needKey()) return;
+    dialog(`<h3>Charakter aus Konzept</h3>
+      <label>Konzept <textarea id="d-konzept" rows="3" placeholder="z. B. listiger Halbling, ehemaliger Taschendieb, sucht seine Schwester"></textarea></label>
+      <label>Stufe / Erfahrung <input id="d-stufe" value="Anfänger"></label>
+      <label>Spieler:in <input id="d-spieler"></label>`, async () => {
+      const konzept = $("#d-konzept").value, stufe = $("#d-stufe").value, spieler = $("#d-spieler").value;
+      toast("Erzeuge Charakter …");
+      try {
+        const hits = state.docs.length ? await search("Charakter Erschaffung Startwerte Ausrüstung " + konzept, { k: 10 }) : [];
+        const fields = tpl().sections.flatMap((s) => s.fields.map((f) => `${f.key} (${f.label}${f.type === "number" ? ", Zahl" : ""})`));
+        const j = await askJSON({
+          system: systemPrompt(memoryContext(3000) + "\n\n" + formatExcerpts(hits)),
+          prompt: `Erstelle einen regelkonformen Charakter für das System „${tpl().system}". Konzept: ${konzept}. Stufe: ${stufe}. Spieler:in: ${spieler || "-"}.\nGib ein flaches JSON-Objekt mit genau diesen Schlüsseln zurück: ${fields.join(", ")}.\nZahlenfelder als Zahl. Halte dich an Erschaffungsregeln aus den Auszügen, wenn vorhanden. Unter "notizen" (falls vorhanden) kurz erklären, wie die Werte zustande kamen und welche Regeln geprüft werden sollten.`,
+        });
+        const c = { id: uid(), data: j }; state.characters.push(c); save(); list(); sheet(c, list);
+      } catch (e) { toast(errMsg(e), "fehler"); }
+    }, "Erzeugen");
+  };
+}
+
+function sheet(c, relist) {
+  const t = tpl();
+  const box = $("#ch-bogen");
+  box.className = "karte bogen";
+  box.innerHTML = `
+    <div class="kopf"><h2>${esc(c.data.name || "Neuer Charakter")}</h2>
+      <div><button class="zweit" id="s-druck">🖨 Drucken</button><button class="zweit" id="s-json">⬇ JSON</button><button class="zweit" id="s-del">🗑</button></div></div>
+    <div class="klein">${esc(t.system)}</div>
+    ${t.sections.map((s) => `<fieldset><legend>${esc(s.title)}</legend><div class="felder">${s.fields.map((f) => field(f, c.data[f.key])).join("")}</div></fieldset>`).join("")}
+    ${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).length ? `<fieldset><legend>Weitere Angaben</legend><div class="felder">${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).map((k) => field({ key: k, label: k, type: String(c.data[k]).length > 40 ? "textarea" : "text" }, c.data[k])).join("")}</div></fieldset>` : ""}`;
+  box.scrollIntoView({ behavior: "smooth" });
+  box.addEventListener("input", (e) => {
+    const k = e.target.dataset.key; if (!k) return;
+    c.data[k] = e.target.type === "number" ? Number(e.target.value) : e.target.value;
+    save();
+    if (k === "name") { box.querySelector("h2").textContent = c.data.name; relist(); }
+  });
+  $("#s-del").onclick = () => { if (confirm("Charakter löschen?")) { state.characters = state.characters.filter((x) => x !== c); save(); box.innerHTML = ""; box.className = ""; relist(); } };
+  $("#s-json").onclick = () => download(`${(c.data.name || "charakter").replace(/\W+/g, "_")}.json`, JSON.stringify(c, null, 2), "application/json");
+  $("#s-druck").onclick = () => { document.body.classList.add("druck-bogen"); window.print(); setTimeout(() => document.body.classList.remove("druck-bogen"), 500); };
+}
+function field(f, v) {
+  const val = esc(v ?? "");
+  const wide = f.type === "textarea" ? " breit" : "";
+  const input = f.type === "textarea" ? `<textarea data-key="${esc(f.key)}" rows="3">${val}</textarea>` : `<input data-key="${esc(f.key)}" type="${f.type === "number" ? "number" : "text"}" value="${val}">`;
+  return `<label class="feld${wide}">${esc(f.label)}${input}</label>`;
+}
+
+// ======================================================================
+// Ansicht: Würfel & Kampf
+// ======================================================================
+const rollHistory = [];
+function viewKampf(main) {
+  const cb = state.combat;
+  main.innerHTML = `
+    <div class="kampf-layout">
+      <section class="karte">
+        <h2>Würfel</h2>
+        <div class="knoepfe">${["1W4", "1W6", "1W8", "1W10", "1W12", "1W20", "1W100", "2W6", "3W6", "3W20", "4W6kh3", "2W20kh1", "2W20kl1"].map((d) => `<button class="wuerfel" data-d="${d}">${d}</button>`).join("")}</div>
+        <div class="zeile"><input id="w-ausdruck" placeholder="z. B. 1W20+5 oder 2d8+1d6+3"><button id="w-los">Würfeln</button></div>
+        <label class="klein"><input type="checkbox" id="w-verdeckt"> verdeckt (nur für SL)</label>
+        <div id="w-ergebnis" class="ergebnis"></div>
+        <ol id="w-verlauf" class="wurfverlauf"></ol>
+      </section>
+      <section class="karte">
+        <div class="kopf"><h2>Initiative · Runde <span id="k-runde">${cb.round}</span></h2>
+          <div><button id="k-weiter">▶ Nächster Zug</button><button id="k-reset" class="zweit">Neu</button></div></div>
+        <div class="zeile kompakt">
+          <input id="k-name" placeholder="Name"><input id="k-ini" type="number" placeholder="INI" class="kurz">
+          <input id="k-lp" type="number" placeholder="LP" class="kurz"><input id="k-rs" placeholder="RS/AC" class="kurz">
+          <label class="klein"><input type="checkbox" id="k-gegner"> Gegner</label><button id="k-add">+</button>
+        </div>
+        <div class="zeile"><input id="k-gegnerwunsch" placeholder="KI-Gegner: z. B. 5 Banditen und ein Anführer"><button id="k-ki" class="zweit">✨ Gegner erzeugen</button></div>
+        <div class="zeile"><button id="k-helden" class="zweit mini">+ Charaktere übernehmen</button><button id="k-sort" class="zweit mini">Sortieren</button><button id="k-iniwurf" class="zweit mini">INI für Gegner würfeln (1W20+INI)</button></div>
+        <table class="tabelle kampf"><thead><tr><th></th><th>Name</th><th>INI</th><th>LP</th><th>RS</th><th>Zustände</th><th></th></tr></thead><tbody id="k-liste"></tbody></table>
+        <div id="k-stat" class="md klein"></div>
+      </section>
+    </div>`;
+
+  const showRoll = (expr) => {
+    try {
+      const r = roll(expr);
+      const hidden = $("#w-verdeckt").checked;
+      $("#w-ergebnis").innerHTML = `<div class="summe">${r.total}</div><div>${esc(expr)} → ${describe(r)}${hidden ? " <em>(verdeckt)</em>" : ""}</div>`;
+      $("#w-ergebnis").classList.remove("roll"); void $("#w-ergebnis").offsetWidth; $("#w-ergebnis").classList.add("roll");
+      rollHistory.unshift(`${hidden ? "🙈 " : ""}${expr} = <b>${r.total}</b> <small>${describe(r)}</small>`);
+      $("#w-verlauf").innerHTML = rollHistory.slice(0, 15).map((h) => `<li>${h}</li>`).join("");
+    } catch (e) { toast(e.message, "fehler"); }
+  };
+  $$(".wuerfel", main).forEach((b) => (b.onclick = () => showRoll(b.dataset.d)));
+  $("#w-los").onclick = () => showRoll($("#w-ausdruck").value);
+  $("#w-ausdruck").addEventListener("keydown", (e) => e.key === "Enter" && showRoll($("#w-ausdruck").value));
+  $("#w-verlauf").innerHTML = rollHistory.slice(0, 15).map((h) => `<li>${h}</li>`).join("");
+
+  const renderList = () => {
+    $("#k-runde").textContent = cb.round;
+    $("#k-liste").innerHTML = cb.list.map((x, i) => `
+      <tr class="${i === cb.turn ? "dran" : ""} ${x.gegner ? "gegner" : ""} ${x.lp <= 0 && x.lp !== "" ? "tot" : ""}" data-i="${i}">
+        <td>${i === cb.turn ? "▶" : ""}</td>
+        <td><input data-f="name" value="${esc(x.name)}"></td>
+        <td><input data-f="ini" type="number" value="${esc(x.ini)}" class="kurz"></td>
+        <td class="lp"><button class="mini" data-act="minus">−</button><input data-f="lp" type="number" value="${esc(x.lp)}" class="kurz"><button class="mini" data-act="plus">+</button><small>/${esc(x.max ?? "")}</small></td>
+        <td><input data-f="rs" value="${esc(x.rs ?? "")}" class="kurz"></td>
+        <td><input data-f="zustand" value="${esc(x.zustand ?? "")}" placeholder="blutend, liegend …"></td>
+        <td><button class="mini" data-act="info" title="Werte">ℹ</button><button class="mini" data-act="del">✕</button></td>
+      </tr>`).join("");
+  };
+  renderList();
+  const add = (o) => { cb.list.push({ name: "?", ini: 0, lp: "", max: o.lp, rs: "", zustand: "", ...o }); save(); renderList(); };
+  $("#k-add").onclick = () => {
+    const lp = $("#k-lp").value === "" ? "" : Number($("#k-lp").value);
+    add({ name: $("#k-name").value || "?", ini: Number($("#k-ini").value || 0), lp, max: lp, rs: $("#k-rs").value, gegner: $("#k-gegner").checked });
+    $("#k-name").value = ""; $("#k-ini").value = ""; $("#k-lp").value = ""; $("#k-rs").value = ""; $("#k-name").focus();
+  };
+  $("#k-sort").onclick = () => { cb.list.sort((a, b) => Number(b.ini) - Number(a.ini)); cb.turn = 0; save(); renderList(); };
+  $("#k-weiter").onclick = () => {
+    if (!cb.list.length) return;
+    cb.turn++;
+    if (cb.turn >= cb.list.length) { cb.turn = 0; cb.round++; }
+    save(); renderList();
+  };
+  $("#k-reset").onclick = () => { if (confirm("Kampf zurücksetzen?")) { cb.list = []; cb.round = 1; cb.turn = 0; save(); renderList(); } };
+  $("#k-helden").onclick = () => {
+    for (const c of state.characters) if (!cb.list.some((x) => x.charId === c.id)) {
+      const d = c.data;
+      const lp = Number(d.lp ?? d.lebenspunkte ?? d.le ?? d.lebensenergie ?? "") || "";
+      add({ name: d.name || "Held", ini: Number(d.ini ?? d.initiative ?? 0) || 0, lp, max: lp, rs: d.ruestung ?? d.rs ?? d.ac ?? "", charId: c.id });
+    }
+  };
+  $("#k-iniwurf").onclick = () => { for (const x of cb.list) if (x.gegner) x.ini = roll("1d20").total + Number(x.iniBonus || 0); cb.list.sort((a, b) => Number(b.ini) - Number(a.ini)); cb.turn = 0; save(); renderList(); };
+  $("#k-liste").addEventListener("change", (e) => {
+    const tr = e.target.closest("tr"); const x = cb.list[Number(tr.dataset.i)]; const f = e.target.dataset.f; if (!f) return;
+    x[f] = e.target.type === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value; save(); renderList();
+  });
+  $("#k-liste").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const i = Number(b.closest("tr").dataset.i); const x = cb.list[i];
+    if (b.dataset.act === "del") { cb.list.splice(i, 1); if (cb.turn >= cb.list.length) cb.turn = 0; }
+    if (b.dataset.act === "minus" || b.dataset.act === "plus") {
+      const n = Number(prompt(b.dataset.act === "minus" ? "Schaden:" : "Heilung:", "1") || 0);
+      x.lp = Number(x.lp || 0) + (b.dataset.act === "minus" ? -n : n);
+    }
+    if (b.dataset.act === "info") $("#k-stat").innerHTML = md(`**${x.name}**\n\n${x.werte || "Keine Werte hinterlegt."}`);
+    save(); renderList();
+  });
+  $("#k-ki").onclick = async () => {
+    if (needKey()) return;
+    const wish = $("#k-gegnerwunsch").value || "eine passende Gegnergruppe für die aktuelle Szene";
+    const btn = $("#k-ki"); btn.disabled = true; btn.textContent = "✨ …";
+    try {
+      const hits = await search(wish + " Werte Kampf Gegner Kreatur", { k: 8 });
+      const j = await askJSON({
+        system: systemPrompt(memoryContext(3000) + "\n\n" + formatExcerpts(hits)),
+        effort: "low",
+        prompt: `Erzeuge Gegner für den Initiative-Tracker: ${wish}. Gruppe: ${state.characters.length || 4} Charaktere. JSON-Array, ein Eintrag pro Gegner (gleiche Gegner einzeln nummeriert): [{"name": string, "iniBonus": Zahl, "lp": Zahl, "rs": string, "werte": "kompakter Statblock in Markdown inkl. Angriffe, Schaden, Besonderheiten, Taktik"}]. Werte nach dem Regelwerk, wenn Auszüge vorhanden.`,
+      });
+      for (const g of Array.isArray(j) ? j : j.gegner || []) add({ name: g.name, ini: roll("1d20").total + Number(g.iniBonus || 0), iniBonus: g.iniBonus, lp: g.lp, max: g.lp, rs: g.rs, werte: g.werte, gegner: true });
+      cb.list.sort((a, b) => Number(b.ini) - Number(a.ini)); cb.turn = 0; save(); renderList();
+    } catch (e) { toast(errMsg(e), "fehler"); }
+    btn.disabled = false; btn.textContent = "✨ Gegner erzeugen";
+  };
+}
+
+// ======================================================================
+// Ansicht: Sitzungslog
+// ======================================================================
+function currentSession() {
+  return state.log.length ? Math.max(...state.log.map((l) => l.session)) : 1;
+}
+function viewLog(main) {
+  let session = currentSession();
+  main.innerHTML = `
+    <section class="karte">
+      <div class="kopf"><h2>Sitzung <input id="l-sitzung" type="number" min="1" value="${session}" class="kurz"></h2>
+        <div><button id="l-neu" class="zweit">+ Neue Sitzung</button></div></div>
+      <div class="zeile"><input id="l-text" placeholder="Was ist passiert? (Enter speichert) – z. B. Mara hat dem Baron das Siegel gegeben"><button id="l-add">+</button></div>
+      <ul id="l-liste" class="logliste"></ul>
+    </section>
+    <section class="karte">
+      <div class="kopf"><h2>Zusammenfassung</h2><div>
+        <button id="l-sum">✨ „Was bisher geschah"</button>
+        <button id="l-faeden" class="zweit">✨ Fäden & NSCs ins Gedächtnis</button></div></div>
+      <div id="l-ausgabe" class="md"></div>
+      <div id="l-alt"></div>
+    </section>`;
+  const render = () => {
+    session = Number($("#l-sitzung").value) || 1;
+    const items = state.log.filter((l) => l.session === session);
+    $("#l-liste").innerHTML = items.length
+      ? items.map((l) => `<li data-id="${l.id}"><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span><div class="md">${md(l.text)}</div><button class="mini" data-act="del">✕</button></li>`).join("")
+      : '<li class="leer">Noch keine Einträge in dieser Sitzung.</li>';
+    const s = state.summaries.find((x) => x.session === session);
+    $("#l-alt").innerHTML = s ? `<h3>Gespeicherte Zusammenfassung</h3><div class="md">${md(s.text)}</div>` : "";
+  };
+  render();
+  $("#l-sitzung").onchange = render;
+  $("#l-neu").onclick = () => { $("#l-sitzung").value = currentSession() + 1; state.log.push({ id: uid(), session: currentSession() + 1, text: "*Sitzung begonnen*", ts: Date.now() }); save(); render(); };
+  const add = () => { const t = $("#l-text").value.trim(); if (!t) return; state.log.push({ id: uid(), session, text: t, ts: Date.now() }); $("#l-text").value = ""; save(); render(); };
+  $("#l-add").onclick = add;
+  $("#l-text").addEventListener("keydown", (e) => e.key === "Enter" && add());
+  $("#l-liste").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.log = state.log.filter((l) => l.id !== b.closest("li").dataset.id); save(); render(); });
+  const sessionText = () => state.log.filter((l) => l.session === session).map((l) => "- " + l.text).join("\n");
+  $("#l-sum").onclick = async () => {
+    if (needKey()) return;
+    if (!sessionText()) return toast("Keine Einträge für diese Sitzung.", "warn");
+    try {
+      const text = await streamInto($("#l-ausgabe"), {
+        system: systemPrompt(memoryContext(5000)),
+        messages: [{ role: "user", content: `Schreibe aus diesen Notizen von Sitzung ${session} eine Zusammenfassung „Was bisher geschah" zum Vorlesen (stimmungsvoll, max. 200 Wörter), danach Stichpunkte: wichtige Entscheidungen, erhaltene Gegenstände/Belohnungen, offene Fragen.\n\n${sessionText()}` }],
+      });
+      state.summaries = state.summaries.filter((s) => s.session !== session);
+      state.summaries.push({ session, text }); save(); render();
+    } catch {}
+  };
+  $("#l-faeden").onclick = async () => {
+    if (needKey()) return;
+    if (!sessionText()) return toast("Keine Einträge für diese Sitzung.", "warn");
+    try {
+      const j = await askJSON({
+        system: systemPrompt(memoryContext(5000)),
+        effort: "low",
+        prompt: `Extrahiere aus den Notizen von Sitzung ${session} neue oder veränderte Einträge fürs Kampagnengedächtnis. JSON-Array: [{"type": "nsc"|"ort"|"fraktion"|"faden"|"gegenstand", "name": string, "text": "1-3 Sätze, inkl. was in Sitzung ${session} passiert ist"}]. Keine Duplikate zu bestehenden Einträgen, außer es gibt Neues.\n\n${sessionText()}`,
+      });
+      const arr = Array.isArray(j) ? j : j.eintraege || [];
+      for (const e of arr) {
+        const existing = state.campaign.entities.find((x) => x.name.toLowerCase() === String(e.name).toLowerCase());
+        if (existing) existing.text += `\n\n(S${session}) ${e.text}`;
+        else state.campaign.entities.push({ id: uid(), type: e.type in ENTITY_TYPES ? e.type : "notiz", name: e.name, text: e.text });
+      }
+      save(); toast(`${arr.length} Einträge im Gedächtnis aktualisiert.`);
+      $("#l-ausgabe").innerHTML = md(arr.map((e) => `- **${e.name}** (${ENTITY_TYPES[e.type] || e.type}): ${e.text}`).join("\n"));
+    } catch (e) { toast(errMsg(e), "fehler"); }
+  };
+}
+
+// ======================================================================
+// Ansicht: Übersetzen
+// ======================================================================
+let translateAbort = null;
+function viewUebersetzen(main) {
+  main.innerHTML = `
+    <section class="karte">
+      <h2>Übersetzen</h2>
+      <div class="zeile">
+        <label>Zielsprache <select id="u-ziel">${["Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch", "Polnisch", "Niederländisch"].map((l) => `<option>${l}</option>`).join("")}</select></label>
+        <label>Quelle <select id="u-quelle"><option value="text">Eingegebener Text</option>${state.docs.map((d) => `<option value="${d.id}">📖 ${esc(d.name)} (${d.pages} S.)</option>`).join("")}</select></label>
+      </div>
+      <label>Glossar (feste Begriffe, eine Zeile pro Begriff: Original = Übersetzung)
+        <textarea id="u-glossar" rows="3" placeholder="Hit Points = Lebenspunkte&#10;Saving Throw = Rettungswurf&#10;Dungeon Master = Spielleitung">${esc(state.glossary)}</textarea></label>
+      <div id="u-textbox"><label>Text <textarea id="u-text" rows="8" placeholder="Text einfügen …"></textarea></label></div>
+      <div id="u-seiten" class="zeile" hidden><label>Von Seite <input id="u-von" type="number" value="1" class="kurz"></label><label>bis <input id="u-bis" type="number" class="kurz"></label><span class="klein">Große Bücher kosten entsprechend viele API-Tokens. Für Massenübersetzung lohnt sich ein günstigeres Modell (Einstellungen).</span></div>
+      <div class="zeile"><button id="u-los">🌐 Übersetzen</button><button id="u-stop" class="zweit" hidden>Stopp</button><button id="u-dl" class="zweit">⬇ Als Markdown</button><span id="u-status" class="klein"></span></div>
+    </section>
+    <section class="karte"><div id="u-ausgabe" class="md uebersetzung"></div></section>`;
+  $("#u-ziel").value = state.settings.language || "Deutsch";
+  $("#u-glossar").oninput = (e) => { state.glossary = e.target.value; save(); };
+  $("#u-quelle").onchange = () => {
+    const isText = $("#u-quelle").value === "text";
+    $("#u-textbox").hidden = !isText; $("#u-seiten").hidden = isText;
+    const d = state.docs.find((x) => x.id === $("#u-quelle").value);
+    if (d) $("#u-bis").value = Math.min(d.pages, 10);
+  };
+  let output = "";
+  const sys = () => systemPrompt() + `\n\nDu bist jetzt literarischer Übersetzer für Rollenspielmaterial. Übersetze ins ${$("#u-ziel").value}. Behalte Ton, Atmosphäre, Formatierung (Überschriften, Listen, Tabellen als Markdown), Spielwerte und Zahlen exakt bei. Halte dich strikt an das Glossar. Gib nur die Übersetzung aus, ohne Kommentar.${state.glossary.trim() ? `\n\nGLOSSAR:\n${state.glossary}` : ""}`;
+  $("#u-los").onclick = async () => {
+    if (needKey()) return;
+    const src = $("#u-quelle").value;
+    output = "";
+    const out = $("#u-ausgabe");
+    translateAbort = new AbortController();
+    $("#u-stop").hidden = false;
+    try {
+      if (src === "text") {
+        const t = $("#u-text").value; if (!t.trim()) return;
+        output = await streamInto(out, { system: sys(), messages: [{ role: "user", content: t }], signal: translateAbort.signal });
+      } else {
+        const von = Number($("#u-von").value) || 1, bis = Number($("#u-bis").value) || von;
+        const parts = (await docText(src)).filter((c) => c.page >= von && c.page <= bis);
+        // Seitenweise bündeln (~6000 Zeichen pro Anfrage)
+        const batches = [];
+        let cur = { pages: [], text: "" };
+        for (const c of parts) {
+          if (cur.text.length + c.text.length > 6000 && cur.text) { batches.push(cur); cur = { pages: [], text: "" }; }
+          if (!cur.pages.includes(c.page)) { cur.pages.push(c.page); cur.text += `\n\n[Seite ${c.page}]\n`; }
+          cur.text += c.text + "\n";
+        }
+        if (cur.text) batches.push(cur);
+        out.innerHTML = "";
+        for (let i = 0; i < batches.length; i++) {
+          $("#u-status").textContent = `Teil ${i + 1} von ${batches.length} (Seiten ${batches[i].pages[0]}–${batches[i].pages.at(-1)})`;
+          const div = document.createElement("div"); out.appendChild(div);
+          const prev = output.slice(-1200);
+          const t = await streamInto(div, {
+            system: sys(),
+            messages: [{ role: "user", content: `${prev ? `(Zum Anschluss – Ende der bisherigen Übersetzung, NICHT erneut übersetzen:\n${prev}\n)\n\n` : ""}Übersetze folgenden Abschnitt. Die PDF-Textextraktion kann Zeilenumbrüche zerrissen haben – setze Absätze sinnvoll. Behalte die [Seite N]-Marker.\n\n${batches[i].text}` }],
+            signal: translateAbort.signal,
+          });
+          output += "\n\n" + t;
+        }
+        $("#u-status").textContent = "Fertig.";
+      }
+    } catch (e) { if (translateAbort?.signal.aborted) $("#u-status").textContent = "Abgebrochen."; }
+    $("#u-stop").hidden = true;
+  };
+  $("#u-stop").onclick = () => translateAbort?.abort();
+  $("#u-dl").onclick = () => output ? download("uebersetzung.md", output, "text/markdown") : toast("Noch nichts übersetzt.", "warn");
+}
+
+// ======================================================================
+// Ansicht: KI-Spielleitung (Beta)
+// ======================================================================
+function viewSpielleitung(main) {
+  main.innerHTML = `
+    <div class="hinweis">🎭 <b>Beta:</b> Die KI leitet eine Szene. Sie fordert Würfe an – ihr würfelt mit den Buttons. Ereignisse können ins Sitzungslog übernommen werden, damit eine menschliche SL später weitermachen kann.</div>
+    <div class="chat-layout">
+      <section class="karte schnell">
+        <h3>Einstellungen</h3>
+        <label>Abenteuer/Quelle <select id="g-buch"><option value="">– keins (frei erfinden) –</option>${state.docs.filter((d) => d.kind !== "regelwerk").map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
+        <label>Szene / Startpunkt <textarea id="g-start" rows="3" placeholder="z. B. Die Gruppe kommt bei Regen in Kesselbruck an. Kinder sind verschwunden.">${esc(state.campaign.pitch)}</textarea></label>
+        <div class="klein">Spielende: ${state.characters.length ? state.characters.map((c) => esc(c.data.name || "?")).join(", ") : "keine Charaktere angelegt (Charaktere-Seite)"}</div>
+        <label class="klein"><input type="checkbox" id="g-auto"> Würfe automatisch würfeln</label>
+        <button id="g-neu">▶ Neue Szene starten</button>
+        <button id="g-log" class="zweit">📜 Ereignisse ins Log</button>
+        <button id="g-leer" class="zweit">Verlauf leeren</button>
+      </section>
+      <section class="karte chat">
+        <div id="g-verlauf" class="verlauf"></div>
+        <div class="eingabe">
+          <textarea id="g-text" rows="2" placeholder="Was tut ihr? z. B. „Mara untersucht die Spuren am Brunnen."  (Strg+Enter)"></textarea>
+          <button id="g-senden">Handeln</button>
+        </div>
+      </section>
+    </div>`;
+  const verlauf = $("#g-verlauf");
+  const render = () => {
+    verlauf.innerHTML = state.gm.map((m) => m.role === "user" ? `<div class="bubble du">${esc(m.content)}</div>` : `<div class="bubble ki erzaehler"><div class="md">${gmFormat(m.content)}</div></div>`).join("") || '<p class="leer">Starte eine Szene.</p>';
+    verlauf.scrollTop = verlauf.scrollHeight;
+  };
+  render();
+  const gmSystem = async (query) => {
+    const chars = state.characters.map((c) => `- ${c.data.name}: ${Object.entries(c.data).filter(([k]) => k !== "name").map(([k, v]) => `${k}=${String(v).slice(0, 80)}`).join("; ")}`).join("\n");
+    let ctx = memoryContext(6000);
+    const ruleHits = await search(query + " Probe Regel", { k: 5, docIds: state.docs.filter((d) => d.kind === "regelwerk").map((d) => d.id) });
+    const bookId = $("#g-buch").value;
+    const advHits = bookId ? await search(query, { k: 5, docIds: [bookId] }) : [];
+    return systemPrompt(`${ctx}\n\nSPIELERCHARAKTERE:\n${chars || "(keine angelegt – frage nach Namen und Konzepten)"}\n\n${formatExcerpts([...ruleHits, ...advHits])}`, ) +
+      `\n\nDU BIST JETZT DIE SPIELLEITUNG.
+- Erzähle lebendig in der zweiten Person Plural, 1-3 kurze Absätze, dann frage: „Was tut ihr?" oder sprich einzelne Figuren an.
+- Entscheide nie für die Spielercharaktere.
+- Wenn eine Handlung unsicher ist, fordere einen Wurf an, exakt in dieser Form auf eigener Zeile: [WURF: Charaktername | Probe | Würfelausdruck | Schwierigkeit]  z. B. [WURF: Mara | Spurenlesen | 1W20+4 | 12]. Erzähle das Ergebnis erst, wenn der Wurf gemeldet wurde.
+- Nutze das Regelwerk aus den Auszügen. Nutze das Abenteuer aus den Auszügen als Handlungsgerüst, verrate aber keine Geheimnisse, die die Figuren noch nicht entdeckt haben.
+- Halte Spannung, Fairness und Kontinuität mit dem Gedächtnis.`;
+  };
+  const turn = async (userText) => {
+    if (needKey()) return;
+    state.gm.push({ role: "user", content: userText });
+    render();
+    const box = document.createElement("div"); box.className = "bubble ki erzaehler"; box.innerHTML = '<div class="md"></div>'; verlauf.appendChild(box);
+    try {
+      const system = await gmSystem(state.gm.slice(-4).map((m) => m.content).join(" "));
+      let text = "";
+      box.querySelector(".md").innerHTML = '<p class="denkt">Die Spielleitung überlegt …</p>';
+      text = await ask({ system, messages: state.gm.slice(-30).map((m) => ({ role: m.role, content: m.content })), onText: (t) => { text += t; box.querySelector(".md").innerHTML = gmFormat(text); verlauf.scrollTop = verlauf.scrollHeight; } });
+      state.gm.push({ role: "assistant", content: text }); save(); render();
+      if ($("#g-auto").checked) autoRolls(text);
+    } catch (e) { state.gm.pop(); box.innerHTML = `<p class="fehler">${esc(errMsg(e))}</p>`; }
+  };
+  const autoRolls = (text) => {
+    const reqs = [...text.matchAll(/\[WURF:\s*([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|?([^\]]*)\]/g)];
+    if (!reqs.length) return;
+    const res = reqs.map((m) => rollLine(m)).join("\n");
+    turn(res);
+  };
+  const rollLine = (m) => {
+    const [, who, what, expr, dc] = m.map((s) => (s || "").trim());
+    try { const r = roll(expr); return `🎲 ${who} würfelt ${what}: ${expr} = ${r.total}${dc ? ` (Schwierigkeit ${dc})` : ""}`; } catch { return `🎲 ${who} – ${what}: Würfelausdruck „${expr}" unverständlich`; }
+  };
+  verlauf.addEventListener("click", (e) => {
+    const b = e.target.closest("button.wurfknopf"); if (!b) return;
+    const m = JSON.parse(decodeURIComponent(b.dataset.m));
+    b.disabled = true;
+    turn(rollLine(m));
+  });
+  $("#g-senden").onclick = () => { const t = $("#g-text").value.trim(); if (!t) return; $("#g-text").value = ""; turn(t); };
+  $("#g-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#g-senden").click(); });
+  $("#g-neu").onclick = () => { state.gm = []; turn(`Starte die Szene. Ausgangslage: ${$("#g-start").value || "frei"}. Beginne mit einem atmosphärischen Einstieg.`); };
+  $("#g-leer").onclick = () => { if (confirm("Verlauf leeren?")) { state.gm = []; save(); render(); } };
+  $("#g-log").onclick = async () => {
+    if (needKey() || !state.gm.length) return;
+    try {
+      const sum = await ask({ system: systemPrompt(), messages: [{ role: "user", content: "Fasse diese KI-geleitete Szene in 5-10 knappen Logeinträgen (Stichpunkte, je eine Zeile, Fakten und Entscheidungen) zusammen:\n\n" + state.gm.map((m) => `${m.role === "user" ? "SPIELER" : "SL"}: ${m.content}`).join("\n\n").slice(-30000) }], effort: "low" });
+      const s = currentSession();
+      sum.split("\n").map((l) => l.replace(/^\s*[-*•\d.)]+\s*/, "").trim()).filter(Boolean).forEach((t) => state.log.push({ id: uid(), session: s, text: t, ts: Date.now() }));
+      save(); toast("Ereignisse ins Sitzungslog übernommen.");
+    } catch (e) { toast(errMsg(e), "fehler"); }
+  };
+}
+function gmFormat(text) {
+  // Wurf-Anforderungen in Knöpfe umwandeln (nach dem Markdown-Rendern, mit sicher kodierten Daten)
+  const reqs = [];
+  const withMarkers = text.replace(/\[WURF:\s*([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|?([^\]]*)\]/g, (...m) => { reqs.push(m.slice(0, 5)); return `§§WURF${reqs.length - 1}§§`; });
+  let html = md(withMarkers);
+  reqs.forEach((m, i) => {
+    const [, who, what, expr, dc] = m.map((s) => (s || "").trim());
+    html = html.replace(`§§WURF${i}§§`, `<button class="wurfknopf" data-m="${encodeURIComponent(JSON.stringify(m))}">🎲 ${esc(who)}: ${esc(what)} (${esc(expr)}${dc ? `, SG ${esc(dc)}` : ""})</button>`);
+  });
+  return html;
+}
+
+// ======================================================================
+// Ansicht: Einstellungen
+// ======================================================================
+function viewEinstellungen(main) {
+  const s = state.settings;
+  main.innerHTML = `
+    <section class="karte">
+      <h2>Claude-Verbindung</h2>
+      <p class="klein">Die KI-Funktionen nutzen die Claude-API von Anthropic mit <b>deinem eigenen API-Schlüssel</b>. Einen Schlüssel bekommst du in der <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic Console</a> (Abrechnung nach Verbrauch).
+      Der Schlüssel wird nur in diesem Browser gespeichert und direkt an api.anthropic.com geschickt. Nutze die App nur auf deinen eigenen Geräten und teile keine Exporte, die den Schlüssel enthalten (der Export lässt ihn weg).</p>
+      <label>API-Schlüssel <input id="s-key" type="password" value="${esc(s.apiKey)}" placeholder="sk-ant-…" autocomplete="off"></label>
+      <div class="zeile"><button id="s-test" class="zweit">Verbindung testen</button><span id="s-testerg" class="klein"></span></div>
+      <label>Modell <select id="s-model">
+        <option value="claude-opus-5-5">Claude Opus 5.5 – beste Qualität (Standard)</option>
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 – schnell & günstiger</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5 – sehr günstig (z. B. Massenübersetzung)</option>
+        <option value="claude-fable-5-2">Claude Fable 5.2 – stärkstes Modell, teuer</option>
+      </select></label>
+      <label>Denktiefe <select id="s-effort"><option value="low">niedrig – schnell</option><option value="medium">mittel</option><option value="high">hoch – gründlich</option></select></label>
+      <label>Ausgabesprache <input id="s-lang" value="${esc(s.language)}"></label>
+      <label>Eigene Anweisungen an den Assistenten <textarea id="s-system" rows="3" placeholder="z. B. Wir spielen DSA 5. Nutze aventurische Namen. Keine Gewalt gegen Kinder.">${esc(s.system)}</textarea></label>
+    </section>
+    <section class="karte">
+      <h2>Daten</h2>
+      <p class="klein">Alles liegt lokal im Browser (IndexedDB). Sichere regelmäßig per Export, z. B. vor dem Löschen der Browserdaten oder um auf ein anderes Gerät umzuziehen.</p>
+      <div class="zeile">
+        <button id="s-export" class="zweit">⬇ Kampagne exportieren</button>
+        <button id="s-export-voll" class="zweit">⬇ Alles inkl. Bücher</button>
+        <label class="datei zweit">⬆ Importieren<input type="file" id="s-import" accept=".json"></label>
+        <button id="s-reset" class="gefahr">Alles löschen</button>
+      </div>
+    </section>
+    <section class="karte klein">
+      <h2>Über Meisterschirm</h2>
+      <p>Version 0.1 · Hintergrund, Marktanalyse und Fahrplan: <a href="docs/ANALYSE.md" target="_blank">docs/ANALYSE.md</a>.
+      Hochgeladene Regelwerke sind urheberrechtlich geschützt. Nutze nur Bücher, die du besitzt, und nur für deine eigene Runde.</p>
+    </section>`;
+  $("#s-model").value = s.model; $("#s-effort").value = s.effort;
+  const bind = (id, key) => $(id).addEventListener("change", (e) => { s[key] = e.target.value.trim(); save(); });
+  bind("#s-key", "apiKey"); bind("#s-model", "model"); bind("#s-effort", "effort"); bind("#s-lang", "language"); bind("#s-system", "system");
+  $("#s-test").onclick = async () => {
+    s.apiKey = $("#s-key").value.trim(); save();
+    $("#s-testerg").textContent = "Teste …";
+    try { $("#s-testerg").textContent = "✅ " + (await testKey()); } catch (e) { $("#s-testerg").textContent = "❌ " + errMsg(e); }
+  };
+  const exportData = async (full) => {
+    const data = JSON.parse(JSON.stringify(state));
+    data.settings.apiKey = "";
+    const out = { app: "meisterschirm", version: 1, exported: new Date().toISOString(), state: data };
+    if (full) out.chunks = await chunks.all();
+    download(`meisterschirm-${(state.campaign.name || "kampagne").replace(/\W+/g, "_")}${full ? "-voll" : ""}.json`, JSON.stringify(out), "application/json");
+  };
+  $("#s-export").onclick = () => exportData(false);
+  $("#s-export-voll").onclick = () => exportData(true);
+  $("#s-import").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.app !== "meisterschirm") throw new Error("Keine Meisterschirm-Datei.");
+      if (!confirm("Aktuelle Daten durch den Import ersetzen?")) return;
+      const key = state.settings.apiKey;
+      j.state.settings.apiKey = key;
+      if (j.chunks) { await chunks.clear(); await chunks.putMany(j.chunks); }
+      await replaceState(j.state);
+      toast("Import erfolgreich."); location.reload();
+    } catch (err) { toast(errMsg(err), "fehler"); }
+  };
+  $("#s-reset").onclick = async () => {
+    if (!confirm("Wirklich ALLE Daten (Kampagne, Bücher, Charaktere) löschen?")) return;
+    await chunks.clear(); await replaceState(defaultState()); location.reload();
+  };
+}
+
+// ======================================================================
+// Start
+// ======================================================================
+await loadState();
+renderNav();
+window.addEventListener("hashchange", route);
+$("#menue").onclick = () => document.body.classList.toggle("nav-offen");
+route();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

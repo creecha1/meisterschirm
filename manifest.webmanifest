@@ -1,0 +1,11 @@
+{
+  "name": "Meisterschirm – Co-Spielleiter",
+  "short_name": "Meisterschirm",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6eedd",
+  "theme_color": "#2b1d14",
+  "lang": "de",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

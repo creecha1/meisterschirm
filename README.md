@@ -1,0 +1,61 @@
+# Meisterschirm – dein Co-Spielleiter für Pen & Paper
+
+Web-App (läuft im Browser, auch auf dem Handy), die Spielleitenden Arbeit abnimmt – und in einer Beta-Funktion selbst leiten kann.
+Alle Daten bleiben lokal im Browser. Die KI-Funktionen nutzen die Claude-API mit deinem eigenen API-Schlüssel.
+
+Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](docs/ANALYSE.md)
+
+## Funktionen (v0.1)
+
+| Bereich | Was es kann |
+|---|---|
+| 🏰 **Kampagne** | Prämisse, Ton, System. **Kampagnengedächtnis** mit NSCs, Orten, Fraktionen, offenen Fäden und Gegenständen. Wird automatisch an die KI übergeben. |
+| 🧙 **SL-Assistent** | Chat, der deine Bücher durchsucht und **Regeln mit Seitenangabe zitiert**. Schnell-Generatoren: NSC, Taverne/Laden, Ort, Gegner mit Werten, Beute, Namen, Gerüchte, Wendungen, Wetter & Reise. Ergebnisse lassen sich mit einem Klick ins Gedächtnis oder ins Log übernehmen. |
+| 📚 **Bibliothek** | Regelwerke & Gamebooks als PDF/TXT/MD/HTML laden. Lokale Volltextsuche, „Frag das Buch“ und KI-Überblick über ein ganzes Buch. |
+| 🗺️ **Karten** | Welt, Inselreich, Region, Stadt, Dungeon, Battlemap mit Raster. 5 Stile: Pergament, Farbiger Atlas, Aquarell, Hologramm/Sci-Fi, druckfreundlich. Die KI gestaltet und beschriftet nach deiner Beschreibung und erzeugt eine Legende mit Spielaufhängern. Export als PNG. |
+| 🛡️ **Charaktere** | Bogen-Vorlage **aus dem geladenen Regelwerk ableiten**, Charakter aus einem Konzept erzeugen, bearbeiten, drucken, als JSON exportieren. |
+| 🎲 **Würfel & Kampf** | Würfel (`1W20+5`, `4W6kh3`, `2W20kl1`, `3W6!`), verdeckte Würfe. Initiative-Tracker mit LP, Rüstung, Zuständen und Runden. Die KI erzeugt Gegner mit Werten direkt in den Tracker. |
+| 📜 **Sitzungslog** | Schnelle Notizen pro Sitzung. Die KI schreibt „Was bisher geschah“ und überträgt NSCs und Fäden ins Gedächtnis. |
+| 🌐 **Übersetzen** | Text oder ganze Buchabschnitte (seitenweise) mit **Glossar** für feste Begriffe. Export als Markdown. |
+| 🎭 **KI-Spielleitung (Beta)** | Die KI leitet eine Szene, fordert Würfe als Knöpfe an, nutzt Regeln und Abenteuer aus der Bibliothek und schreibt die Ereignisse ins Log. |
+
+Offline nutzbar (außer den KI-Funktionen) und als App installierbar (PWA).
+
+## Einrichtung
+
+1. App öffnen (GitHub Pages, siehe unten) → **Einstellungen**.
+2. Claude-API-Schlüssel eintragen. Einen Schlüssel gibt es unter <https://console.anthropic.com/settings/keys>, abgerechnet wird nach Verbrauch.
+3. Unter **Bibliothek** dein Regelwerk laden, unter **Kampagne** die Prämisse eintragen – fertig.
+
+Modell: Standard ist Claude Opus 5.5. Für große Übersetzungen ist Sonnet 5.5 oder Haiku 5.5 deutlich günstiger (Einstellungen).
+
+> **Sicherheit:** Der Schlüssel liegt nur im Browser des Geräts und wird direkt an api.anthropic.com geschickt.
+> Nutze die App deshalb nur auf eigenen Geräten. Exporte enthalten den Schlüssel nicht.
+> Für eine öffentliche Version mit fremden Nutzern bräuchte es später einen kleinen Server (Proxy).
+
+## Veröffentlichen über GitHub Pages
+
+Das Repository ist eine rein statische Seite ohne Build-Schritt. In den Repository-Einstellungen unter
+**Pages** „Deploy from a branch“ → `main` / `(root)` wählen, dann läuft die App unter `https://<nutzer>.github.io/meisterschirm/`.
+(`.nojekyll` ist nötig, weil Jekyll sonst den Ordner `vendor/` weglässt.)
+Lokal testen: `python3 -m http.server` → <http://localhost:8000>.
+
+## Aufbau
+
+```
+meisterschirm/
+  index.html, css/app.css, sw.js, manifest.webmanifest, icon.svg
+  js/app.js       Oberfläche & alle Ansichten
+  js/ai.js        Claude-Anbindung (Streaming, JSON, Ersatzmodell bei Ablehnung)
+  js/library.js   PDF-Import (pdf.js), Abschnitte, BM25-Suche
+  js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
+  js/dice.js      Würfel-Parser
+  js/store.js     IndexedDB-Speicher
+  vendor/         Claude-SDK (gebündelt) und pdf.js – mit Lizenzen
+  docs/ANALYSE.md Markt- und Bedarfsanalyse, simulierte Kampagne, Fahrplan
+```
+
+## Rechtliches
+
+Lade nur Bücher, die du besitzt, und nutze sie nur für deine eigene Runde. Die App lädt nichts hoch außer den
+Textauszügen, die für eine Anfrage an die KI nötig sind.

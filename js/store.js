@@ -1,0 +1,110 @@
+// Lokale Datenhaltung: kleine Zustände in einem Objekt, große Daten (Buchabschnitte) in IndexedDB.
+const DB_NAME = "meisterschirm";
+const DB_VERSION = 1;
+let dbPromise;
+
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
+        if (!d.objectStoreNames.contains("chunks")) {
+          const s = d.createObjectStore("chunks", { keyPath: "id" });
+          s.createIndex("doc", "doc");
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+
+function tx(store, mode, fn) {
+  return db().then(
+    (d) =>
+      new Promise((resolve, reject) => {
+        const t = d.transaction(store, mode);
+        const s = t.objectStore(store);
+        let result;
+        Promise.resolve(fn(s)).then((r) => (result = r));
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error);
+      })
+  );
+}
+
+function reqP(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export const kv = {
+  get: (k) => db().then((d) => reqP(d.transaction("kv").objectStore("kv").get(k))),
+  set: (k, v) => tx("kv", "readwrite", (s) => s.put(v, k)),
+  del: (k) => tx("kv", "readwrite", (s) => s.delete(k)),
+};
+
+export const chunks = {
+  putMany: (list) => tx("chunks", "readwrite", (s) => list.forEach((c) => s.put(c))),
+  all: () => db().then((d) => reqP(d.transaction("chunks").objectStore("chunks").getAll())),
+  byDoc: (docId) =>
+    db().then((d) => reqP(d.transaction("chunks").objectStore("chunks").index("doc").getAll(docId))),
+  deleteDoc: async (docId) => {
+    const list = await chunks.byDoc(docId);
+    await tx("chunks", "readwrite", (s) => list.forEach((c) => s.delete(c.id)));
+  },
+  clear: () => tx("chunks", "readwrite", (s) => s.clear()),
+};
+
+// Zentraler App-Zustand (klein genug für ein Objekt)
+export const defaultState = () => ({
+  settings: { apiKey: "", model: "claude-opus-5-5", effort: "medium", language: "Deutsch", system: "" },
+  campaign: { name: "Meine Kampagne", pitch: "", tone: "", entities: [] },
+  docs: [], // {id, name, kind: 'regelwerk'|'gamebook'|'sonstiges', pages, chunks, added}
+  chat: [], // {role, content}
+  log: [], // {id, session, text, ts}
+  summaries: [], // {session, text}
+  characters: [], // {id, name, data:{...}}
+  sheetTemplate: null, // {system, sections:[{title, fields:[{key,label,type}]}]}
+  combat: { round: 1, turn: 0, list: [] },
+  glossary: "",
+  gm: [], // KI-Spielleitung-Verlauf
+  maps: [], // gespeicherte Kartenparameter
+});
+
+export let state = defaultState();
+
+export async function loadState() {
+  const saved = await kv.get("state");
+  if (saved) state = deepMerge(defaultState(), saved);
+  return state;
+}
+
+let saveTimer;
+export function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => kv.set("state", state), 250);
+}
+
+export function replaceState(s) {
+  state = deepMerge(defaultState(), s);
+  return kv.set("state", state);
+}
+
+function deepMerge(base, extra) {
+  for (const k of Object.keys(extra || {})) {
+    if (base[k] && typeof base[k] === "object" && !Array.isArray(base[k]) && extra[k] && typeof extra[k] === "object" && !Array.isArray(extra[k])) {
+      base[k] = deepMerge(base[k], extra[k]);
+    } else {
+      base[k] = extra[k];
+    }
+  }
+  return base;
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
