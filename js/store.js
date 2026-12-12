@@ -81,6 +81,7 @@ export const defaultState = () => ({
   customSounds: [], // {id, name, type:'musik'|'fx'} – Datei als Blob in kv "audio:<id>"
   scenes: [], // eigene Klang-Szenen {name, music, ambience:[]}
   gmKlang: true, // KI-Spielleitung steuert die Klangkulisse
+  costs: { total: 0, calls: 0, days: {}, models: {}, balance: null, warnAt: 2 }, // Kostenzähler (USD), siehe costs.js
 });
 
 export let state = defaultState();

@@ -6,6 +6,7 @@ import { generate, STYLES, TYPES } from "./maps.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
 import { KINDS as HANDOUT_KINDS, EMPTY as HANDOUT_EMPTY, drawHandout, handoutText } from "./handouts.js";
 import * as Sound from "./sound.js";
+import * as Costs from "./costs.js";
 import { createGlossary, activeGlossary, parseEntries, mergeEntries, toCSV, glossaryPrompt, migrateGlossary } from "./glossary.js";
 
 // ======================================================================
@@ -1258,6 +1259,17 @@ function viewEinstellungen(main) {
       <label>Ausgabesprache <input id="s-lang" value="${esc(s.language)}"></label>
       <label>Eigene Anweisungen an den Assistenten <textarea id="s-system" rows="3" placeholder="z. B. Wir spielen DSA 5. Nutze aventurische Namen. Keine Gewalt gegen Kinder.">${esc(s.system)}</textarea></label>
     </section>
+    <section class="karte" id="kosten-karte">
+      <div class="kopf"><h2>Kosten & Guthaben</h2><a class="datei" href="${Costs.BILLING_URL}" target="_blank" rel="noopener">Guthaben aufladen ↗</a></div>
+      <div id="k-uebersicht"></div>
+      <div class="zeile">
+        <label>Aktuelles Guthaben laut Console (US-$) <input id="k-guthaben" type="number" min="0" step="0.01" placeholder="z. B. 20"></label>
+        <label>Warnen unter (US-$) <input id="k-warn" type="number" min="0" step="0.5" value="${esc(state.costs.warnAt ?? 2)}" class="kurz"></label>
+        <button id="k-guthaben-ok" class="zweit">Übernehmen</button>
+      </div>
+      <p class="klein">Die API kann den Kontostand nicht abfragen und kein Geld aufladen – das geht nur in der <a href="${Costs.BILLING_URL}" target="_blank" rel="noopener">Anthropic Console</a>. Trag nach dem Aufladen den Stand von dort hier ein; die App zieht dann jede KI-Antwort ab (Schätzung nach Preisliste, die genaue Abrechnung steht in der Console). Tipp: In der Console ein monatliches Ausgabenlimit setzen.</p>
+      <div class="zeile"><button id="k-reset" class="zweit mini">Zähler zurücksetzen</button></div>
+    </section>
     <section class="karte">
       <h2>Daten</h2>
       <p class="klein">Alles liegt lokal im Browser (IndexedDB). Sichere regelmäßig per Export, z. B. vor dem Löschen der Browserdaten oder um auf ein anderes Gerät umzuziehen.</p>
@@ -1274,6 +1286,28 @@ function viewEinstellungen(main) {
       Hochgeladene Regelwerke sind urheberrechtlich geschützt. Nutze nur Bücher, die du besitzt, und nur für deine eigene Runde.</p>
     </section>`;
   $("#s-model").value = s.model; $("#s-effort").value = s.effort;
+  const showCosts = (k = Costs.summary()) => {
+    const el = $("#k-uebersicht"); if (!el) return;
+    const rows = Object.entries(k.models).sort((a, b) => b[1].usd - a[1].usd);
+    el.innerHTML = `
+      <div class="zeile kosten-zahlen">
+        <span class="stat">Diese Sitzung: <b>${Costs.usd(k.session)}</b></span>
+        <span class="stat">Heute: <b>${Costs.usd(k.today)}</b></span>
+        <span class="stat">Dieser Monat: <b>${Costs.usd(k.month)}</b></span>
+        <span class="stat">Gesamt: <b>${Costs.usd(k.total)}</b> (${k.calls} Anfragen)</span>
+        ${k.left != null ? `<span class="stat ${k.low ? "knapp" : ""}">Guthaben (geschätzt): <b>${Costs.usd(k.left)}</b></span>` : ""}
+      </div>
+      ${rows.length ? `<table class="tabelle klein"><thead><tr><th>Modell</th><th>Anfragen</th><th>Tokens ein / aus</th><th>Kosten</th></tr></thead><tbody>${rows.map(([m, v]) => `<tr><td>${esc(m)}</td><td>${v.calls}</td><td>${v.in.toLocaleString("de-DE")} / ${v.out.toLocaleString("de-DE")}</td><td>${Costs.usd(v.usd)}</td></tr>`).join("")}</tbody></table>` : `<p class="leer">Noch keine KI-Anfragen gezählt.</p>`}`;
+  };
+  showCosts();
+  costsView = showCosts;
+  if (Costs.balanceLeft() != null) $("#k-guthaben").placeholder = `zuletzt eingetragen: ${state.costs.balance.amount}`;
+  $("#k-guthaben-ok").onclick = () => {
+    const w = Number($("#k-warn").value); if (w >= 0) state.costs.warnAt = w;
+    const v = $("#k-guthaben").value.trim();
+    if (v !== "") { Costs.setBalance(Number(v)); $("#k-guthaben").value = ""; toast("Guthaben übernommen."); } else { save(); showCosts(); }
+  };
+  $("#k-reset").onclick = () => { if (confirm("Kostenzähler und eingetragenes Guthaben zurücksetzen?")) Costs.resetCosts(); };
   const bind = (id, key) => $(id).addEventListener("change", (e) => { s[key] = e.target.value.trim(); save(); });
   bind("#s-key", "apiKey"); bind("#s-model", "model"); bind("#s-effort", "effort"); bind("#s-lang", "language"); bind("#s-system", "system");
   $("#s-test").onclick = async () => {
@@ -1457,6 +1491,18 @@ await loadState();
 migrateGlossary();
 applyDesign(state.settings.design || document.documentElement.dataset.theme);
 $("#ton-aus").onclick = () => Sound.stopAll();
+let costsView = null;
+const showCostChip = (k = Costs.summary()) => {
+  const chip = $("#kosten");
+  chip.hidden = k.total === 0 && k.left == null;
+  $("span", chip).textContent = Costs.usd(k.session) + (k.left != null ? ` · Rest ${Costs.usd(k.left)}` : "");
+  chip.classList.toggle("knapp", k.low);
+  chip.title = `KI-Kosten dieser Sitzung: ${Costs.usd(k.session)} · heute ${Costs.usd(k.today)} · Monat ${Costs.usd(k.month)}` + (k.left != null ? ` · Guthaben geschätzt ${Costs.usd(k.left)}` : "");
+  if (location.hash === "#einstellungen") costsView?.(k);
+  if (Costs.shouldWarn()) toast(`Guthaben fast aufgebraucht (geschätzt ${Costs.usd(k.left)}). Aufladen in den Einstellungen → Kosten & Guthaben.`, "warn");
+};
+Costs.onCost(showCostChip);
+showCostChip();
 $("#design").onchange = (e) => { state.settings.design = e.target.value; save(); applyDesign(e.target.value); };
 renderNav();
 window.addEventListener("hashchange", route);
