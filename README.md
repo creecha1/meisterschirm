@@ -35,6 +35,11 @@ Offline nutzbar (außer den KI-Funktionen) und als App installierbar (PWA).
 
 Modell: Standard ist Claude Opus 5.5. Für große Übersetzungen ist Sonnet 5.5 oder Haiku 5.5 deutlich günstiger (Einstellungen).
 
+**Kosten im Blick:** Die App zählt mit, was jede KI-Antwort kostet (nach Tokens und Preisliste), und zeigt die Kosten der Sitzung
+oben in der Kopfleiste. Unter **Einstellungen → Kosten & Guthaben** stehen Tag, Monat, Gesamt und eine Aufstellung pro Modell.
+Den Kontostand kann die API nicht abfragen: Trag nach dem Aufladen den Stand aus der Console ein, dann zeigt die App das
+geschätzte Restguthaben und warnt, wenn es knapp wird. „Guthaben aufladen ↗“ öffnet die Abrechnung in der Console.
+
 > **Sicherheit:** Der Schlüssel liegt nur im Browser des Geräts und wird direkt an api.anthropic.com geschickt.
 > Nutze die App deshalb nur auf eigenen Geräten. Exporte enthalten den Schlüssel nicht.
 > Für eine öffentliche Version mit fremden Nutzern bräuchte es später einen kleinen Server (Proxy).
@@ -56,6 +61,7 @@ meisterschirm/
   js/library.js   PDF-Import (pdf.js), Abschnitte, BM25-Suche
   js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
   js/handouts.js  Handout-Generator (Canvas, 6 Arten)
+  js/costs.js     Kostenzähler (Preisliste, Guthaben-Schätzung)
   js/sound.js     Klangkulisse (Web Audio: Musik, Atmosphäre, Effekte)
   audio/          Musik (CC BY 4.0) und Effekte (CC0), Quellen in audio/QUELLEN.md
   js/dice.js      Würfel-Parser

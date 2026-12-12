@@ -2,6 +2,7 @@
 import Anthropic from "../vendor/anthropic-sdk.mjs";
 import { state } from "./store.js";
 import { glossaryPrompt } from "./glossary.js";
+import { record } from "./costs.js";
 
 let client, clientKey;
 function getClient() {
@@ -62,6 +63,7 @@ export async function ask({ system, messages, onText, maxTokens = 16000, effort,
   );
   if (onText) stream.on("text", (t) => onText(t));
   const msg = await stream.finalMessage();
+  record(msg); // Kostenzähler – auch Ablehnungen und abgeschnittene Antworten werden berechnet
   if (msg.stop_reason === "refusal") {
     throw new Error("Die Anfrage wurde vom Modell abgelehnt. Bitte anders formulieren.");
   }
@@ -105,5 +107,6 @@ export async function testKey() {
     output_config: { effort: "low" },
     messages: [{ role: "user", content: "Antworte nur mit: Verbindung steht." }],
   });
+  record(msg);
   return msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
 }
