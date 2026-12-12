@@ -63,7 +63,7 @@ export const chunks = {
 
 // Zentraler App-Zustand (klein genug für ein Objekt)
 export const defaultState = () => ({
-  settings: { apiKey: "", model: "claude-opus-5-5", effort: "medium", language: "Deutsch", system: "" },
+  settings: { apiKey: "", model: "claude-opus-5-5", effort: "medium", language: "Deutsch", system: "", design: "" },
   campaign: { name: "Meine Kampagne", pitch: "", tone: "", entities: [] },
   docs: [], // {id, name, kind: 'regelwerk'|'gamebook'|'sonstiges', pages, chunks, added}
   chat: [], // {role, content}
