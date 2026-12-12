@@ -1,8 +1,8 @@
 # Quellen der Klänge
 
 Alle Dateien wurden für die App verkleinert (MP3, Musik 80 kbit/s Stereo, Effekte 96 kbit/s Mono, Lautstärke angeglichen).
-Die Atmosphären (Regen, Wind, Feuer, Brandung, Dröhnen, Herzschlag, Raumschiff) sind keine Dateien: Sie werden im Browser
-mit der Web Audio API erzeugt (`js/sound.js`).
+Regen und Lagerfeuer sind echte Aufnahmen (siehe unten). Die übrigen Atmosphären (Wind, Brandung, Dröhnen, Herzschlag,
+Raumschiff) sind keine Dateien: Sie werden im Browser mit der Web Audio API erzeugt (`js/sound.js`).
 
 ## Musik – Kevin MacLeod (incompetech.com), CC BY 4.0
 
@@ -22,6 +22,17 @@ Lizenz: Creative Commons Namensnennung 4.0 – <https://creativecommons.org/lice
 
 Namensnennung je Stück: „<Titel>“ Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License,
 http://creativecommons.org/licenses/by/4.0/ – gekürzt, neu kodiert.
+
+## Atmosphären (Aufnahmen) – CC0, von OpenGameArt.org
+
+Zu nahtlosen Schleifen bearbeitet: Ende 2–2,5 s in den Anfang überblendet (gleiche Leistung), Lautheit auf −12 (Regen) bzw. −15 LUFS (Feuer) mit Begrenzer,
+MP3 112 kbit/s Stereo. Vorn und hinten je 0,2 s Umlauf-Polster; die App spielt `loopStart`…`loopEnd` (in `js/sound.js`).
+Skript: siehe Projektverlauf (makeloop-Verfahren).
+
+| Datei | Original | Seite (Urheber) |
+|---|---|---|
+| `atmo/feuer.mp3` | fire.wav (29 s, ganzer Ausschnitt) | opengameart.org/content/fireplace-sound-loop („Fireplace Sound loop“, pagdev) |
+| `atmo/regen.mp3` | amb_rain_loop_1.wav (Ausschnitt 10–57,5 s) | opengameart.org/content/amb-rain-loop-1 („AMB Rain Loop 1“, kresiek-the-furry) |
 
 ## Effekte – CC0 (gemeinfrei), von OpenGameArt.org
 

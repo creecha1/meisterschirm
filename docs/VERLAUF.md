@@ -49,6 +49,11 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     `[STIMMUNG: id]`, `[ATMO: id, id]`, `[KLANG: id]` (abschaltbar, im Verlauf als kleine Hinweise angezeigt).
     Ton wird im Klick auf „Handeln“ freigeschaltet, damit die spätere KI-Antwort abspielen darf.
     Behoben: Die Klang-Ansicht hängte ihren Klick-Handler bei jedem Neuaufbau erneut an `main` (Knöpfe lösten mehrfach aus).
+12. **Echte Aufnahmen für Regen und Lagerfeuer** (Wunsch: klangen synthetisch). CC0 von OpenGameArt: „AMB Rain Loop 1“
+    (kresiek-the-furry) und „Fireplace Sound loop“ (pagdev). Auswahl per Spektrogramm (Tropfen bzw. Knistern als
+    Einschwingvorgänge sichtbar; ein „Fire Loop“ war nur gleichmäßiges Fauchen). Zu nahtlosen Schleifen verarbeitet:
+    Ende in Anfang überblendet, 0,2 s Umlauf-Polster vorn und hinten, `loopStart`/`loopEnd` in `js/sound.js` – so bleibt
+    die Naht auch dann sauber, wenn ein MP3-Decoder Stille am Anfang einfügt. Naht rechnerisch und im Browser geprüft.
 
 ## Offene Hindernisse
 

@@ -1354,7 +1354,7 @@ function viewKlang(main) {
     <section class="karte">
       <div class="kopf"><h2>Atmosphäre</h2>${slider("atmo")}</div>
       <div class="knoepfe">${Sound.AMBIENCE.map((a) => `<button class="klang" data-atmo="${a.id}">${a.name}</button>`).join("")}</div>
-      <p class="klein">Mehrere gleichzeitig möglich, z. B. Regen + Wind + Lagerfeuer. Wird live im Browser erzeugt.</p>
+      <p class="klein">Mehrere gleichzeitig möglich, z. B. Regen + Wind + Lagerfeuer. Regen und Lagerfeuer sind echte Aufnahmen, der Rest wird live im Browser erzeugt.</p>
     </section>
     <section class="karte">
       <div class="kopf"><h2>Effekte</h2>${slider("fx")}</div>
@@ -1374,7 +1374,7 @@ function viewKlang(main) {
     <section class="karte klein">
       Musik: Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), Lizenz <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> –
       „Master of the Feast“, „Thatched Villagers“, „Mystic Force“, „Crusade“, „Five Armies“, „Gathering Darkness“, „Lightless Dawn“, „Ice Flow“, „Space Fighter Loop“.
-      Effekte: Kenney, artisticdude, rubberduck (OpenGameArt.org, CC0). Details: <a href="audio/QUELLEN.md" target="_blank">audio/QUELLEN.md</a>.
+      Effekte und Regen/Lagerfeuer: Kenney, artisticdude, rubberduck, pagdev, kresiek-the-furry (OpenGameArt.org, CC0). Details: <a href="audio/QUELLEN.md" target="_blank">audio/QUELLEN.md</a>.
     </section>`;
   const mark = (s = Sound.status()) => {
     $$("[data-musik]", main).forEach((b) => b.classList.toggle("an", b.dataset.musik === s.music));
