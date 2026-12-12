@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: App-Dateien zwischenspeichern (KI braucht natürlich Internet).
-const CACHE = "meisterschirm-v5";
-const FILES = ["./", "index.html", "css/app.css", "js/app.js", "js/store.js", "js/ai.js", "js/library.js", "js/dice.js", "js/maps.js", "js/ui.js", "js/glossary.js", "js/handouts.js", "icon.svg", "manifest.webmanifest", "vendor/anthropic-sdk.mjs", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs"];
+const CACHE = "meisterschirm-v6";
+const FILES = ["./", "index.html", "css/app.css", "js/app.js", "js/store.js", "js/ai.js", "js/library.js", "js/dice.js", "js/maps.js", "js/ui.js", "js/glossary.js", "js/handouts.js", "js/sound.js", "icon.svg", "manifest.webmanifest", "vendor/anthropic-sdk.mjs", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) =>
@@ -9,6 +9,8 @@ self.addEventListener("activate", (e) =>
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.hostname === "api.anthropic.com") return;
+  // Musik streamt der Browser selbst (Teilanfragen), daher nicht über den Cache
+  if (url.pathname.includes("/audio/musik/")) return;
   // Netzwerk zuerst (damit Updates ankommen), Cache als Rückfall
   e.respondWith(
     fetch(e.request)

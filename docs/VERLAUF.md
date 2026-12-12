@@ -39,6 +39,12 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
    Option „Nur Spielerwissen“ verbietet Geheimnisse aus dem Gedächtnis. Bezug auf einen Gedächtnis-Eintrag möglich.
    Handschrift nutzt Systemschriften (Segoe Script, Bradley Hand …); fehlen sie (z. B. Android), erscheint Serifenschrift.
    **Damit ist v0.2 vollständig.**
+10. **Klangkulisse, Grundversion** (vorgezogen, neue Ansicht 🎵). Musik: 9 Stücke von Kevin MacLeod (incompetech.com,
+    CC BY 4.0), 80 kbit/s, ca. 19 MB, werden gestreamt und nicht vorab offline gespeichert. Effekte: 19 Dateien aus
+    CC0-Paketen von OpenGameArt (Kenney, artisticdude, rubberduck), zusammen ca. 200 KB, dazu Donner und Alarm synthetisch.
+    Atmosphären werden mit der Web Audio API erzeugt (keine Dateien). Alle Quellen in `audio/QUELLEN.md`.
+    Kenney.nl selbst blockiert automatische Downloads; dessen RPG-Paket kam vom Spiegel auf OpenGameArt.
+    Noch nicht umgesetzt aus dem Konzept: eigene Dateien hochladen, Szenen-Voreinstellungen, Stimmungswechsel durch die KI-SL.
 
 ## Offene Hindernisse
 
@@ -65,10 +71,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 2. ~~v0.2: Statblöcke in den Kampf, Glossar pro System, Handout-Generator~~ (erledigt).
 3. v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges.
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
-5. v0.5: **Klangkulisse**: Hintergrundmusik und Soundeffekte per Knopf (Konzept unten).
+5. v0.5: **Klangkulisse** – Grundversion erledigt (Musik, Atmosphäre, Effekte). Offen: eigene Dateien, Szenen-Voreinstellungen, Stimmungswechsel durch die KI-SL.
 6. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
 
-## Konzept: Klangkulisse (v0.5)
+## Konzept: Klangkulisse (v0.5, Grundversion umgesetzt)
 
 Wunsch: musikalische Untermalung am Tisch, Effekte und Hintergrundmusik per Knopf wählbar.
 
