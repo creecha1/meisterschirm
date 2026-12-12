@@ -114,6 +114,7 @@ gerät** und welches Werkzeug geholfen hätte.
 | **P2** | Charakterbögen: Vorlage aus Regelwerk ableiten, aus Konzept generieren, druckbar | Sitzung 0 |
 | **P3** | KI-Spielleitung (Beta) mit Wurf-Anforderungen und Log-Rückfluss | Sitzung 4 |
 | **P3** | Spieleransicht / Teilen, Handouts, Mehrgeräte-Sync | später |
+| **P3** | Klangkulisse: Musik, Atmosphäre, Soundeffekte per Knopf | Wunsch nach Stimmung am Tisch (ergänzt Dezember 2026) |
 
 ---
 
@@ -131,4 +132,5 @@ gerät** und welches Werkzeug geholfen hätte.
 2. **v0.2:** Glossar-Verwaltung pro System, Gegner-Statblöcke direkt in den Kampf übernehmen, Handout-Generator.
 3. **v0.3:** Spieleransicht (zweites Gerät, nur Lesen), Karten mit Nebel des Krieges.
 4. **v0.4:** Sprachein- und -ausgabe am Tisch, KI-SL mit Szenen-Gedächtnis und Spoiler-Schutz aus Gamebook-Kapiteln.
-5. **später:** optionaler Proxy-Server, Mehrgeräte-Sync, Anbindung eines Bildgenerators.
+5. **v0.5:** Klangkulisse: Hintergrundmusik nach Stimmung, Atmosphäre-Schleifen und Soundeffekte per Knopf; im Browser erzeugt oder aus eigenen Dateien, KI-Spielleitung wechselt die Stimmung mit (Konzept in VERLAUF.md).
+6. **später:** optionaler Proxy-Server, Mehrgeräte-Sync, Anbindung eines Bildgenerators.

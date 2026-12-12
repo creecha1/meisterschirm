@@ -4,6 +4,7 @@ import { importFile, removeDoc, search, formatExcerpts, docText } from "./librar
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
+import { KINDS as HANDOUT_KINDS, EMPTY as HANDOUT_EMPTY, drawHandout, handoutText } from "./handouts.js";
 import { createGlossary, activeGlossary, parseEntries, mergeEntries, toCSV, glossaryPrompt, migrateGlossary } from "./glossary.js";
 
 // ======================================================================
@@ -79,6 +80,7 @@ const VIEWS = {
   assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
   bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
   karten: { title: "Karten", icon: "🗺️", render: viewKarten },
+  handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
   charaktere: { title: "Charaktere", icon: "🛡️", render: viewCharaktere },
   kampf: { title: "Würfel & Kampf", icon: "🎲", render: viewKampf },
   log: { title: "Sitzungslog", icon: "📜", render: viewLog },
@@ -432,6 +434,101 @@ Die Namen sollen zur Sprache und zum Ton der Kampagne passen.`,
     btn.disabled = false; btn.textContent = "✨ Mit KI gestalten & beschriften";
   };
   draw();
+}
+
+
+// ======================================================================
+// Ansicht: Handouts
+// ======================================================================
+const HANDOUT_FIELDS = [["kopf", "Kopf (Zeitung, Absender, System)"], ["datum", "Datum"], ["titel", "Titel / Anrede / Name"], ["untertitel", "Untertitel"], ["text", "Text"], ["unterschrift", "Unterschrift"], ["fusszeile", "Fußzeile / Nachsatz / Belohnung"]];
+const HANDOUT_DEFAULT = { lovecraft: "telegramm", scifi: "terminal" };
+let handoutState = null;
+
+function viewHandouts(main) {
+  if (!handoutState) handoutState = {
+    kind: HANDOUT_DEFAULT[document.documentElement.dataset.theme] || "brief",
+    seed: String(Math.floor(Math.random() * 99999)),
+    data: { ...HANDOUT_EMPTY, datum: "Am dritten Tag des Nebelmonds", titel: "Werte Reisende,", text: "Beschreibe links, was in diesem Handout stehen soll – die KI schreibt es passend zu eurer Kampagne.\n\nDu kannst jedes Feld danach von Hand ändern.", unterschrift: "Ein Freund" },
+  };
+  const hs = handoutState;
+  main.innerHTML = `
+    <div class="karten-layout">
+      <section class="karte steuer">
+        <label>Art <select id="h-art">${Object.entries(HANDOUT_KINDS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select></label>
+        <label>Was soll drinstehen?
+          <textarea id="h-wunsch" rows="4" placeholder="z. B. Drohbrief an den Baron, unterschrieben mit einem Raben – deutet auf die Diebesgilde hin">${esc(hs.wish || "")}</textarea></label>
+        <label>Bezug aus dem Gedächtnis <select id="h-bezug"><option value="">– keiner –</option>${state.campaign.entities.map((e) => `<option value="${e.id}">${esc(ENTITY_TYPES[e.type] || e.type)}: ${esc(e.name)}</option>`).join("")}</select></label>
+        <label><input type="checkbox" id="h-spoiler" checked> Nur Spielerwissen (keine Geheimnisse verraten)</label>
+        <button id="h-ki">✨ Mit KI schreiben</button>
+        <details id="h-felder"><summary>Text bearbeiten</summary>
+          ${HANDOUT_FIELDS.map(([k, l]) => `<label>${l} ${k === "text" ? `<textarea data-h="${k}" rows="7"></textarea>` : `<input data-h="${k}">`}</label>`).join("")}
+        </details>
+        <div class="zeile"><button id="h-alt" class="zweit">🎲 Neu altern</button><button id="h-png" class="zweit">⬇ PNG</button></div>
+        <div class="zeile"><button id="h-druck" class="zweit">🖨 Drucken</button><button id="h-mem" class="zweit">🧠 Ins Gedächtnis</button></div>
+        <button id="h-save" class="zweit">💾 Ablegen</button>
+        <div id="h-ablage"></div>
+      </section>
+      <section class="karte leinwand"><canvas id="h-canvas"></canvas></section>
+    </div>`;
+  const canvas = $("#h-canvas");
+  const draw = () => drawHandout(canvas, hs.kind, hs.data, hs.seed);
+  const fill = () => $$("[data-h]", main).forEach((el) => (el.value = hs.data[el.dataset.h] || ""));
+  $("#h-art").value = hs.kind;
+  fill(); draw();
+
+  $("#h-art").onchange = (e) => { hs.kind = e.target.value; draw(); };
+  $("#h-wunsch").oninput = (e) => (hs.wish = e.target.value);
+  $$("[data-h]", main).forEach((el) => el.addEventListener("input", () => { hs.data[el.dataset.h] = el.value; draw(); }));
+  $("#h-alt").onclick = () => { hs.seed = String(Math.floor(Math.random() * 99999)); draw(); };
+  const fname = () => `handout-${(hs.data.titel || hs.data.kopf || hs.kind).replace(/[^\wäöüÄÖÜß-]+/g, "_").slice(0, 40)}.png`;
+  $("#h-png").onclick = () => canvas.toBlob((b) => download(fname(), b));
+  $("#h-druck").onclick = () => {
+    const img = document.createElement("img"); img.id = "druck-bild"; img.src = canvas.toDataURL("image/png");
+    document.body.appendChild(img); document.body.classList.add("druck-handout");
+    const done = () => { img.remove(); document.body.classList.remove("druck-handout"); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    img.onload = () => { window.print(); setTimeout(done, 1000); };
+  };
+  $("#h-mem").onclick = () => editEntity({ id: uid(), type: "gegenstand", name: `Handout: ${hs.data.titel || hs.data.kopf || HANDOUT_KINDS[hs.kind].name}`, text: handoutText(hs.kind, hs.data) }, null, true);
+
+  const ablage = () => {
+    $("#h-ablage").innerHTML = state.handouts.length
+      ? `<h3>Abgelegt</h3><ul class="ablage">${state.handouts.slice().reverse().map((h) => `<li data-id="${h.id}"><button class="mini" data-act="laden">${esc(HANDOUT_KINDS[h.kind]?.name.split(" ")[0] || "")} ${esc(h.data.titel || h.data.kopf || "Ohne Titel")}</button><button class="mini" data-act="del" title="Löschen">✕</button></li>`).join("")}</ul>`
+      : "";
+  };
+  ablage();
+  $("#h-save").onclick = () => { state.handouts.push({ id: uid(), kind: hs.kind, seed: hs.seed, data: { ...hs.data }, ts: Date.now() }); save(); ablage(); toast("Handout abgelegt."); };
+  $("#h-ablage").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const id = b.closest("li").dataset.id; const h = state.handouts.find((x) => x.id === id);
+    if (b.dataset.act === "del") { if (confirm("Abgelegtes Handout löschen?")) { state.handouts = state.handouts.filter((x) => x.id !== id); save(); ablage(); } return; }
+    Object.assign(hs, { kind: h.kind, seed: h.seed, data: { ...HANDOUT_EMPTY, ...h.data } });
+    $("#h-art").value = hs.kind; fill(); draw();
+  });
+
+  $("#h-ki").onclick = async () => {
+    if (needKey()) return;
+    const k = HANDOUT_KINDS[hs.kind];
+    const wish = $("#h-wunsch").value.trim() || "ein passendes Handout zur aktuellen Lage der Kampagne";
+    const ref = state.campaign.entities.find((e) => e.id === $("#h-bezug").value);
+    const btn = $("#h-ki"); btn.disabled = true; btn.textContent = "✨ Schreibt …";
+    try {
+      const { system } = await buildSystem({ query: wish + (ref ? " " + ref.name : "") });
+      const j = await askJSON({
+        system,
+        effort: "medium",
+        prompt: `Schreibe ein Handout, das die Spielleitung den Spielern ausdruckt oder zeigt.
+Art: ${k.name.replace(/^\S+\s/, "")}. ${k.hint}
+Wunsch der Spielleitung: ${wish}
+${ref ? `Bezug (aus dem Kampagnengedächtnis): [${ENTITY_TYPES[ref.type] || ref.type}] ${ref.name}: ${ref.text}\n` : ""}${$("#h-spoiler").checked ? "Das Handout ist für die SPIELER: Verrate nichts aus dem Kampagnengedächtnis, was die Figuren nicht wissen können (Geheimnisse, wahre Motive, Lösungen). Andeutungen und Hinweise sind erwünscht.\n" : ""}Passe Sprache, Ton und Epoche an Spielwelt und Art an. Der Text soll sich gut vorlesen lassen. Länge: Text höchstens ${hs.kind === "zeitung" ? 280 : 170} Wörter, Absätze mit \\n.
+Antworte als JSON-Objekt: {"kopf": string, "datum": string, "titel": string, "untertitel": string, "text": string, "unterschrift": string, "fusszeile": string} – Felder, die nicht passen, als leerer String.`,
+      });
+      hs.data = { ...HANDOUT_EMPTY };
+      for (const [f] of HANDOUT_FIELDS) if (typeof j?.[f] === "string") hs.data[f] = j[f];
+      fill(); draw();
+    } catch (e) { toast(errMsg(e), "fehler"); }
+    btn.disabled = false; btn.textContent = "✨ Mit KI schreiben";
+  };
 }
 
 // ======================================================================

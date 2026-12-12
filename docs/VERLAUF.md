@@ -33,6 +33,12 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
    Begriffe per Hand, als eingefügte Liste (`Original = Übersetzung (Notiz)`, Excel-Spalten, CSV) oder als KI-Vorschlag
    aus Stichproben eines Buchs. CSV-Export mit `;` für deutsches Excel. Das alte Einzel-Glossarfeld wird beim Start
    einmalig als Glossar „Allgemein“ übernommen. Getestet mit Playwright und simulierten Antworten.
+9. **Handout-Generator** (neue Ansicht ✉️). Sechs Arten: Brief mit Siegel, Steckbrief, Zeitung (zweispaltig),
+   Telegramm, Tagebuchseite, Terminal/Datapad (mit [ZENSIERT]-Balken). Claude liefert nur die Felder als JSON
+   (kopf, datum, titel, untertitel, text, unterschrift, fusszeile); gezeichnet wird im Canvas mit gealtertem Papier.
+   Option „Nur Spielerwissen“ verbietet Geheimnisse aus dem Gedächtnis. Bezug auf einen Gedächtnis-Eintrag möglich.
+   Handschrift nutzt Systemschriften (Segoe Script, Bradley Hand …); fehlen sie (z. B. Android), erscheint Serifenschrift.
+   **Damit ist v0.2 vollständig.**
 
 ## Offene Hindernisse
 
@@ -56,7 +62,39 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 ## Fahrplan (nächste Schritte)
 
 1. Test mit echtem API-Schlüssel, Feinschliff der Prompts.
-2. v0.2: ~~Statblöcke aus dem Assistenten direkt in den Kampf~~, ~~Glossar pro System~~ (beides erledigt), Handout-Generator.
+2. ~~v0.2: Statblöcke in den Kampf, Glossar pro System, Handout-Generator~~ (erledigt).
 3. v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges.
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
-5. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
+5. v0.5: **Klangkulisse**: Hintergrundmusik und Soundeffekte per Knopf (Konzept unten).
+6. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
+
+## Konzept: Klangkulisse (v0.5)
+
+Wunsch: musikalische Untermalung am Tisch, Effekte und Hintergrundmusik per Knopf wählbar.
+
+**Bedienung**
+- Neue Ansicht 🎵 „Klangkulisse“ und eine kleine, immer sichtbare Abspielleiste (Play/Pause, Lautstärke, aktuelle Stimmung).
+- Drei Spuren, getrennt regelbar:
+  - **Musik**: Playlist pro Stimmung (Erkundung, Taverne, Kampf, Spannung, Trauer, Triumph), sanftes Überblenden beim Wechsel.
+  - **Atmosphäre**: Endlosschleifen, kombinierbar (Regen + Wind + Lagerfeuer).
+  - **Effekte**: Soundboard mit großen Knöpfen für Einzelgeräusche (Tür, Schwerthieb, Donner, Schrei, Glocke, Alarm). Laufende Musik wird dabei kurz leiser (Ducking).
+- **Szenen-Voreinstellungen**: ein Knopf setzt Musik und Atmosphäre zusammen (z. B. „Gewitternacht im Wald“), speicherbar.
+- Startbelegung passend zum Design: Fantasy (Taverne, Wald, Kampf), Lovecraft (Dröhnen, Herzschlag, Flüstern), Sci-Fi (Raumschiff-Brummen, Alarm, Funk).
+- Tastenkürzel für die Effekte (1–9), damit man am Tisch nicht suchen muss.
+
+**Woher kommen die Klänge?** (Claude selbst erzeugt keine Audiodateien)
+1. **Im Browser erzeugt** (Web Audio API): Regen, Wind, Feuerknistern, Brandung, Dröhnen, Herzschlag, Alarm, Funkrauschen.
+   Kostenlos, offline, ohne Lizenzfragen, beliebig lang. Grundausstattung.
+2. **Eigene Dateien**: MP3/OGG/WAV laden (lokal in IndexedDB wie die Bücher) und Knöpfen oder Stimmungen zuordnen.
+   So nutzt man eigene oder gekaufte Musik (z. B. Tabletop-Audio-Pakete).
+3. Optional ein kleines Paket **CC0-Geräusche** mitliefern (gemeinfrei; auf die Dateigröße achten, die App ist offline-fähig).
+   Streamingdienste (Spotify, YouTube) gehen in einer statischen App nicht sauber (Anmeldung, Lizenzen), daher nicht geplant.
+
+**KI-Anbindung**
+- Die KI-Spielleitung kann die Stimmung mitliefern (z. B. `{"stimmung": "kampf"}`), und die Klangkulisse wechselt automatisch. Abschaltbar.
+- Im SL-Assistenten schlägt ein Knopf zur aktuellen Szene eine passende Szenen-Voreinstellung vor.
+
+**Technik**
+- Web Audio API mit eigenem Lautstärkeregler (GainNode) pro Spur. Browser erlauben Ton erst nach einem Tipp, daher startet nichts automatisch beim Öffnen.
+- Am Handy: Ton läuft weiter, solange die App offen ist. Ausgabe über Bluetooth-Box ist der typische Aufbau am Tisch.
+- Später, zusammen mit der Spieleransicht (v0.3): Ton auf einem zweiten Gerät abspielen, gesteuert vom SL-Gerät.

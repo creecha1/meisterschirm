@@ -77,6 +77,7 @@ export const defaultState = () => ({
   activeGlossary: "",
   gm: [], // KI-Spielleitung-Verlauf
   maps: [], // gespeicherte Kartenparameter
+  handouts: [], // {id, kind, seed, data:{kopf,titel,…}, ts}
 });
 
 export let state = defaultState();
