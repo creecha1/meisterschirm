@@ -16,6 +16,7 @@ Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](d
 | ✉️ **Handouts** | Briefe mit Siegel, Steckbriefe, Zeitungen, Telegramme (1920er), Tagebuchseiten und Terminal-Logs. Die KI schreibt den Inhalt passend zur Kampagne, auf Wunsch **ohne Spoiler**; der Browser zeichnet ein gealtertes Dokument. Als PNG speichern, drucken, ablegen oder ins Gedächtnis übernehmen. |
 | 🛡️ **Charaktere** | Bogen-Vorlage **aus dem geladenen Regelwerk ableiten**, Charakter aus einem Konzept erzeugen, bearbeiten, drucken, als JSON exportieren. |
 | 🎲 **Würfel & Kampf** | Würfel (`1W20+5`, `4W6kh3`, `2W20kl1`, `3W6!`), verdeckte Würfe. Initiative-Tracker mit LP, Rüstung, Zuständen und Runden. Die KI erzeugt Gegner mit Werten direkt in den Tracker. |
+| 🎵 **Klangkulisse** | Musik per Knopf nach Stimmung (Taverne, Kampf, Grusel, Sci-Fi …, mit Überblenden), kombinierbare Atmosphären (Regen, Wind, Feuer, Brandung, Dröhnen, Herzschlag, Raumschiff – live im Browser erzeugt) und 21 Soundeffekte (Tasten 1–9). Ein Stopp-Knopf in der Kopfleiste beendet alles. Freie Lizenzen, siehe `audio/QUELLEN.md`. |
 | 📜 **Sitzungslog** | Schnelle Notizen pro Sitzung. Die KI schreibt „Was bisher geschah“ und überträgt NSCs und Fäden ins Gedächtnis. |
 | 🌐 **Übersetzen** | Text oder ganze Buchabschnitte (seitenweise) mit **Glossar** für feste Begriffe. Export als Markdown. |
 | 🔤 **Glossar** | **Ein Glossar pro Regelsystem** (z. B. „D&D 5e EN→DE“, „DSA 5“). Das aktive Glossar gilt für Übersetzung, Assistent, Generatoren und KI-Spielleitung. Begriffe von Hand, als eingefügte Liste oder CSV (Excel), oder **von der KI aus einem geladenen Regelwerk vorgeschlagen**. |
@@ -55,6 +56,8 @@ meisterschirm/
   js/library.js   PDF-Import (pdf.js), Abschnitte, BM25-Suche
   js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
   js/handouts.js  Handout-Generator (Canvas, 6 Arten)
+  js/sound.js     Klangkulisse (Web Audio: Musik, Atmosphäre, Effekte)
+  audio/          Musik (CC BY 4.0) und Effekte (CC0), Quellen in audio/QUELLEN.md
   js/dice.js      Würfel-Parser
   js/glossary.js  Glossare pro Regelsystem (Import/Export, Prompt-Text)
   js/store.js     IndexedDB-Speicher

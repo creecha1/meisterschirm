@@ -327,7 +327,7 @@ dialog::backdrop { background: rgba(30,20,10,.5); }
 :root[data-theme="scifi"] .ergebnis .summe { text-shadow: 0 0 16px rgba(122,233,251,.7); }
 
 /* Umschalter in der Kopfleiste */
-.design-wahl { margin-left: auto; width: auto; margin-top: 0; padding: 5px 8px; font-size: .9rem; background: var(--holz2); color: var(--leiste-text); border-color: rgba(255,255,255,.15); }
+.design-wahl { margin-left: 0; width: auto; margin-top: 0; padding: 5px 8px; font-size: .9rem; background: var(--holz2); color: var(--leiste-text); border-color: rgba(255,255,255,.15); }
 
 /* Druck immer hell, egal welches Design */
 @media print {
@@ -354,3 +354,21 @@ dialog::backdrop { background: rgba(30,20,10,.5); }
   body.druck-handout > *:not(#druck-bild) { display: none !important; }
   body.druck-handout #druck-bild { display: block; max-width: 100%; max-height: 100vh; margin: 0 auto; }
 }
+
+/* Klangkulisse */
+.ton-aus { margin-left: auto; padding: 5px 10px; font-size: .9rem; background: var(--gold); color: var(--akzent-text); animation: puls 1.6s infinite; }
+.ton-aus[hidden] { display: none; }
+.ton-aus[hidden] + .design-wahl { margin-left: auto; }
+.klang-gruppe { margin-bottom: 4px; }
+.klang-gruppe > span { display: block; margin-bottom: 4px; }
+button.klang { background: var(--knopf2); color: var(--tinte); border: 1px solid var(--feld-rand); padding: 12px 14px; }
+button.klang:hover { background: var(--knopf2-hover); }
+button.klang.an { background: var(--gold); color: var(--akzent-text); border-color: var(--gold); font-weight: 600; }
+.effekte { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.effekte button { white-space: normal; }
+button.klang.blitz { animation: blitz .35s ease-out; }
+@keyframes blitz { 0% { background: var(--gold2); transform: scale(.96); } 100% { transform: none; } }
+kbd { font-size: .72rem; opacity: .6; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.regler { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 160px; }
+.regler input { margin: 0; }
+input[type=range] { accent-color: var(--gold); }

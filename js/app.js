@@ -5,6 +5,7 @@ import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
 import { KINDS as HANDOUT_KINDS, EMPTY as HANDOUT_EMPTY, drawHandout, handoutText } from "./handouts.js";
+import * as Sound from "./sound.js";
 import { createGlossary, activeGlossary, parseEntries, mergeEntries, toCSV, glossaryPrompt, migrateGlossary } from "./glossary.js";
 
 // ======================================================================
@@ -83,6 +84,7 @@ const VIEWS = {
   handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
   charaktere: { title: "Charaktere", icon: "🛡️", render: viewCharaktere },
   kampf: { title: "Würfel & Kampf", icon: "🎲", render: viewKampf },
+  klang: { title: "Klangkulisse", icon: "🎵", render: viewKlang },
   log: { title: "Sitzungslog", icon: "📜", render: viewLog },
   uebersetzen: { title: "Übersetzen", icon: "🌐", render: viewUebersetzen },
   glossar: { title: "Glossar", icon: "🔤", render: viewGlossar },
@@ -1267,6 +1269,59 @@ function viewEinstellungen(main) {
 }
 
 // ======================================================================
+// Ansicht: Klangkulisse
+// ======================================================================
+function viewKlang(main) {
+  const st = Sound.status();
+  const groups = [...new Set(Sound.MUSIC.map((m) => m.group))];
+  const slider = (k) => `<label class="klein regler">🔊 <input type="range" min="0" max="1" step="0.05" data-vol="${k}" value="${Sound.getVolume(k)}"></label>`;
+  main.innerHTML = `
+    <section class="karte">
+      <div class="kopf"><h2>Musik</h2>${slider("musik")}</div>
+      ${groups.map((g) => `<div class="klang-gruppe"><span class="klein">${g}</span><div class="knoepfe">${Sound.MUSIC.filter((m) => m.group === g).map((m) => `<button class="klang" data-musik="${m.id}">${m.name}</button>`).join("")}</div></div>`).join("")}
+      <p class="klein">Ein Tipp startet, ein zweiter Tipp stoppt. Beim Wechsel wird übergeblendet.</p>
+    </section>
+    <section class="karte">
+      <div class="kopf"><h2>Atmosphäre</h2>${slider("atmo")}</div>
+      <div class="knoepfe">${Sound.AMBIENCE.map((a) => `<button class="klang" data-atmo="${a.id}">${a.name}</button>`).join("")}</div>
+      <p class="klein">Mehrere gleichzeitig möglich, z. B. Regen + Wind + Lagerfeuer. Wird live im Browser erzeugt.</p>
+    </section>
+    <section class="karte">
+      <div class="kopf"><h2>Effekte</h2>${slider("fx")}</div>
+      <div class="knoepfe effekte">${Sound.EFFECTS.map((e, i) => `<button class="klang" data-fx="${e.id}">${i < 9 ? `<kbd>${i + 1}</kbd> ` : ""}${e.name}</button>`).join("")}</div>
+      <p class="klein">Tasten 1–9 spielen die ersten neun Effekte. Musik wird dabei kurz leiser.</p>
+    </section>
+    <section class="karte klein">
+      Musik: Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), Lizenz <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> –
+      „Master of the Feast“, „Thatched Villagers“, „Mystic Force“, „Crusade“, „Five Armies“, „Gathering Darkness“, „Lightless Dawn“, „Ice Flow“, „Space Fighter Loop“.
+      Effekte: Kenney, artisticdude, rubberduck (OpenGameArt.org, CC0). Details: <a href="audio/QUELLEN.md" target="_blank">audio/QUELLEN.md</a>.
+    </section>`;
+  const mark = (s = Sound.status()) => {
+    $$("[data-musik]", main).forEach((b) => b.classList.toggle("an", b.dataset.musik === s.music));
+    $$("[data-atmo]", main).forEach((b) => b.classList.toggle("an", s.ambience.includes(b.dataset.atmo)));
+  };
+  mark(st);
+  klangMark = mark;
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("button.klang"); if (!b) return;
+    if (b.dataset.musik) Sound.playMusic(b.dataset.musik);
+    if (b.dataset.atmo) Sound.toggleAmbience(b.dataset.atmo);
+    if (b.dataset.fx) { Sound.playEffect(b.dataset.fx); b.classList.remove("blitz"); void b.offsetWidth; b.classList.add("blitz"); }
+  });
+  $$("[data-vol]", main).forEach((r) => (r.oninput = () => Sound.setVolume(r.dataset.vol, Number(r.value))));
+}
+let klangMark = null;
+document.addEventListener("keydown", (e) => {
+  if (location.hash !== "#klang" || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= 9 && Sound.EFFECTS[n - 1]) { e.preventDefault(); $(`[data-fx="${Sound.EFFECTS[n - 1].id}"]`)?.click(); }
+});
+Sound.onChange((s) => {
+  $("#ton-aus").hidden = !s.playing;
+  if (location.hash === "#klang") klangMark?.(s);
+});
+
+// ======================================================================
 // Designs
 // ======================================================================
 const DESIGNS = { fantasy: "#2b1d14", lovecraft: "#0b110f", scifi: "#040a12" };
@@ -1284,6 +1339,7 @@ function applyDesign(name) {
 await loadState();
 migrateGlossary();
 applyDesign(state.settings.design || document.documentElement.dataset.theme);
+$("#ton-aus").onclick = () => Sound.stopAll();
 $("#design").onchange = (e) => { state.settings.design = e.target.value; save(); applyDesign(e.target.value); };
 renderNav();
 window.addEventListener("hashchange", route);
