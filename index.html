@@ -9,12 +9,18 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("ms-design") || "fantasy"; } catch (e) {}</script>
 </head>
 <body>
   <header class="leiste">
     <button id="menue" aria-label="Menü">☰</button>
     <a href="#start" class="marke"><img src="icon.svg" alt="" width="28" height="28"> Meisterschirm</a>
     <h1 id="titel"></h1>
+    <select id="design" class="design-wahl" aria-label="Design wählen">
+      <option value="fantasy">🐉 Fantasy</option>
+      <option value="lovecraft">🐙 Lovecraft</option>
+      <option value="scifi">🚀 Sci-Fi</option>
+    </select>
   </header>
   <nav id="nav"></nav>
   <main id="inhalt"></main>

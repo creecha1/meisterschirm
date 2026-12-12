@@ -19,6 +19,9 @@ Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](d
 | 🌐 **Übersetzen** | Text oder ganze Buchabschnitte (seitenweise) mit **Glossar** für feste Begriffe. Export als Markdown. |
 | 🎭 **KI-Spielleitung (Beta)** | Die KI leitet eine Szene, fordert Würfe als Knöpfe an, nutzt Regeln und Abenteuer aus der Bibliothek und schreibt die Ereignisse ins Log. |
 
+**Drei Designs**, oben rechts umschaltbar: 🐉 Fantasy (Pergament & Holz), 🐙 Lovecraft (düster, grünlich, Vignette), 🚀 Sci-Fi (Neon-Cyan, Raster).
+Die Wahl wird im Browser gemerkt; gedruckt wird immer hell.
+
 Offline nutzbar (außer den KI-Funktionen) und als App installierbar (PWA).
 
 ## Einrichtung
