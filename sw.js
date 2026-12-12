@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: App-Dateien zwischenspeichern (KI braucht natürlich Internet).
-const CACHE = "meisterschirm-v3";
-const FILES = ["./", "index.html", "css/app.css", "js/app.js", "js/store.js", "js/ai.js", "js/library.js", "js/dice.js", "js/maps.js", "js/ui.js", "icon.svg", "manifest.webmanifest", "vendor/anthropic-sdk.mjs", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs"];
+const CACHE = "meisterschirm-v4";
+const FILES = ["./", "index.html", "css/app.css", "js/app.js", "js/store.js", "js/ai.js", "js/library.js", "js/dice.js", "js/maps.js", "js/ui.js", "js/glossary.js", "icon.svg", "manifest.webmanifest", "vendor/anthropic-sdk.mjs", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) =>

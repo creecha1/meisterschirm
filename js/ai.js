@@ -1,6 +1,7 @@
 // Anbindung an die Claude-API (direkt aus dem Browser mit dem eigenen Schlüssel des Nutzers).
 import Anthropic from "../vendor/anthropic-sdk.mjs";
 import { state } from "./store.js";
+import { glossaryPrompt } from "./glossary.js";
 
 let client, clientKey;
 function getClient() {
@@ -25,10 +26,12 @@ Grundsätze:
 - Sei am Spieltisch knapp und sofort verwendbar: Stichpunkte, fette Namen, vorlesbare Texte in Anführungszeichen.
 - Achte auf Kontinuität mit dem Kampagnengedächtnis.`;
 
-export function systemPrompt(extra = "") {
+export function systemPrompt(extra = "", { glossary = true } = {}) {
   const s = state.settings;
   const parts = [BASE_SYSTEM, `Ausgabesprache: ${s.language || "Deutsch"}.`];
   if (s.system) parts.push(`Zusätzliche Wünsche der Spielleitung:\n${s.system}`);
+  const gl = glossary ? glossaryPrompt(undefined, { maxChars: 4000 }) : "";
+  if (gl) parts.push(gl + "Verwende in deinen Antworten diese Begriffe (die rechte Seite), wenn du über diese Dinge sprichst.");
   if (extra) parts.push(extra);
   return parts.join("\n\n");
 }

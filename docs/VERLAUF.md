@@ -28,6 +28,11 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 7. **Drei Designs** (Fantasy, Lovecraft, Sci-Fi), umschaltbar in der Kopfleiste. Alle Farben liegen als CSS-Variablen
    in `css/app.css`; ein Design ist ein Block `:root[data-theme="…"]`. Keine externen Schriften (offline-fähig).
    Ein kleines Skript in `index.html` setzt das Design vor dem ersten Zeichnen (kein Aufblitzen).
+8. **Glossar pro Regelsystem** (neue Ansicht 🔤). Mehrere Glossare, eins ist aktiv. Das aktive Glossar steht (gekürzt
+   auf ~4000 Zeichen) im Systemprompt aller KI-Funktionen; die Übersetzung nutzt das gewählte Glossar vollständig.
+   Begriffe per Hand, als eingefügte Liste (`Original = Übersetzung (Notiz)`, Excel-Spalten, CSV) oder als KI-Vorschlag
+   aus Stichproben eines Buchs. CSV-Export mit `;` für deutsches Excel. Das alte Einzel-Glossarfeld wird beim Start
+   einmalig als Glossar „Allgemein“ übernommen. Getestet mit Playwright und simulierten Antworten.
 
 ## Offene Hindernisse
 
@@ -51,7 +56,7 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 ## Fahrplan (nächste Schritte)
 
 1. Test mit echtem API-Schlüssel, Feinschliff der Prompts.
-2. v0.2: ~~Statblöcke aus dem Assistenten direkt in den Kampf~~ (erledigt), Glossar pro System, Handout-Generator.
+2. v0.2: ~~Statblöcke aus dem Assistenten direkt in den Kampf~~, ~~Glossar pro System~~ (beides erledigt), Handout-Generator.
 3. v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges.
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
 5. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
