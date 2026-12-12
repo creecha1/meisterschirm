@@ -17,6 +17,7 @@ Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](d
 | 🎲 **Würfel & Kampf** | Würfel (`1W20+5`, `4W6kh3`, `2W20kl1`, `3W6!`), verdeckte Würfe. Initiative-Tracker mit LP, Rüstung, Zuständen und Runden. Die KI erzeugt Gegner mit Werten direkt in den Tracker. |
 | 📜 **Sitzungslog** | Schnelle Notizen pro Sitzung. Die KI schreibt „Was bisher geschah“ und überträgt NSCs und Fäden ins Gedächtnis. |
 | 🌐 **Übersetzen** | Text oder ganze Buchabschnitte (seitenweise) mit **Glossar** für feste Begriffe. Export als Markdown. |
+| 🔤 **Glossar** | **Ein Glossar pro Regelsystem** (z. B. „D&D 5e EN→DE“, „DSA 5“). Das aktive Glossar gilt für Übersetzung, Assistent, Generatoren und KI-Spielleitung. Begriffe von Hand, als eingefügte Liste oder CSV (Excel), oder **von der KI aus einem geladenen Regelwerk vorgeschlagen**. |
 | 🎭 **KI-Spielleitung (Beta)** | Die KI leitet eine Szene, fordert Würfe als Knöpfe an, nutzt Regeln und Abenteuer aus der Bibliothek und schreibt die Ereignisse ins Log. |
 
 **Drei Designs**, oben rechts umschaltbar: 🐉 Fantasy (Pergament & Holz), 🐙 Lovecraft (düster, grünlich, Vignette), 🚀 Sci-Fi (Neon-Cyan, Raster).
@@ -53,6 +54,7 @@ meisterschirm/
   js/library.js   PDF-Import (pdf.js), Abschnitte, BM25-Suche
   js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
   js/dice.js      Würfel-Parser
+  js/glossary.js  Glossare pro Regelsystem (Import/Export, Prompt-Text)
   js/store.js     IndexedDB-Speicher
   vendor/         Claude-SDK (gebündelt) und pdf.js – mit Lizenzen
   docs/ANALYSE.md Markt- und Bedarfsanalyse, simulierte Kampagne, Fahrplan

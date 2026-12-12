@@ -4,6 +4,7 @@ import { importFile, removeDoc, search, formatExcerpts, docText } from "./librar
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
+import { createGlossary, activeGlossary, parseEntries, mergeEntries, toCSV, glossaryPrompt, migrateGlossary } from "./glossary.js";
 
 // ======================================================================
 // Kontext für die KI
@@ -82,6 +83,7 @@ const VIEWS = {
   kampf: { title: "Würfel & Kampf", icon: "🎲", render: viewKampf },
   log: { title: "Sitzungslog", icon: "📜", render: viewLog },
   uebersetzen: { title: "Übersetzen", icon: "🌐", render: viewUebersetzen },
+  glossar: { title: "Glossar", icon: "🔤", render: viewGlossar },
   spielleitung: { title: "KI-Spielleitung", icon: "🎭", render: viewSpielleitung },
   einstellungen: { title: "Einstellungen", icon: "⚙️", render: viewEinstellungen },
 };
@@ -781,15 +783,17 @@ function viewUebersetzen(main) {
         <label>Zielsprache <select id="u-ziel">${["Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch", "Polnisch", "Niederländisch"].map((l) => `<option>${l}</option>`).join("")}</select></label>
         <label>Quelle <select id="u-quelle"><option value="text">Eingegebener Text</option>${state.docs.map((d) => `<option value="${d.id}">📖 ${esc(d.name)} (${d.pages} S.)</option>`).join("")}</select></label>
       </div>
-      <label>Glossar (feste Begriffe, eine Zeile pro Begriff: Original = Übersetzung)
-        <textarea id="u-glossar" rows="3" placeholder="Hit Points = Lebenspunkte&#10;Saving Throw = Rettungswurf&#10;Dungeon Master = Spielleitung">${esc(state.glossary)}</textarea></label>
+      <div class="zeile">
+        <label>Glossar <select id="u-glossar"><option value="">– ohne Glossar –</option>${state.glossaries.map((g) => `<option value="${g.id}">🔤 ${esc(g.name)} (${anzahl(g.entries.length, "Begriff", "Begriffe")})</option>`).join("")}</select></label>
+        <a href="#glossar" class="klein">Glossare bearbeiten →</a>
+      </div>
       <div id="u-textbox"><label>Text <textarea id="u-text" rows="8" placeholder="Text einfügen …"></textarea></label></div>
       <div id="u-seiten" class="zeile" hidden><label>Von Seite <input id="u-von" type="number" value="1" class="kurz"></label><label>bis <input id="u-bis" type="number" class="kurz"></label><span class="klein">Große Bücher kosten entsprechend viele API-Tokens. Für Massenübersetzung lohnt sich ein günstigeres Modell (Einstellungen).</span></div>
       <div class="zeile"><button id="u-los">🌐 Übersetzen</button><button id="u-stop" class="zweit" hidden>Stopp</button><button id="u-dl" class="zweit">⬇ Als Markdown</button><span id="u-status" class="klein"></span></div>
     </section>
     <section class="karte"><div id="u-ausgabe" class="md uebersetzung"></div></section>`;
   $("#u-ziel").value = state.settings.language || "Deutsch";
-  $("#u-glossar").oninput = (e) => { state.glossary = e.target.value; save(); };
+  $("#u-glossar").value = activeGlossary()?.id || "";
   $("#u-quelle").onchange = () => {
     const isText = $("#u-quelle").value === "text";
     $("#u-textbox").hidden = !isText; $("#u-seiten").hidden = isText;
@@ -797,7 +801,10 @@ function viewUebersetzen(main) {
     if (d) $("#u-bis").value = Math.min(d.pages, 10);
   };
   let output = "";
-  const sys = () => systemPrompt() + `\n\nDu bist jetzt literarischer Übersetzer für Rollenspielmaterial. Übersetze ins ${$("#u-ziel").value}. Behalte Ton, Atmosphäre, Formatierung (Überschriften, Listen, Tabellen als Markdown), Spielwerte und Zahlen exakt bei. Halte dich strikt an das Glossar. Gib nur die Übersetzung aus, ohne Kommentar.${state.glossary.trim() ? `\n\nGLOSSAR:\n${state.glossary}` : ""}`;
+  const sys = () => {
+    const gl = glossaryPrompt(state.glossaries.find((g) => g.id === $("#u-glossar").value));
+    return systemPrompt("", { glossary: false }) + `\n\nDu bist jetzt literarischer Übersetzer für Rollenspielmaterial. Übersetze ins ${$("#u-ziel").value}. Behalte Ton, Atmosphäre, Formatierung (Überschriften, Listen, Tabellen als Markdown), Spielwerte und Zahlen exakt bei.${gl ? ` Halte dich strikt an das Glossar: Kommt ein Begriff der linken Seite vor, verwende genau die rechte Seite.\n\n${gl}` : ""}\n\nGib nur die Übersetzung aus, ohne Kommentar.`;
+  };
   $("#u-los").onclick = async () => {
     if (needKey()) return;
     const src = $("#u-quelle").value;
@@ -840,6 +847,152 @@ function viewUebersetzen(main) {
   };
   $("#u-stop").onclick = () => translateAbort?.abort();
   $("#u-dl").onclick = () => output ? download("uebersetzung.md", output, "text/markdown") : toast("Noch nichts übersetzt.", "warn");
+}
+
+
+// ======================================================================
+// Ansicht: Glossar (pro Regelsystem)
+// ======================================================================
+const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+
+function viewGlossar(main) {
+  const g = activeGlossary();
+  main.innerHTML = `
+    <section class="karte">
+      <div class="kopf"><h2>Glossar</h2><div><button id="g-neu">+ Neues Glossar</button></div></div>
+      <p class="klein">Ein Glossar pro Regelsystem (z. B. „D&amp;D 5e EN→DE“, „DSA 5“). Das <b>aktive Glossar</b> gilt automatisch für Übersetzung, SL-Assistent, Generatoren und KI-Spielleitung – so heißen Hit Points überall gleich.</p>
+      ${state.glossaries.length ? `
+      <div class="zeile">
+        <label>Aktives Glossar <select id="g-wahl">${state.glossaries.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.entries.length})</option>`).join("")}</select></label>
+        <button id="g-umbenennen" class="zweit">✎ Umbenennen</button>
+        <button id="g-loeschen" class="zweit">🗑 Löschen</button>
+      </div>` : `<p class="leer">Noch kein Glossar. Lege eins an – oder lass dir eins aus einem Regelwerk vorschlagen.</p>`}
+    </section>
+    ${g ? `
+    <section class="karte">
+      <div class="kopf"><h2>${esc(g.name)} <small class="klein">${anzahl(g.entries.length, "Begriff", "Begriffe")}</small></h2></div>
+      <div class="zeile kompakt">
+        <input id="g-orig" placeholder="Original, z. B. Hit Points"><input id="g-ueb" placeholder="Übersetzung, z. B. Lebenspunkte"><input id="g-notiz" placeholder="Notiz (optional)"><button id="g-add">+</button>
+      </div>
+      <input id="g-filter" placeholder="Begriffe filtern …">
+      <table class="tabelle glossar"><thead><tr><th>Original</th><th>Übersetzung</th><th>Notiz</th><th></th></tr></thead><tbody id="g-liste"></tbody></table>
+    </section>
+    <section class="karte">
+      <h2>Begriffe sammeln</h2>
+      <div class="zeile">
+        <label>Aus Buch <select id="g-buch">${state.docs.length ? state.docs.map((d) => `<option value="${d.id}">📖 ${esc(d.name)}</option>`).join("") : `<option value="">– keine Bücher in der Bibliothek –</option>`}</select></label>
+        <label>Zielsprache <select id="g-ziel">${["Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch"].map((l) => `<option>${l}</option>`).join("")}</select></label>
+        <button id="g-ki">✨ Begriffe vorschlagen</button>
+      </div>
+      <p class="klein">Die KI liest Stichproben aus dem Buch und schlägt Fachbegriffe (Attribute, Proben, Zustände, Ausrüstung, Eigennamen) mit Übersetzung vor. Du wählst aus, was übernommen wird.</p>
+      <div class="zeile">
+        <button id="g-einfuegen" class="zweit">📋 Liste einfügen</button>
+        <label class="datei zweit">⬆ CSV importieren<input type="file" id="g-import" accept=".csv,.txt,.tsv"></label>
+        <button id="g-export" class="zweit">⬇ CSV exportieren</button>
+      </div>
+    </section>` : ""}`;
+
+  $("#g-neu").onclick = () => dialog(`<h3>Neues Glossar</h3>
+      <label>Name (Regelsystem und Sprachrichtung) <input id="d-gname" placeholder="z. B. D&D 5e EN→DE" required></label>`,
+    () => { createGlossary($("#d-gname").value.trim() || "Neues System"); route(); }, "Anlegen");
+  if (!g) return;
+
+  $("#g-wahl").value = g.id;
+  $("#g-wahl").onchange = (e) => { state.activeGlossary = e.target.value; save(); route(); };
+  $("#g-umbenennen").onclick = () => { const n = prompt("Neuer Name:", g.name); if (n?.trim()) { g.name = n.trim(); save(); route(); } };
+  $("#g-loeschen").onclick = () => {
+    if (!confirm(`Glossar „${g.name}“ mit ${g.entries.length} Begriffen löschen?`)) return;
+    state.glossaries = state.glossaries.filter((x) => x.id !== g.id);
+    state.activeGlossary = state.glossaries[0]?.id || ""; save(); route();
+  };
+
+  const renderList = () => {
+    const f = $("#g-filter").value.trim().toLowerCase();
+    const rows = g.entries.map((e, i) => [e, i]).filter(([e]) => !f || `${e.orig} ${e.ueb} ${e.notiz}`.toLowerCase().includes(f));
+    $("#g-liste").innerHTML = rows.length
+      ? rows.map(([e, i]) => `<tr data-i="${i}"><td><input data-f="orig" value="${esc(e.orig)}"></td><td><input data-f="ueb" value="${esc(e.ueb)}"></td><td><input data-f="notiz" value="${esc(e.notiz)}"></td><td><button class="mini" data-act="del" title="Löschen">✕</button></td></tr>`).join("")
+      : `<tr><td colspan="4" class="leer">${g.entries.length ? "Kein Treffer." : "Noch keine Begriffe."}</td></tr>`;
+  };
+  renderList();
+  $("#g-filter").oninput = renderList;
+  const add = () => {
+    const e = { orig: $("#g-orig").value.trim(), ueb: $("#g-ueb").value.trim(), notiz: $("#g-notiz").value.trim() };
+    if (!e.orig || !e.ueb) return toast("Original und Übersetzung ausfüllen.", "warn");
+    const r = mergeEntries(g, [e]);
+    if (r.geaendert) toast(`„${e.orig}“ gab es schon – aktualisiert.`);
+    $("#g-orig").value = $("#g-ueb").value = $("#g-notiz").value = ""; $("#g-orig").focus();
+    route();
+  };
+  $("#g-add").onclick = add;
+  $$("#g-orig, #g-ueb, #g-notiz").forEach((el) => el.addEventListener("keydown", (e) => e.key === "Enter" && add()));
+  $("#g-liste").addEventListener("change", (e) => {
+    const tr = e.target.closest("tr[data-i]"); if (!tr || !e.target.dataset.f) return;
+    g.entries[Number(tr.dataset.i)][e.target.dataset.f] = e.target.value.trim(); save();
+  });
+  $("#g-liste").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act=del]"); if (!b) return;
+    g.entries.splice(Number(b.closest("tr").dataset.i), 1); save(); route();
+  });
+
+  const report = (r) => { toast(`${r.neu} neue Begriffe${r.geaendert ? `, ${r.geaendert} aktualisiert` : ""}.`); route(); };
+  $("#g-einfuegen").onclick = () => dialog(`<h3>Liste einfügen</h3>
+      <p class="klein">Eine Zeile pro Begriff: <code>Original = Übersetzung (Notiz)</code>. Auch Tabellen aus Excel (Spalten) oder CSV mit ; gehen.</p>
+      <textarea id="d-liste" rows="10" placeholder="Hit Points = Lebenspunkte&#10;Saving Throw = Rettungswurf&#10;Armor Class = Rüstungsklasse (RK)"></textarea>`,
+    () => { const list = parseEntries($("#d-liste").value); list.length ? report(mergeEntries(g, list)) : toast("Keine Begriffe erkannt.", "warn"); }, "Übernehmen");
+  $("#g-import").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const list = parseEntries((await f.text()).replace(/^﻿/, ""));
+    list.length ? report(mergeEntries(g, list)) : toast("Keine Begriffe in der Datei erkannt.", "warn");
+  };
+  $("#g-export").onclick = () => g.entries.length ? download(`glossar-${g.name.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.csv`, toCSV(g), "text/csv") : toast("Glossar ist leer.", "warn");
+  $("#g-ziel").value = state.settings.language || "Deutsch";
+  $("#g-ki").onclick = () => suggestGlossary(g, $("#g-buch").value, $("#g-ziel").value, $("#g-ki"));
+}
+
+/** KI schlägt Glossarbegriffe aus Stichproben eines Buchs vor. */
+async function suggestGlossary(g, docId, target, btn) {
+  if (!docId) return toast("Erst ein Buch in der Bibliothek laden.", "warn");
+  if (needKey()) return;
+  const doc = state.docs.find((d) => d.id === docId);
+  btn.disabled = true; btn.textContent = "✨ Lese Buch …";
+  let list = [];
+  try {
+    const parts = await docText(docId);
+    // Gleichmäßig verteilte Stichproben, insgesamt höchstens ~36.000 Zeichen
+    const budget = 36000, step = Math.max(1, Math.ceil(parts.reduce((n, c) => n + c.text.length, 0) / budget));
+    let sample = "";
+    for (let i = 0; i < parts.length && sample.length < budget; i += step) sample += `\n[S. ${parts[i].page}] ${parts[i].text.slice(0, 1500)}`;
+    const known = g.entries.slice(0, 300).map((e) => e.orig).join(", ");
+    btn.textContent = "✨ Denkt nach …";
+    const j = await askJSON({
+      system: systemPrompt("", { glossary: false }),
+      effort: "low",
+      prompt: `Erstelle Glossar-Vorschläge für das Regelwerk „${doc?.name}“ (Glossar „${g.name}“). Zielsprache: ${target}.
+Sammle bis zu 60 wiederkehrende Fachbegriffe: Spielmechanik (Proben, Würfe, Attribute, Fertigkeiten, Zustände, Kampfbegriffe), Ausrüstungs- und Zauberkategorien, wichtige Eigennamen der Spielwelt.
+- Ist das Buch nicht in der Zielsprache: "ueb" ist die gebräuchliche offizielle Übersetzung, falls bekannt, sonst ein guter Vorschlag (dann notiz: "Vorschlag").
+- Ist das Buch schon in der Zielsprache: "ueb" = derselbe Begriff, "notiz" = sehr kurze Erklärung.
+- Notizen höchstens 8 Wörter. Keine allgemeinen Alltagswörter.
+${known ? `- Diese Begriffe gibt es schon, nicht wiederholen: ${known}\n` : ""}JSON-Array: [{"orig": string, "ueb": string, "notiz": string}]
+
+AUSZÜGE AUS DEM BUCH:
+${sample}`,
+    });
+    list = (Array.isArray(j) ? j : j.begriffe || j.entries || []).filter((e) => e?.orig && e?.ueb);
+  } catch (e) { toast(errMsg(e), "fehler"); }
+  btn.disabled = false; btn.textContent = "✨ Begriffe vorschlagen";
+  if (!list.length) return toast("Keine neuen Begriffe gefunden.", "warn");
+  dialog(`<h3>${list.length} Vorschläge für „${esc(g.name)}“</h3>
+    <p class="klein"><button type="button" class="mini" id="d-alle">alle</button> <button type="button" class="mini" id="d-keine">keine</button></p>
+    <div class="foe-auswahl">${list.map((e, i) => `<label><input type="checkbox" data-i="${i}" checked> <b>${esc(e.orig)}</b> → ${esc(e.ueb)} ${e.notiz ? `<small>${esc(e.notiz)}</small>` : ""}</label>`).join("")}</div>`,
+    (d) => {
+      const chosen = $$("input[data-i]", d).filter((c) => c.checked).map((c) => list[Number(c.dataset.i)]);
+      if (!chosen.length) return;
+      const r = mergeEntries(g, chosen);
+      toast(`${r.neu} Begriffe übernommen${r.geaendert ? `, ${r.geaendert} aktualisiert` : ""}.`);
+      if (location.hash === "#glossar") route();
+    }, "Übernehmen");
+  $("#d-alle").onclick = () => $$(".foe-auswahl input").forEach((c) => (c.checked = true));
+  $("#d-keine").onclick = () => $$(".foe-auswahl input").forEach((c) => (c.checked = false));
 }
 
 // ======================================================================
@@ -1032,6 +1185,7 @@ function applyDesign(name) {
 // Start
 // ======================================================================
 await loadState();
+migrateGlossary();
 applyDesign(state.settings.design || document.documentElement.dataset.theme);
 $("#design").onchange = (e) => { state.settings.design = e.target.value; save(); applyDesign(e.target.value); };
 renderNav();

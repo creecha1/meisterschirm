@@ -72,7 +72,9 @@ export const defaultState = () => ({
   characters: [], // {id, name, data:{...}}
   sheetTemplate: null, // {system, sections:[{title, fields:[{key,label,type}]}]}
   combat: { round: 1, turn: 0, list: [] },
-  glossary: "",
+  glossary: "", // altes Einzel-Glossar (wird beim Start nach glossaries übernommen)
+  glossaries: [], // {id, name, entries:[{orig, ueb, notiz}]}
+  activeGlossary: "",
   gm: [], // KI-Spielleitung-Verlauf
   maps: [], // gespeicherte Kartenparameter
 });

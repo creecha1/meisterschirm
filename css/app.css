@@ -334,3 +334,15 @@ dialog::backdrop { background: rgba(30,20,10,.5); }
   :root[data-theme] { --karte: #fff; --papier: #fff; --tinte: #000; --grau: #444; --linie: #bbb; --feld: #fff; --flaeche: #fff; --flaeche2: #eee; --hintergrund: none; color-scheme: light; }
   .design-wahl { display: none; }
 }
+.tabelle.glossar input { margin: 0; padding: 4px 6px; }
+.tabelle.glossar td:last-child { width: 1%; }
+#g-filter { margin: 6px 0 4px; }
+@media (max-width: 600px) {
+  #g-orig, #g-ueb, #g-notiz { flex: 1 1 100%; }
+  .tabelle.glossar { font-size: .9rem; }
+}
+@media (max-width: 420px) {
+  .marke { font-size: 1rem; gap: 6px; }
+  .marke img { width: 24px; height: 24px; }
+  .design-wahl { font-size: .8rem; padding: 4px 6px; }
+}
