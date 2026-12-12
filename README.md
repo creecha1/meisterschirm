@@ -10,7 +10,7 @@ Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](d
 | Bereich | Was es kann |
 |---|---|
 | 🏰 **Kampagne** | Prämisse, Ton, System. **Kampagnengedächtnis** mit NSCs, Orten, Fraktionen, offenen Fäden und Gegenständen. Wird automatisch an die KI übergeben. |
-| 🧙 **SL-Assistent** | Chat, der deine Bücher durchsucht und **Regeln mit Seitenangabe zitiert**. Schnell-Generatoren: NSC, Taverne/Laden, Ort, Gegner mit Werten, Beute, Namen, Gerüchte, Wendungen, Wetter & Reise. Ergebnisse lassen sich mit einem Klick ins Gedächtnis oder ins Log übernehmen. |
+| 🧙 **SL-Assistent** | Chat, der deine Bücher durchsucht und **Regeln mit Seitenangabe zitiert**. Schnell-Generatoren: NSC, Taverne/Laden, Ort, Gegner mit Werten, Beute, Namen, Gerüchte, Wendungen, Wetter & Reise. Ergebnisse lassen sich mit einem Klick ins Gedächtnis, ins Log oder – bei Gegnern mit Werten – **direkt in den Kampf-Tracker** übernehmen. |
 | 📚 **Bibliothek** | Regelwerke & Gamebooks als PDF/TXT/MD/HTML laden. Lokale Volltextsuche, „Frag das Buch“ und KI-Überblick über ein ganzes Buch. |
 | 🗺️ **Karten** | Welt, Inselreich, Region, Stadt, Dungeon, Battlemap mit Raster. 5 Stile: Pergament, Farbiger Atlas, Aquarell, Hologramm/Sci-Fi, druckfreundlich. Die KI gestaltet und beschriftet nach deiner Beschreibung und erzeugt eine Legende mit Spielaufhängern. Export als PNG. |
 | 🛡️ **Charaktere** | Bogen-Vorlage **aus dem geladenen Regelwerk ableiten**, Charakter aus einem Konzept erzeugen, bearbeiten, drucken, als JSON exportieren. |

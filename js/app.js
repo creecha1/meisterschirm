@@ -264,6 +264,7 @@ function viewAssistent(main) {
     }
     if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
     if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
+    if (b.dataset.act === "kampf") chatToCombat(m.content, b);
   });
 }
 
@@ -271,7 +272,7 @@ function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble du">${esc(m.content)}</div>`;
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
-    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button></div></div>`;
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button></div></div>`;
 }
 
 // ======================================================================
@@ -533,6 +534,59 @@ function field(f, v) {
 // Ansicht: Würfel & Kampf
 // ======================================================================
 const rollHistory = [];
+
+const FOE_JSON = `JSON-Array, ein Eintrag pro Gegner (gleiche Gegner einzeln nummeriert, z. B. „Bandit 1", „Bandit 2"): [{"name": string, "iniBonus": Zahl, "lp": Zahl, "rs": string, "werte": "kompakter Statblock in Markdown inkl. Angriffe, Schaden, Besonderheiten, Taktik"}]`;
+
+function foeList(j) {
+  return (Array.isArray(j) ? j : j?.gegner || []).filter((g) => g && g.name);
+}
+
+/** Fügt Gegner (aus KI-JSON) in den Initiative-Tracker ein, würfelt INI und sortiert. */
+function addFoes(foes) {
+  const cb = state.combat;
+  for (const g of foes) {
+    const lp = g.lp === "" || g.lp == null || isNaN(Number(g.lp)) ? "" : Number(g.lp);
+    const iniBonus = Number(g.iniBonus) || 0;
+    cb.list.push({ name: String(g.name), ini: roll("1d20").total + iniBonus, iniBonus, lp, max: lp, rs: g.rs ?? "", zustand: "", werte: g.werte || "", gegner: true });
+  }
+  cb.list.sort((a, b) => Number(b.ini) - Number(a.ini));
+  cb.turn = 0;
+  save();
+}
+
+/** Liest Gegner mit Werten aus einem Assistenten-Text und übernimmt die ausgewählten in den Kampf. */
+async function chatToCombat(text, btn) {
+  if (needKey()) return;
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = "⚔️ …";
+  let foes = [];
+  try {
+    const j = await askJSON({
+      system: systemPrompt(),
+      effort: "low",
+      prompt: `Lies aus dem folgenden Text alle Gegner bzw. Kampfteilnehmer mit Spielwerten heraus, für einen Initiative-Tracker. ${FOE_JSON}.
+Regeln: Übernimm Werte genau aus dem Text, erfinde keine neuen Gegner. Steht eine Anzahl da („3 Wölfe"), erzeuge so viele Einträge. Fehlt ein Wert, schätze ihn passend und vermerke das im Feld "werte" mit „(geschätzt)". Gibt es keine Kampfteilnehmer, antworte mit [].
+
+TEXT:
+${text}`,
+    });
+    foes = foeList(j);
+  } catch (e) { toast(errMsg(e), "fehler"); }
+  btn.disabled = false; btn.textContent = old;
+  if (!foes.length) { toast("Keine Gegner mit Werten in dieser Antwort gefunden.", "warn"); return; }
+  dialog(`
+    <h3>In den Kampf übernehmen</h3>
+    <p class="klein">Initiative wird beim Übernehmen gewürfelt (1W20 + INI-Bonus).</p>
+    <div class="foe-auswahl">${foes.map((g, i) => `<label><input type="checkbox" data-i="${i}" checked> <b>${esc(g.name)}</b> <small>LP ${esc(g.lp ?? "–")} · RS ${esc(g.rs ?? "–")} · INI ${Number(g.iniBonus) >= 0 ? "+" : ""}${esc(g.iniBonus ?? 0)}</small></label>`).join("")}</div>`,
+    (d) => {
+      const chosen = $$("input[data-i]", d).filter((c) => c.checked).map((c) => foes[Number(c.dataset.i)]);
+      if (!chosen.length) return;
+      addFoes(chosen);
+      toast(`${chosen.length} Gegner im Kampf-Tracker.`);
+      go("kampf");
+    }, "Übernehmen");
+}
+
 function viewKampf(main) {
   const cb = state.combat;
   main.innerHTML = `
@@ -635,10 +689,9 @@ function viewKampf(main) {
       const j = await askJSON({
         system: systemPrompt(memoryContext(3000) + "\n\n" + formatExcerpts(hits)),
         effort: "low",
-        prompt: `Erzeuge Gegner für den Initiative-Tracker: ${wish}. Gruppe: ${state.characters.length || 4} Charaktere. JSON-Array, ein Eintrag pro Gegner (gleiche Gegner einzeln nummeriert): [{"name": string, "iniBonus": Zahl, "lp": Zahl, "rs": string, "werte": "kompakter Statblock in Markdown inkl. Angriffe, Schaden, Besonderheiten, Taktik"}]. Werte nach dem Regelwerk, wenn Auszüge vorhanden.`,
+        prompt: `Erzeuge Gegner für den Initiative-Tracker: ${wish}. Gruppe: ${state.characters.length || 4} Charaktere. ${FOE_JSON}. Werte nach dem Regelwerk, wenn Auszüge vorhanden.`,
       });
-      for (const g of Array.isArray(j) ? j : j.gegner || []) add({ name: g.name, ini: roll("1d20").total + Number(g.iniBonus || 0), iniBonus: g.iniBonus, lp: g.lp, max: g.lp, rs: g.rs, werte: g.werte, gegner: true });
-      cb.list.sort((a, b) => Number(b.ini) - Number(a.ini)); cb.turn = 0; save(); renderList();
+      addFoes(foeList(j)); renderList();
     } catch (e) { toast(errMsg(e), "fehler"); }
     btn.disabled = false; btn.textContent = "✨ Gegner erzeugen";
   };

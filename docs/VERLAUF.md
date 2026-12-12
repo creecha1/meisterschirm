@@ -21,6 +21,18 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 4. **Getestet** mit Playwright im Browser, mit simulierten Claude-Antworten: alle Ansichten, PDF-Import, Suche, Karten in allen
    Typen/Stilen, Charaktergenerierung, Kampf, Log, Übersetzung, KI-Spielleitung. Ergebnis: keine Konsolenfehler.
    **Noch offen:** Test gegen die echte Claude-API mit einem echten Schlüssel.
+5. **Umzug** in dieses Repository (Dezember 2026).
+6. **v0.2 begonnen:** Knopf „⚔️ In den Kampf“ an jeder Assistenten-Antwort. Die KI liest Gegner mit Werten aus dem Text
+   (ohne neue zu erfinden, fehlende Werte als „geschätzt“ markiert), man wählt sie in einem Dialog aus, und sie landen mit
+   gewürfelter Initiative im Tracker. Getestet mit Playwright und simulierten Antworten.
+
+## Offene Hindernisse
+
+- **Echter API-Test:** In Cloud-Sitzungen lässt sich ein Claude-API-Schlüssel nicht als Netzwerk-Geheimnis hinterlegen,
+  nur als Umgebungsvariable (für alle Sitzungen der Umgebung lesbar). Eine eigene Umgebung „meisterschirm“ ist angelegt.
+  Alternativ testet man lokal im eigenen Browser.
+- **GitHub Pages:** Das Repository ist privat. Pages für private Repos braucht einen bezahlten GitHub-Plan,
+  sonst das Repo öffentlich machen. Einschalten nur über die Repo-Einstellungen (aus der Sitzung heraus gesperrt).
 
 ## Technische Entscheidungen
 
@@ -36,7 +48,7 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 ## Fahrplan (nächste Schritte)
 
 1. Test mit echtem API-Schlüssel, Feinschliff der Prompts.
-2. v0.2: Glossar pro System, Statblöcke aus dem Assistenten direkt in den Kampf, Handout-Generator.
+2. v0.2: ~~Statblöcke aus dem Assistenten direkt in den Kampf~~ (erledigt), Glossar pro System, Handout-Generator.
 3. v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges.
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
 5. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
