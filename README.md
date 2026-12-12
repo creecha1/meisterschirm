@@ -13,6 +13,7 @@ Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](d
 | 🧙 **SL-Assistent** | Chat, der deine Bücher durchsucht und **Regeln mit Seitenangabe zitiert**. Schnell-Generatoren: NSC, Taverne/Laden, Ort, Gegner mit Werten, Beute, Namen, Gerüchte, Wendungen, Wetter & Reise. Ergebnisse lassen sich mit einem Klick ins Gedächtnis, ins Log oder – bei Gegnern mit Werten – **direkt in den Kampf-Tracker** übernehmen. |
 | 📚 **Bibliothek** | Regelwerke & Gamebooks als PDF/TXT/MD/HTML laden. Lokale Volltextsuche, „Frag das Buch“ und KI-Überblick über ein ganzes Buch. |
 | 🗺️ **Karten** | Welt, Inselreich, Region, Stadt, Dungeon, Battlemap mit Raster. 5 Stile: Pergament, Farbiger Atlas, Aquarell, Hologramm/Sci-Fi, druckfreundlich. Die KI gestaltet und beschriftet nach deiner Beschreibung und erzeugt eine Legende mit Spielaufhängern. Export als PNG. |
+| ✉️ **Handouts** | Briefe mit Siegel, Steckbriefe, Zeitungen, Telegramme (1920er), Tagebuchseiten und Terminal-Logs. Die KI schreibt den Inhalt passend zur Kampagne, auf Wunsch **ohne Spoiler**; der Browser zeichnet ein gealtertes Dokument. Als PNG speichern, drucken, ablegen oder ins Gedächtnis übernehmen. |
 | 🛡️ **Charaktere** | Bogen-Vorlage **aus dem geladenen Regelwerk ableiten**, Charakter aus einem Konzept erzeugen, bearbeiten, drucken, als JSON exportieren. |
 | 🎲 **Würfel & Kampf** | Würfel (`1W20+5`, `4W6kh3`, `2W20kl1`, `3W6!`), verdeckte Würfe. Initiative-Tracker mit LP, Rüstung, Zuständen und Runden. Die KI erzeugt Gegner mit Werten direkt in den Tracker. |
 | 📜 **Sitzungslog** | Schnelle Notizen pro Sitzung. Die KI schreibt „Was bisher geschah“ und überträgt NSCs und Fäden ins Gedächtnis. |
@@ -53,6 +54,7 @@ meisterschirm/
   js/ai.js        Claude-Anbindung (Streaming, JSON, Ersatzmodell bei Ablehnung)
   js/library.js   PDF-Import (pdf.js), Abschnitte, BM25-Suche
   js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
+  js/handouts.js  Handout-Generator (Canvas, 6 Arten)
   js/dice.js      Würfel-Parser
   js/glossary.js  Glossare pro Regelsystem (Import/Export, Prompt-Text)
   js/store.js     IndexedDB-Speicher

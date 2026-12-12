@@ -33,6 +33,12 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
    Begriffe per Hand, als eingefügte Liste (`Original = Übersetzung (Notiz)`, Excel-Spalten, CSV) oder als KI-Vorschlag
    aus Stichproben eines Buchs. CSV-Export mit `;` für deutsches Excel. Das alte Einzel-Glossarfeld wird beim Start
    einmalig als Glossar „Allgemein“ übernommen. Getestet mit Playwright und simulierten Antworten.
+9. **Handout-Generator** (neue Ansicht ✉️). Sechs Arten: Brief mit Siegel, Steckbrief, Zeitung (zweispaltig),
+   Telegramm, Tagebuchseite, Terminal/Datapad (mit [ZENSIERT]-Balken). Claude liefert nur die Felder als JSON
+   (kopf, datum, titel, untertitel, text, unterschrift, fusszeile); gezeichnet wird im Canvas mit gealtertem Papier.
+   Option „Nur Spielerwissen“ verbietet Geheimnisse aus dem Gedächtnis. Bezug auf einen Gedächtnis-Eintrag möglich.
+   Handschrift nutzt Systemschriften (Segoe Script, Bradley Hand …); fehlen sie (z. B. Android), erscheint Serifenschrift.
+   **Damit ist v0.2 vollständig.**
 
 ## Offene Hindernisse
 
@@ -56,7 +62,7 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 ## Fahrplan (nächste Schritte)
 
 1. Test mit echtem API-Schlüssel, Feinschliff der Prompts.
-2. v0.2: ~~Statblöcke aus dem Assistenten direkt in den Kampf~~, ~~Glossar pro System~~ (beides erledigt), Handout-Generator.
+2. ~~v0.2: Statblöcke in den Kampf, Glossar pro System, Handout-Generator~~ (erledigt).
 3. v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges.
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
 5. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
