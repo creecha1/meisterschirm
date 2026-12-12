@@ -78,6 +78,9 @@ export const defaultState = () => ({
   gm: [], // KI-Spielleitung-Verlauf
   maps: [], // gespeicherte Kartenparameter
   handouts: [], // {id, kind, seed, data:{kopf,titel,…}, ts}
+  customSounds: [], // {id, name, type:'musik'|'fx'} – Datei als Blob in kv "audio:<id>"
+  scenes: [], // eigene Klang-Szenen {name, music, ambience:[]}
+  gmKlang: true, // KI-Spielleitung steuert die Klangkulisse
 });
 
 export let state = defaultState();

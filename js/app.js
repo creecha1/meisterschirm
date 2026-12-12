@@ -1,4 +1,4 @@
-import { state, loadState, save, uid, replaceState, chunks, defaultState } from "./store.js";
+import { state, loadState, save, uid, replaceState, chunks, defaultState, kv } from "./store.js";
 import { ask, askJSON, systemPrompt, hasKey, testKey } from "./ai.js";
 import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
 import { roll, describe } from "./dice.js";
@@ -1107,6 +1107,7 @@ function viewSpielleitung(main) {
         <label>Szene / Startpunkt <textarea id="g-start" rows="3" placeholder="z. B. Die Gruppe kommt bei Regen in Kesselbruck an. Kinder sind verschwunden.">${esc(state.campaign.pitch)}</textarea></label>
         <div class="klein">Spielende: ${state.characters.length ? state.characters.map((c) => esc(c.data.name || "?")).join(", ") : "keine Charaktere angelegt (Charaktere-Seite)"}</div>
         <label class="klein"><input type="checkbox" id="g-auto"> Würfe automatisch würfeln</label>
+        <label class="klein"><input type="checkbox" id="g-klang" ${state.gmKlang ? "checked" : ""}> 🎵 KI steuert die Klangkulisse</label>
         <button id="g-neu">▶ Neue Szene starten</button>
         <button id="g-log" class="zweit">📜 Ereignisse ins Log</button>
         <button id="g-leer" class="zweit">Verlauf leeren</button>
@@ -1137,7 +1138,7 @@ function viewSpielleitung(main) {
 - Entscheide nie für die Spielercharaktere.
 - Wenn eine Handlung unsicher ist, fordere einen Wurf an, exakt in dieser Form auf eigener Zeile: [WURF: Charaktername | Probe | Würfelausdruck | Schwierigkeit]  z. B. [WURF: Mara | Spurenlesen | 1W20+4 | 12]. Erzähle das Ergebnis erst, wenn der Wurf gemeldet wurde.
 - Nutze das Regelwerk aus den Auszügen. Nutze das Abenteuer aus den Auszügen als Handlungsgerüst, verrate aber keine Geheimnisse, die die Figuren noch nicht entdeckt haben.
-- Halte Spannung, Fairness und Kontinuität mit dem Gedächtnis.`;
+- Halte Spannung, Fairness und Kontinuität mit dem Gedächtnis.${$("#g-klang").checked ? GM_SOUND_PROMPT : ""}`;
   };
   const turn = async (userText) => {
     if (needKey()) return;
@@ -1150,6 +1151,7 @@ function viewSpielleitung(main) {
       box.querySelector(".md").innerHTML = '<p class="denkt">Die Spielleitung überlegt …</p>';
       text = await ask({ system, messages: state.gm.slice(-30).map((m) => ({ role: m.role, content: m.content })), onText: (t) => { text += t; box.querySelector(".md").innerHTML = gmFormat(text); verlauf.scrollTop = verlauf.scrollHeight; } });
       state.gm.push({ role: "assistant", content: text }); save(); render();
+      if ($("#g-klang").checked) applyGmSound(text);
       if ($("#g-auto").checked) autoRolls(text);
     } catch (e) { state.gm.pop(); box.innerHTML = `<p class="fehler">${esc(errMsg(e))}</p>`; }
   };
@@ -1163,6 +1165,9 @@ function viewSpielleitung(main) {
     const [, who, what, expr, dc] = m.map((s) => (s || "").trim());
     try { const r = roll(expr); return `🎲 ${who} würfelt ${what}: ${expr} = ${r.total}${dc ? ` (Schwierigkeit ${dc})` : ""}`; } catch { return `🎲 ${who} – ${what}: Würfelausdruck „${expr}" unverständlich`; }
   };
+  $("#g-klang").onchange = (e) => { state.gmKlang = e.target.checked; save(); if (!e.target.checked) Sound.stopAll(); };
+  // Ton im Klick freischalten, damit die spätere KI-Antwort abspielen darf
+  $(".chat-layout", main).addEventListener("click", (e) => { if ($("#g-klang").checked && e.target.closest("#g-senden, #g-neu, .wurfknopf")) Sound.unlock(); });
   verlauf.addEventListener("click", (e) => {
     const b = e.target.closest("button.wurfknopf"); if (!b) return;
     const m = JSON.parse(decodeURIComponent(b.dataset.m));
@@ -1183,11 +1188,47 @@ function viewSpielleitung(main) {
     } catch (e) { toast(errMsg(e), "fehler"); }
   };
 }
+const GM_SOUND_PROMPT = `
+
+KLANGKULISSE: Du steuerst Musik und Geräusche am Tisch mit Markern, jeweils auf eigener Zeile am Ende deiner Antwort.
+Setze sie nur, wenn sich die Stimmung spürbar ändert (Szenenwechsel, Kampfbeginn, Schreckmoment) – meistens gar keinen.
+- [STIMMUNG: id]  Musik. ids: ${Sound.MUSIC.map((m) => m.id).join(", ")}, stille
+- [ATMO: id, id]  Hintergrundgeräusche (ersetzt die bisherigen). ids: ${Sound.AMBIENCE.map((a) => a.id).join(", ")}, keine
+- [KLANG: id]  ein einzelnes Geräusch genau jetzt. ids: ${Sound.EFFECTS.map((e) => e.id).join(", ")}
+Passe die Musik zum Genre der Kampagne (Fantasy, Horror, Sci-Fi).`;
+
+const SOUND_MARK = /\[(STIMMUNG|ATMO|KLANG):\s*([^\]]*)\]/gi;
+function applyGmSound(text) {
+  for (const [, kind, raw] of text.matchAll(SOUND_MARK)) {
+    const ids = raw.split(/[,;]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const k = kind.toUpperCase();
+    if (k === "STIMMUNG") {
+      const id = ids[0];
+      if (id === "stille") Sound.stopMusic();
+      else if (Sound.MUSIC.some((m) => m.id === id)) Sound.playMusic(id, { toggle: false });
+    }
+    if (k === "ATMO") Sound.setAmbience(ids.includes("keine") ? [] : ids);
+    if (k === "KLANG") ids.filter((id) => Sound.EFFECTS.some((e) => e.id === id)).forEach((id) => Sound.playEffect(id));
+  }
+}
+function soundChip(kind, raw) {
+  const ids = raw.split(/[,;]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const name = (list, id) => list.find((x) => x.id === id)?.name || id;
+  const k = kind.toUpperCase();
+  const label = k === "STIMMUNG" ? (ids[0] === "stille" ? "🔇 Musik aus" : name(Sound.MUSIC, ids[0]))
+    : k === "ATMO" ? (ids.includes("keine") ? "🔇 Atmosphäre aus" : ids.map((id) => name(Sound.AMBIENCE, id)).join(" + "))
+    : ids.map((id) => name(Sound.EFFECTS, id)).join(", ");
+  return `<span class="klang-chip" title="Klangkulisse">🎵 ${esc(label)}</span>`;
+}
+
 function gmFormat(text) {
   // Wurf-Anforderungen in Knöpfe umwandeln (nach dem Markdown-Rendern, mit sicher kodierten Daten)
   const reqs = [];
   const withMarkers = text.replace(/\[WURF:\s*([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|?([^\]]*)\]/g, (...m) => { reqs.push(m.slice(0, 5)); return `§§WURF${reqs.length - 1}§§`; });
-  let html = md(withMarkers);
+  const chips = [];
+  const withSound = withMarkers.replace(SOUND_MARK, (_, k, raw) => { chips.push(soundChip(k, raw)); return `§§KLANG${chips.length - 1}§§`; });
+  let html = md(withSound);
+  chips.forEach((c, i) => { html = html.replace(`§§KLANG${i}§§`, c); });
   reqs.forEach((m, i) => {
     const [, who, what, expr, dc] = m.map((s) => (s || "").trim());
     html = html.replace(`§§WURF${i}§§`, `<button class="wurfknopf" data-m="${encodeURIComponent(JSON.stringify(m))}">🎲 ${esc(who)}: ${esc(what)} (${esc(expr)}${dc ? `, SG ${esc(dc)}` : ""})</button>`);
@@ -1271,14 +1312,43 @@ function viewEinstellungen(main) {
 // ======================================================================
 // Ansicht: Klangkulisse
 // ======================================================================
+// Eigene Klänge: Metadaten in state.customSounds, Dateien (Blobs) in IndexedDB unter "audio:<id>".
+const customUrls = {};
+async function customSrc(id) {
+  if (!customUrls[id]) {
+    const blob = await kv.get("audio:" + id);
+    if (!blob) throw new Error("Eigene Klangdatei nicht gefunden.");
+    customUrls[id] = URL.createObjectURL(blob);
+  }
+  return customUrls[id];
+}
+async function playCustom(c) {
+  const src = await customSrc(c.id);
+  if (c.type === "musik") Sound.playMusic("eigen:" + c.id, { src });
+  else Sound.playEffect("eigen:" + c.id, { src });
+}
+const allScenes = () => [...Sound.SCENES, ...state.scenes];
+async function applyScene(sc) {
+  const src = sc.music?.startsWith("eigen:") ? await customSrc(sc.music.slice(6)).catch(() => null) : undefined;
+  Sound.setScene({ ...sc, src });
+}
+
 function viewKlang(main) {
   const st = Sound.status();
   const groups = [...new Set(Sound.MUSIC.map((m) => m.group))];
+  const ownMusic = state.customSounds.filter((c) => c.type === "musik");
+  const ownFx = state.customSounds.filter((c) => c.type === "fx");
   const slider = (k) => `<label class="klein regler">🔊 <input type="range" min="0" max="1" step="0.05" data-vol="${k}" value="${Sound.getVolume(k)}"></label>`;
   main.innerHTML = `
     <section class="karte">
+      <div class="kopf"><h2>Szenen</h2><button id="k-szene-neu" class="zweit mini">+ Aktuelle Szene speichern</button></div>
+      <div class="knoepfe">${allScenes().map((sc, i) => `<button class="klang szene" data-szene="${i}">${esc(sc.name)}</button>`).join("")}</div>
+      <p class="klein">Ein Tipp setzt Musik und Atmosphäre zusammen. Eigene Szenen: aktuelle Mischung einstellen und speichern.</p>
+    </section>
+    <section class="karte">
       <div class="kopf"><h2>Musik</h2>${slider("musik")}</div>
       ${groups.map((g) => `<div class="klang-gruppe"><span class="klein">${g}</span><div class="knoepfe">${Sound.MUSIC.filter((m) => m.group === g).map((m) => `<button class="klang" data-musik="${m.id}">${m.name}</button>`).join("")}</div></div>`).join("")}
+      ${ownMusic.length ? `<div class="klang-gruppe"><span class="klein">Eigene</span><div class="knoepfe">${ownMusic.map((c) => `<button class="klang" data-eigen="${c.id}" data-musik="eigen:${c.id}">🎼 ${esc(c.name)}</button>`).join("")}</div></div>` : ""}
       <p class="klein">Ein Tipp startet, ein zweiter Tipp stoppt. Beim Wechsel wird übergeblendet.</p>
     </section>
     <section class="karte">
@@ -1288,8 +1358,18 @@ function viewKlang(main) {
     </section>
     <section class="karte">
       <div class="kopf"><h2>Effekte</h2>${slider("fx")}</div>
-      <div class="knoepfe effekte">${Sound.EFFECTS.map((e, i) => `<button class="klang" data-fx="${e.id}">${i < 9 ? `<kbd>${i + 1}</kbd> ` : ""}${e.name}</button>`).join("")}</div>
+      <div class="knoepfe effekte">${Sound.EFFECTS.map((e, i) => `<button class="klang" data-fx="${e.id}">${i < 9 ? `<kbd>${i + 1}</kbd> ` : ""}${e.name}</button>`).join("")}${ownFx.map((c) => `<button class="klang" data-eigen="${c.id}">🎧 ${esc(c.name)}</button>`).join("")}</div>
       <p class="klein">Tasten 1–9 spielen die ersten neun Effekte. Musik wird dabei kurz leiser.</p>
+    </section>
+    <section class="karte">
+      <h2>Eigene Klänge</h2>
+      <p class="klein">MP3, OGG, WAV oder M4A von deinem Gerät – z. B. gekaufte Tabletop-Musik. Die Dateien bleiben nur in diesem Browser (nicht im Export).</p>
+      <div class="zeile">
+        <select id="k-typ" class="kurz-auto"><option value="musik">als Musik (Schleife)</option><option value="fx">als Effekt (einmal)</option></select>
+        <label class="datei">⬆ Dateien wählen<input type="file" id="k-datei" accept="audio/*" multiple></label>
+      </div>
+      ${state.customSounds.length ? `<ul class="ablage">${state.customSounds.map((c) => `<li data-id="${c.id}"><span class="klein">${c.type === "musik" ? "🎼" : "🎧"}</span> <span class="ablage-name">${esc(c.name)}</span><button class="mini" data-act="del" title="Löschen">✕</button></li>`).join("")}</ul>` : ""}
+      ${state.scenes.length ? `<h3>Eigene Szenen</h3><ul class="ablage">${state.scenes.map((sc, i) => `<li data-szene-i="${i}"><span class="ablage-name">${esc(sc.name)}</span><button class="mini" data-act="szene-del" title="Löschen">✕</button></li>`).join("")}</ul>` : ""}
     </section>
     <section class="karte klein">
       Musik: Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), Lizenz <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> –
@@ -1302,12 +1382,45 @@ function viewKlang(main) {
   };
   mark(st);
   klangMark = mark;
-  main.addEventListener("click", (e) => {
-    const b = e.target.closest("button.klang"); if (!b) return;
-    if (b.dataset.musik) Sound.playMusic(b.dataset.musik);
+  // Handler an einem neu erzeugten Element (nicht an main), sonst sammeln sich bei jedem Neuaufbau weitere an
+  const wrap = document.createElement("div"); wrap.className = "klang-ansicht";
+  wrap.append(...main.childNodes); main.appendChild(wrap);
+  wrap.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.classList.contains("klang")) Sound.unlock();
+    if (b.dataset.szene !== undefined) return applyScene(allScenes()[Number(b.dataset.szene)]);
+    if (b.dataset.eigen) { const c = state.customSounds.find((x) => x.id === b.dataset.eigen); if (c) playCustom(c).catch((err) => toast(errMsg(err), "fehler")); }
+    else if (b.dataset.musik) Sound.playMusic(b.dataset.musik);
     if (b.dataset.atmo) Sound.toggleAmbience(b.dataset.atmo);
-    if (b.dataset.fx) { Sound.playEffect(b.dataset.fx); b.classList.remove("blitz"); void b.offsetWidth; b.classList.add("blitz"); }
+    if (b.dataset.fx) Sound.playEffect(b.dataset.fx);
+    if (b.dataset.fx || (b.dataset.eigen && !b.dataset.musik)) { b.classList.remove("blitz"); void b.offsetWidth; b.classList.add("blitz"); }
+    if (b.dataset.act === "del") {
+      const id = b.closest("li").dataset.id; const c = state.customSounds.find((x) => x.id === id);
+      if (!confirm(`„${c.name}“ löschen?`)) return;
+      if (Sound.status().music === "eigen:" + id) Sound.stopMusic();
+      state.customSounds = state.customSounds.filter((x) => x.id !== id);
+      state.scenes = state.scenes.map((sc) => (sc.music === "eigen:" + id ? { ...sc, music: null } : sc));
+      await kv.del("audio:" + id); save(); route();
+    }
+    if (b.dataset.act === "szene-del") { state.scenes.splice(Number(b.closest("li").dataset.szeneI), 1); save(); route(); }
   });
+  $("#k-szene-neu").onclick = () => {
+    const s = Sound.status();
+    if (!s.playing) return toast("Erst Musik und/oder Atmosphäre einschalten, dann speichern.", "warn");
+    const name = prompt("Name der Szene:", "Meine Szene");
+    if (!name?.trim()) return;
+    state.scenes.push({ name: "⭐ " + name.trim(), music: s.music, ambience: s.ambience }); save(); route();
+  };
+  $("#k-datei").onchange = async (e) => {
+    const files = [...e.target.files]; if (!files.length) return;
+    const type = $("#k-typ").value;
+    for (const f of files) {
+      const id = uid();
+      await kv.set("audio:" + id, f);
+      state.customSounds.push({ id, name: f.name.replace(/\.[^.]+$/, "").slice(0, 40), type });
+    }
+    save(); toast(`${files.length} Klang${files.length > 1 ? "dateien" : "datei"} hinzugefügt.`); route();
+  };
   $$("[data-vol]", main).forEach((r) => (r.oninput = () => Sound.setVolume(r.dataset.vol, Number(r.value))));
 }
 let klangMark = null;
@@ -1319,6 +1432,10 @@ document.addEventListener("keydown", (e) => {
 Sound.onChange((s) => {
   $("#ton-aus").hidden = !s.playing;
   if (location.hash === "#klang") klangMark?.(s);
+});
+Sound.setErrorHandler((e) => {
+  if (e?.name === "NotAllowedError") toast("Der Browser hat den Ton blockiert – einmal auf 🎵 Klangkulisse tippen und dort starten.", "warn");
+  else toast("Klang konnte nicht abgespielt werden: " + errMsg(e), "fehler");
 });
 
 // ======================================================================

@@ -23,6 +23,19 @@ export const AMBIENCE = [
   { id: "schiff", name: "🛸 Raumschiff" },
 ];
 
+/** Fertige Szenen: Musik + Atmosphären auf einen Knopf. */
+export const SCENES = [
+  { name: "🍺 Abend in der Taverne", music: "taverne", ambience: ["feuer"] },
+  { name: "🌲 Reise durch den Wald", music: "dorf", ambience: ["wind"] },
+  { name: "⛈️ Gewitternacht", music: "spannung", ambience: ["regen", "wind"] },
+  { name: "⚔️ Schlacht", music: "kampf", ambience: [] },
+  { name: "🏴‍☠️ An der Küste", music: "mystisch", ambience: ["brandung", "wind"] },
+  { name: "🐙 Die Gruft", music: "grusel", ambience: ["droehnen", "herz"] },
+  { name: "🌑 Etwas lauert", music: "finsternis", ambience: ["droehnen"] },
+  { name: "🛰️ Brücke des Schiffs", music: "scifi-erkundung", ambience: ["schiff"] },
+  { name: "🚨 Roter Alarm", music: "scifi-kampf", ambience: ["schiff"] },
+];
+
 export const EFFECTS = [
   { id: "tuer-auf", name: "🚪 Tür auf" }, { id: "tuer-zu", name: "🚪 Tür zu" }, { id: "knarren", name: "🪵 Knarren" },
   { id: "schritte", name: "👣 Schritte" }, { id: "schwert-ziehen", name: "🗡️ Schwert ziehen" }, { id: "schwerthieb", name: "⚔️ Hieb" },
@@ -36,6 +49,9 @@ export const EFFECTS = [
 let ctx, master, bus, meter;
 const vol = { musik: 0.6, atmo: 0.5, fx: 0.8 };
 const listeners = new Set();
+let onError = () => {};
+/** Rückmeldung, wenn der Browser das Abspielen verweigert (z. B. iPhone ohne Tipp). */
+export const setErrorHandler = (fn) => (onError = fn);
 export const onChange = (fn) => listeners.add(fn);
 const notify = () => listeners.forEach((fn) => fn(status()));
 
@@ -52,6 +68,9 @@ function audio() {
   return ctx;
 }
 
+/** Im Klick-Handler aufrufen, damit spätere (asynchrone) Wiedergabe erlaubt ist. */
+export function unlock() { audio(); }
+
 export function setVolume(kind, v) {
   vol[kind] = v;
   if (bus) bus[kind].gain.setTargetAtTime(v, ctx.currentTime, 0.05);
@@ -62,17 +81,21 @@ export const getVolume = (kind) => vol[kind];
 let music = null; // { id, el, gain }
 const FADE = 2;
 
-export function playMusic(id) {
+/**
+ * Spielt ein Musikstück. `src` für eigene Dateien (Object-URL).
+ * toggle: erneuter Aufruf mit demselben Stück stoppt (für Knöpfe); false für KI und Szenen.
+ */
+export function playMusic(id, { src, toggle = true } = {}) {
   audio();
-  if (music?.id === id) return stopMusic();
+  if (music?.id === id) return toggle ? stopMusic() : undefined;
   stopMusic();
-  const el = new Audio(`audio/musik/${id}.mp3`);
+  const el = new Audio(src || `audio/musik/${id}.mp3`);
   el.loop = true; el.preload = "auto";
-  const src = ctx.createMediaElementSource(el);
+  const node = ctx.createMediaElementSource(el);
   const gain = ctx.createGain(); gain.gain.value = 0;
-  src.connect(gain); gain.connect(bus.duck);
+  node.connect(gain); gain.connect(bus.duck);
   gain.gain.setTargetAtTime(1, ctx.currentTime, FADE / 3);
-  el.play().catch(() => {});
+  el.play().catch((e) => { if (music?.el === el) { music = null; notify(); } onError(e); });
   music = { id, el, gain };
   notify();
 }
@@ -88,8 +111,8 @@ export function stopMusic() {
 
 // ---------- Effekte ----------
 const buffers = {};
-async function loadBuffer(id) {
-  if (!buffers[id]) buffers[id] = fetch(`audio/fx/${id}.mp3`).then((r) => r.arrayBuffer()).then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
+async function loadBuffer(id, src) {
+  if (!buffers[id]) buffers[id] = fetch(src || `audio/fx/${id}.mp3`).then((r) => r.arrayBuffer()).then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)));
   return buffers[id];
 }
 
@@ -98,12 +121,13 @@ function duck() {
   g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.05); g.setTargetAtTime(1, t + 1.2, 0.4);
 }
 
-export async function playEffect(id) {
+export async function playEffect(id, { src } = {}) {
   audio();
   duck();
   const e = EFFECTS.find((x) => x.id === id);
   if (e?.synth) return SYNTH_FX[id]();
-  const buf = await loadBuffer(id);
+  let buf;
+  try { buf = await loadBuffer(id, src); } catch (err) { delete buffers[id]; return onError(err); }
   const s = ctx.createBufferSource(); s.buffer = buf; s.connect(bus.fx); s.start();
 }
 
@@ -220,6 +244,19 @@ export function toggleAmbience(id) {
     ambience.set(id, { stop, gain: g });
   }
   notify();
+}
+
+/** Setzt die Atmosphären genau auf diese Liste (an/aus nach Bedarf). */
+export function setAmbience(ids) {
+  const want = new Set(ids.filter((id) => SYNTH_AMBIENCE[id]));
+  for (const id of [...ambience.keys()]) if (!want.has(id)) toggleAmbience(id);
+  for (const id of want) if (!ambience.has(id)) toggleAmbience(id);
+}
+
+/** Szene anwenden: Musik (oder null = aus) und Atmosphären. */
+export function setScene({ music: m, ambience: a = [], src } = {}) {
+  if (m) playMusic(m, { src, toggle: false }); else stopMusic();
+  setAmbience(a);
 }
 
 export function stopAll() {
