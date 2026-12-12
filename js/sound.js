@@ -1,4 +1,4 @@
-// Klangkulisse: Musik (Dateien, Überblenden), Atmosphäre (im Browser erzeugt), Effekte (Dateien).
+// Klangkulisse: Musik (Dateien, Überblenden), Atmosphäre (Aufnahmen + im Browser erzeugt), Effekte (Dateien).
 // Alles läuft über eine Web-Audio-Kette, damit Lautstärke auch auf iPhones regelbar ist.
 
 export const MUSIC = [
@@ -157,33 +157,36 @@ const gainNode = (v) => { const g = ctx.createGain(); g.gain.value = v; return g
 function lfo(rate, depth, target) { const o = ctx.createOscillator(), g = gainNode(depth); o.frequency.value = rate; o.connect(g); g.connect(target); o.start(); return o; }
 const chain = (...nodes) => { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); return nodes.at(-1); };
 
+/**
+ * Aufgenommene Schleife aus audio/atmo/. Die Dateien haben vorn und hinten 0,2 s Umlauf-Polster
+ * (siehe audio/QUELLEN.md), daher sind loopStart/loopEnd nahtlos – auch wenn der MP3-Decoder
+ * am Anfang ein paar Millisekunden Stille einfügt.
+ */
+function recordedLoop(file, loopStart, loopEnd, level = 1) {
+  return (out) => {
+    let src = null, stopped = false;
+    const g = gainNode(level); g.connect(out);
+    loadBuffer("atmo:" + file, `audio/atmo/${file}`).then((buf) => {
+      if (stopped) return;
+      src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      src.loopStart = loopStart; src.loopEnd = Math.min(loopEnd, buf.duration);
+      src.connect(g);
+      src.start(0, loopStart + Math.random() * (src.loopEnd - loopStart)); // zufälliger Einstieg
+    }).catch((e) => { delete buffers["atmo:" + file]; onError(e); });
+    return () => { stopped = true; try { src?.stop(); } catch {} };
+  };
+}
+
 /** Jede Atmosphäre baut ihren Graphen an `out` und gibt eine Stopp-Funktion zurück. */
 const SYNTH_AMBIENCE = {
-  regen(out) {
-    const n = noise("pink"), hp = filter("highpass", 900), lp = filter("lowpass", 7000), g = gainNode(0.55);
-    chain(n, hp, lp, g, out);
-    const n2 = noise("brown"), lp2 = filter("lowpass", 400), g2 = gainNode(0.25); chain(n2, lp2, g2, out);
-    return () => { n.stop(); n2.stop(); };
-  },
+  regen: recordedLoop("regen.mp3", 0.2, 45.2),
   wind(out) {
     const n = noise("pink"), bp = filter("bandpass", 450, 0.9), g = gainNode(0.6);
     chain(n, bp, g, out);
     const l1 = lfo(0.09, 250, bp.frequency), l2 = lfo(0.13, 0.35, g.gain);
     return () => { n.stop(); l1.stop(); l2.stop(); };
   },
-  feuer(out) {
-    const n = noise("brown"), lp = filter("lowpass", 500), g = gainNode(0.7);
-    chain(n, lp, g, out);
-    const crackle = () => {
-      const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noiseCache.white ||= noiseBuffer("white");
-      const hp = filter("highpass", 1500 + Math.random() * 3000), cg = gainNode(0);
-      chain(s, hp, cg, out);
-      cg.gain.setValueAtTime(0.25 + Math.random() * 0.5, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.02 + Math.random() * 0.05);
-      s.start(t, Math.random() * 3, 0.1);
-    };
-    const iv = setInterval(() => { if (Math.random() < 0.55) crackle(); if (Math.random() < 0.15) crackle(); }, 90);
-    return () => { n.stop(); clearInterval(iv); };
-  },
+  feuer: recordedLoop("feuer.mp3", 0.2, 27.4635),
   brandung(out) {
     const n = noise("pink"), lp = filter("lowpass", 1100), g = gainNode(0.4);
     chain(n, lp, g, out);
