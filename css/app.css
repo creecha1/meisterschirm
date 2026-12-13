@@ -850,3 +850,9 @@ ul.fuer-dich { padding-left: 1.2em; }
   .leiste h1 { display: block; font-size: .95rem; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
   .marke-text { display: none; }
 }
+
+/* Datengröße in den Einstellungen */
+.groesse { opacity: .7; font-weight: normal; }
+.groessen table { margin: 10px 0 4px; max-width: 460px; }
+.groessen td:last-child, .groessen th:last-child { text-align: right; white-space: nowrap; }
+.groessen p { margin: 4px 0; }

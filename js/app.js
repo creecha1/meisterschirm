@@ -2182,10 +2182,11 @@ function viewEinstellungen(main) {
       <h2>Daten</h2>
       <p class="klein">Alles liegt lokal im Browser (IndexedDB). Sichere regelmäßig per Export, z. B. vor dem Löschen der Browserdaten oder um auf ein anderes Gerät umzuziehen.</p>
       <div class="zeile">
-        <button id="s-export" class="zweit">⬇ Sicherung (ohne Bücher)</button>
-        <button id="s-export-voll" class="zweit">⬇ Alles inkl. Bücher</button>
+        <button id="s-export" class="zweit">⬇ Sicherung (ohne Bücher) <small class="groesse" id="g-ohne"></small></button>
+        <button id="s-export-voll" class="zweit">⬇ Alles inkl. Bücher <small class="groesse" id="g-voll"></small></button>
         <label class="datei zweit">⬆ Importieren<input type="file" id="s-import" accept=".json"></label>
       </div>
+      <div id="g-tabelle" class="klein groessen">Größe wird berechnet …</div>
       <p class="klein">Einzelne Kampagnen sicherst und löschst du auf der Seite <a href="#start">Kampagnen</a> unter „✎ Bearbeiten“.</p>
     </section>
     <section class="karte reset-karte">
@@ -2267,6 +2268,29 @@ function viewEinstellungen(main) {
     $("#s-testerg").textContent = "Teste …";
     try { $("#s-testerg").textContent = "" + (await testKey()); } catch (e) { $("#s-testerg").textContent = "" + errMsg(e); }
   };
+  // Wie viel Platz belegt Meisterschirm im Browser?
+  (async () => {
+    const size = (x) => (x == null || (typeof x === "object" && !Object.keys(x).length) ? 0 : new Blob([typeof x === "string" ? x : JSON.stringify(x)]).size);
+    const mb = (n) => (!n ? "–" : n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} MB` : n < 1e3 ? "unter 1 KB" : `${Math.round(n / 1e3)} KB`);
+    try {
+      const active = size(state), others = size(await Camp.inactiveAll()), books = size(await chunks.all());
+      let audio = 0;
+      for (const c of state.customSounds || []) { const b = await kv.get("audio:" + c.id); audio += b?.size || 0; }
+      const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
+      const ohne = active + others, voll = ohne + books;
+      if (!$("#g-tabelle")) return;
+      $("#g-ohne").textContent = `· ca. ${mb(ohne)}`;
+      $("#g-voll").textContent = `· ca. ${mb(voll)}`;
+      $("#g-tabelle").innerHTML = `<table class="tabelle klein"><tbody>
+        <tr><td>Aktive Kampagne und Einstellungen</td><td>${mb(active)}</td></tr>
+        <tr><td>Weitere Kampagnen (${Math.max(0, state.campaigns.length - 1)})</td><td>${mb(others)}</td></tr>
+        <tr><td>Bücher der Bibliothek (${state.docs.length})</td><td>${mb(books)}</td></tr>
+        <tr><td>Eigene Sounds (${(state.customSounds || []).length})</td><td>${mb(audio)}</td></tr>
+        <tr><th>Zusammen</th><th>${mb(voll + audio)}</th></tr></tbody></table>
+        ${est?.quota ? `<p>Der Browser erlaubt dieser Seite bis zu ca. ${mb(est.quota)}${est.usage ? ` – belegt sind ${mb(est.usage)} (inkl. Offline-Speicher der App)` : ""}.</p>` : ""}
+        <p>Eigene Sounds sind in keiner Sicherung enthalten.</p>`;
+    } catch (e) { if ($("#g-tabelle")) $("#g-tabelle").textContent = "Größe konnte nicht berechnet werden."; }
+  })();
   const exportData = async (full) => {
     const data = JSON.parse(JSON.stringify(state));
     data.settings.apiKey = "";

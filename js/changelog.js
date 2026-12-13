@@ -1,6 +1,7 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.5";
+export const VERSION = "1.6";
 export const CHANGELOG = [
+  { v: "1.6", d: "Dezember 2026", t: "Datengröße", p: ["Einstellungen → Daten zeigt, wie viel Platz Kampagnen, Bücher und Sounds im Browser belegen – und wie groß die Sicherungen werden"] },
   { v: "1.5", d: "Dezember 2026", t: "Vorbereiten und Spielen", p: [
     "Kampagnen → Sitzungen ist die Werkbank: Vorlesetexte bearbeiten, ordnen, erzeugen; „Mit KI ausarbeiten“ direkt an der Sitzung; Hinweis „spielbereit“",
     "Live-Modus: Kampagne und Sitzung oben wählen, großes Start/Stop mit Uhr",
