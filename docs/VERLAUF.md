@@ -182,7 +182,7 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Ordner „Vorbereiten“ (standardmäßig offen), „Tisch-Extras“ (Kampf, Spieleransicht, KI-Spielleitung), „Werkzeuge“.
     Assistent heißt „Ideen & Fragen“. Symbolreihe auf der Kampagnen-Übersicht entfernt. Einsteiger: Spielen + 6 Punkte.
 33. **Startseite und Kampagnenwahl (1.9).** `#willkommen` ist die neue Startseite (Logo führt dorthin): Begrüßung nach
-    Tageszeit mit Namen (`settings.slName`), Spruch des Tages, Karten Weiterspielen/Kampagnen/Orakel. „Spielen“ zeigt
+    Tageszeit („Meisterin oder Meister der Geschichten“), Spruch des Tages, Karten Weiterspielen/Kampagnen/Orakel. „Spielen“ zeigt
     zuerst die Kampagnenwahl (`livePicked`), außer eine Sitzung läuft oder man kommt aus der Kampagne. Fehlende Symbole
     nach Updates: HTTP-Cache mischte alte `icons.js` mit neuer `app.js` – Service Worker holt jetzt mit
     `cache: "no-cache"` (Neuvalidierung), unbekannte Symbole fallen auf ein Ersatzsymbol zurück.

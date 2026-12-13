@@ -217,7 +217,6 @@ function viewWillkommen(main) {
   const s = state.settings, c = state.campaign;
   const h = new Date().getHours();
   const zeit = h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 18 ? "Seid gegrüßt" : "Guten Abend";
-  const name = s.slName?.trim();
   const spruch = SPRUECHE[new Date().getDate() % SPRUECHE.length];
   const nr = c.current || Camp.nextSession();
   const sess = Camp.sessions().find((x) => x.nr === nr);
@@ -227,9 +226,8 @@ function viewWillkommen(main) {
     <section class="willkommen">
       <img src="icon.svg" alt="" class="willkommen-wappen">
       <p class="willkommen-gruss">${zeit},</p>
-      <h1 class="willkommen-titel">${name ? esc(name) : "Meisterin oder Meister der Geschichten"}</h1>
+      <h1 class="willkommen-titel">Meisterin oder Meister der Geschichten</h1>
       <p class="willkommen-spruch">„${esc(spruch)}“</p>
-      ${name ? "" : `<div class="willkommen-name"><input id="w-name" placeholder="Wie dürfen wir dich nennen?" maxlength="40"><button class="zweit" id="w-name-ok">Übernehmen</button></div>`}
     </section>
     <section class="willkommen-wege">
       <a class="w-karte w-haupt" href="#live" id="w-spielen">
@@ -243,8 +241,6 @@ function viewWillkommen(main) {
     </section>
     ${!hasKey() ? `<p class="hinweis willkommen-hinweis">Für die KI-Funktionen fehlt noch ein Zugang. <a href="#einstellungen">Jetzt einrichten →</a> Würfel, Kampf, Bibliothek und Vorlesetexte gehen auch ohne.</p>` : ""}`;
   $("#w-spielen").onclick = () => { livePicked = true; };
-  $("#w-name-ok")?.addEventListener("click", () => { s.slName = $("#w-name").value.trim(); save(); viewWillkommen(main); });
-  $("#w-name")?.addEventListener("keydown", (e) => e.key === "Enter" && $("#w-name-ok").click());
 }
 
 // ---------- „Spielen“: zuerst die Kampagne wählen ----------
