@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.7 – Dezember 2026: Werkzeuge am Tisch
+- Live-Modus mit Werkzeugleiste: Würfel, Kampf, Klang, Zeigen, Spieler
+- Jedes Werkzeug öffnet eine Schublade am Rand (am Handy von unten) – die Vorlesetexte bleiben sichtbar
+- Kampf: LP −/+, Zustände, nächster Zug, den Spielern zeigen; Klang: Stimmungen und Effekte; Zeigen: Initiative, Handouts, Bildschirm leeren; Spieler: Werte der Charaktere
+
 ## 1.6 – Dezember 2026: Datengröße
 - Einstellungen → Daten zeigt, wie viel Platz Kampagnen, Bücher und Sounds im Browser belegen – und wie groß die Sicherungen werden
 

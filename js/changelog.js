@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.6";
+export const VERSION = "1.7";
 export const CHANGELOG = [
+  { v: "1.7", d: "Dezember 2026", t: "Werkzeuge am Tisch", p: [
+    "Live-Modus mit Werkzeugleiste: Würfel, Kampf, Klang, Zeigen, Spieler",
+    "Jedes Werkzeug öffnet eine Schublade am Rand (am Handy von unten) – die Vorlesetexte bleiben sichtbar",
+    "Kampf: LP −/+, Zustände, nächster Zug, den Spielern zeigen; Klang: Stimmungen und Effekte; Zeigen: Initiative, Handouts, Bildschirm leeren; Spieler: Werte der Charaktere" ] },
   { v: "1.6", d: "Dezember 2026", t: "Datengröße", p: ["Einstellungen → Daten zeigt, wie viel Platz Kampagnen, Bücher und Sounds im Browser belegen – und wie groß die Sicherungen werden"] },
   { v: "1.5", d: "Dezember 2026", t: "Vorbereiten und Spielen", p: [
     "Kampagnen → Sitzungen ist die Werkbank: Vorlesetexte bearbeiten, ordnen, erzeugen; „Mit KI ausarbeiten“ direkt an der Sitzung; Hinweis „spielbereit“",
