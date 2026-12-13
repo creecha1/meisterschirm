@@ -1,6 +1,12 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "0.9";
+export const VERSION = "1.0";
 export const CHANGELOG = [
+  { v: "1.0", d: "Dezember 2026", t: "Einfacher und sicherer", p: [
+    "Einsteiger-Ansicht mit nur dem Nötigsten, alles andere über „Alle Funktionen zeigen“",
+    "Sitzungslog in „Sitzungen“ der Kampagne aufgegangen; Bibliothek und Recherche sowie Übersetzen und Glossar je auf einer Seite",
+    "Unter KI-Antworten ein Knopf „Übernehmen“ statt vieler einzelner",
+    "Absprachen der Gruppe (Lines & Veils) pro Kampagne – gelten für jede KI-Antwort",
+    "X-Card auf der Spieleransicht: Spieler stoppen eine Szene anonym" ] },
   { v: "0.9", d: "Dezember 2026", t: "Kampagnen", p: [
     "Mehrere Kampagnen mit eigener Welt, Sitzungen, Spielern und Material; „Weiterspielen“ öffnet die nächste Sitzung",
     "Die KI fragt, bevor etwas in die Kampagne übernommen wird",

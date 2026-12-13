@@ -105,7 +105,7 @@ const VIEWS = {
   kampf: { title: "Würfel & Kampf", icon: "kampf", render: viewKampf },
   klang: { title: "Klangkulisse", icon: "klang", render: viewKlang },
   teilen: { title: "Spieleransicht", icon: "teilen", render: viewTeilen },
-  log: { title: "Sitzungslog", icon: "log", render: viewLog },
+  log: { title: "Kampagnen", icon: "log", render: (m) => { campTab = "sitzungen"; viewStart(m); } }, // alte Links: Log steckt jetzt in „Sitzungen“
   uebersetzen: { title: "Übersetzen", icon: "uebersetzen", render: viewUebersetzen },
   glossar: { title: "Glossar", icon: "glossar", render: viewGlossar },
   spielleitung: { title: "KI-Spielleitung", icon: "spielleitung", render: viewSpielleitung },
@@ -119,32 +119,45 @@ function go(name) {
 function route() {
   const name = location.hash.slice(1) || "start";
   const v = VIEWS[name] || VIEWS.start;
-  $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === name));
-  openNavFor(name);
+  const top = PARENT[name] || name;
+  $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === top));
+  openNavFor(top);
   $("#titel").textContent = v.title;
   const main = $("#inhalt");
   main.innerHTML = "";
   main.scrollTop = 0;
-  v.render(main);
+  const tabs = SUBTABS[top];
+  if (tabs) {
+    main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}</nav><div id="seite"></div>`;
+    v.render($("#seite"));
+  } else v.render(main);
   document.body.classList.remove("nav-offen");
 }
 
 // Menü: Kampagnen oben, darunter zwei aufklappbare Ordner, Einstellungen unten
 const NAV = [
   "start",
-  { id: "tisch", title: "Am Spieltisch", icon: "tisch", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "log", "spielleitung"] },
-  { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "recherche", "uebersetzen", "glossar"] },
+  { id: "tisch", title: "Am Spieltisch", icon: "tisch", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "spielleitung"] },
+  { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "uebersetzen"] },
   "einstellungen",
 ];
-const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${VIEWS[k].title}</span></a>`;
+// Einsteiger sehen nur das Nötigste, flach ohne Ordner
+const NAV_EINFACH = ["start", "assistent", "orakel", "kampf", "charaktere", "bibliothek", "einstellungen"];
+const profi = () => state.settings.modus !== "einsteiger";
+const NAV_LABEL = { bibliothek: "Nachschlagen", uebersetzen: "Übersetzen & Glossar" };
+// Unterseiten: welche Seite im Menü markiert wird, und Reiter oben auf der Seite
+const PARENT = { recherche: "bibliothek", glossar: "uebersetzen", log: "start" };
+const SUBTABS = { bibliothek: [["bibliothek", "Bibliothek"], ["recherche", "Recherche"]], uebersetzen: [["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]] };
+const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${NAV_LABEL[k] || VIEWS[k].title}</span></a>`;
 const folderOpen = (id) => { try { return localStorage.getItem("ms-nav-" + id) === "auf"; } catch { return false; } };
 function renderNav() {
-  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + NAV.map((n) => typeof n === "string" ? navLink(n) : `
+  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + (!profi() ? NAV_EINFACH.map((k) => navLink(k)).join("") : NAV.map((n) => typeof n === "string" ? navLink(n) : `
     <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
       <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${icon(n.icon)}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
       <div class="nav-ordner-inhalt">${n.items.map((k) => navLink(k, true)).join("")}</div>
-    </div>`).join("") + `<button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
+    </div>`).join("")) + `<button class="nav-modus" id="nav-modus">${profi() ? "Weniger zeigen (Einsteiger)" : "Alle Funktionen zeigen"}</button><button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
   $("#nav-neu").onclick = showChangelog;
+  $("#nav-modus").onclick = () => { state.settings.modus = profi() ? "einsteiger" : "profi"; save(); renderNav(); route(); toast(profi() ? "Alle Funktionen sichtbar." : "Einsteiger-Ansicht: nur das Wichtigste. Alles andere jederzeit über „Alle Funktionen zeigen“."); };
   $$(".nav-ordner-kopf").forEach((b) => (b.onclick = () => {
     const box = b.parentElement, open = !box.classList.contains("auf");
     box.classList.toggle("auf", open); b.setAttribute("aria-expanded", open);
@@ -254,10 +267,15 @@ function editCampaignDialog(main) {
     <label>Name <input id="d-name" value="${esc(c.name)}"></label>
     <label>Prämisse / Worum geht es? <textarea id="d-pitch" rows="3" placeholder="z. B. Ein Dorf am Rand des Finsterwalds wird von verschwundenen Kindern heimgesucht …">${esc(c.pitch)}</textarea></label>
     <label>Ton, Stil, System <input id="d-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, DSA 5, wenig Magie"></label>
+    <fieldset class="sicherheit"><legend>Absprachen der Gruppe (Lines &amp; Veils)</legend>
+      <p class="klein">Gilt für jede KI-Antwort in dieser Kampagne – Assistent, Orakel, Handouts, KI-Spielleitung. Am besten in der Session Zero gemeinsam festlegen.</p>
+      <label>Lines – kommt nie vor <input id="d-lines" value="${esc(c.safety?.lines || "")}" placeholder="z. B. Gewalt gegen Kinder, Spinnen"></label>
+      <label>Veils – nur angedeutet, nie ausgespielt <input id="d-veils" value="${esc(c.safety?.veils || "")}" placeholder="z. B. Folter, Romantik im Detail"></label>
+    </fieldset>
     <div class="zeile"><button type="button" class="zweit" id="d-export">⬇ Als Datei sichern</button>
       <label class="datei zweit">⬆ Kampagne importieren<input type="file" id="d-import" accept=".json"></label>
       <button type="button" class="gefahr" id="d-loeschen">Löschen</button></div>`,
-    () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
+    () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; c.safety = { lines: $("#d-lines").value.trim(), veils: $("#d-veils").value.trim() }; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
   $("#d-export").onclick = async () => download(`kampagne-${c.name.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.json`, JSON.stringify(await Camp.exportOne(c.id)), "application/json");
   $("#d-import").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -276,6 +294,7 @@ function tabUebersicht(el, main) {
   const nr = Camp.nextSession(), s = Camp.sessions().find((x) => x.nr === nr);
   const running = c.current === nr && c.current;
   el.innerHTML = `
+    ${c.safety?.lines || c.safety?.veils ? `<p class="k-grenzen klein"><b>Absprachen:</b> ${c.safety.lines ? `nie: ${esc(c.safety.lines)}` : ""}${c.safety.lines && c.safety.veils ? " · " : ""}${c.safety.veils ? `nur angedeutet: ${esc(c.safety.veils)}` : ""}</p>` : `<p class="klein k-grenzen">Noch keine Absprachen zu Grenzen (Lines &amp; Veils) – unter „✎ Bearbeiten“ festlegen.</p>`}
     <p class="k-praemisse">${c.pitch ? esc(c.pitch) : `<span class="klein">Noch keine Prämisse – unter „✎ Bearbeiten“ eintragen, dann kennt die KI den Rahmen.</span>`}</p>
     <div class="k-weiter ${running ? "laeuft" : ""}">
       <div><small>${running ? "Läuft gerade" : "Als Nächstes"}</small>
@@ -286,7 +305,7 @@ function tabUebersicht(el, main) {
         ? `<button id="k-zur" class="or-haupt">▶ Zur Sitzung</button><button id="k-ende" class="zweit">■ Sitzung beenden</button>`
         : `<button id="k-weiter" class="or-haupt">▶ ${c.played?.length || state.log.length ? "Weiterspielen" : "Erste Sitzung starten"}</button>`}</div>
     </div>
-    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${icon(VIEWS[k].icon)}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
+    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.filter((k) => profi() || NAV_EINFACH.includes(k)).map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${icon(VIEWS[k].icon)}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
     <div class="zeile">
       <span class="stat">${c.entities.length} in der Welt</span>
       <span class="stat">${c.played?.length || 0} gespielt</span>
@@ -314,7 +333,9 @@ function tabUebersicht(el, main) {
 function tabSitzungen(el, main) {
   const c = state.campaign, o = state.oracle;
   const list = Camp.sessions();
-  if (!openSession) openSession = c.current || Camp.nextSession();
+  // Ohne Plan und Log gibt es trotzdem Sitzung 1 – so kann man sofort mitschreiben
+  if (!list.length) list.push({ nr: 1, titel: "", ziel: "", plan: null, prep: null, log: [], summary: "", status: "geplant" });
+  if (!openSession || !list.some((x) => x.nr === openSession)) openSession = c.current || Camp.nextSession();
   const STATUS = { geplant: "geplant", laeuft: "▶ läuft", gespielt: "✓ gespielt" };
   el.innerHTML = `
     <div class="zeile"><button id="k-s-neu" class="zweit">＋ Sitzung anlegen</button>${o?.sessions?.length ? "" : `<a href="#orakel" class="klein">Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
@@ -336,6 +357,7 @@ function tabSitzungen(el, main) {
           <h3>Log</h3>
           <ul class="logliste">${s.log.map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span><div class="md">${md(l.text)}</div></li>`).join("") || '<li class="leer">Noch keine Einträge.</li>'}</ul>
           <div class="zeile"><input data-log="${s.nr}" placeholder="Was ist passiert? (Enter speichert)"><button class="zweit" data-log-add="${s.nr}">+</button></div>
+          ${s.log.some((l) => l.text !== "*Sitzung begonnen*") ? `<div class="zeile"><button class="zweit mini" data-sum="${s.nr}">${s.summary ? "Zusammenfassung neu schreiben" : "„Was bisher geschah“ schreiben"}</button><button class="zweit mini" data-welt="${s.nr}">Neues für die Welt vorschlagen</button></div><div class="md" data-ausgabe="${s.nr}"></div>` : ""}
         </div>
       </details>`; }).join("") : `<p class="leer">Noch keine Sitzungen. Lege eine an oder lass das Orakel einen Plan schreiben.</p>`}`;
   $("#k-s-neu").onclick = () => {
@@ -351,6 +373,17 @@ function tabSitzungen(el, main) {
   const addLog = (nr) => { const i = $(`[data-log="${nr}"]`, el); const t = i.value.trim(); if (!t) return; state.log.push({ id: uid(), session: nr, text: t, ts: Date.now() }); save(); openSession = nr; viewStart(main); };
   $$("[data-log]", el).forEach((i) => i.addEventListener("keydown", (e) => e.key === "Enter" && addLog(Number(i.dataset.log))));
   $$("[data-log-add]", el).forEach((b) => (b.onclick = () => addLog(Number(b.dataset.logAdd))));
+  $$("[data-sum]", el).forEach((b) => (b.onclick = async () => {
+    if (needKey()) return; const nr = Number(b.dataset.sum); b.disabled = true;
+    try { await summarizeSession(nr, $(`[data-ausgabe="${nr}"]`, el)); openSession = nr; viewStart(main); } catch { b.disabled = false; }
+  }));
+  $$("[data-welt]", el).forEach((b) => (b.onclick = async () => {
+    if (needKey()) return; const nr = Number(b.dataset.welt), out = $(`[data-ausgabe="${nr}"]`, el); b.disabled = true;
+    out.innerHTML = '<p class="denkt">Die KI liest das Log …</p>';
+    try { const items = await extractWorld(nr); if (items.length) showProposals(out, items, { session: nr }); else out.innerHTML = '<p class="klein">Nichts Neues für die Welt gefunden.</p>'; }
+    catch (e) { out.innerHTML = ""; toast(errMsg(e), "fehler"); }
+    b.disabled = false;
+  }));
   if (o) bindPrep(el, o, oracleCtx());
   else $$("[data-sprich], [data-zeig]", el).length && bindPrep(el, { prep: {}, sessions: [] }, oracleCtx());
   $(`details.k-sitzung[open]`, el)?.scrollIntoView({ block: "nearest" });
@@ -613,7 +646,7 @@ function bubble(m, i) {
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
-    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne – die KI berücksichtigt sie dann bei allen weiteren Antworten">Als Eintrag</button><button class="mini" data-act="log" data-i="${i}">Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
+    <div class="aktionen"><details class="mehr"><summary class="mini">Übernehmen ▾</summary><div class="mehr-menue"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne">In die Welt</button><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button></div></details><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
 }
 
 // ======================================================================
@@ -2169,6 +2202,7 @@ function applyDesign(name) {
 await loadState();
 migrateGlossary();
 Camp.ensureCampaigns();
+if (!state.settings.modus) { state.settings.modus = state.settings.apiKey || state.campaign.entities.length || state.log.length || state.docs.length ? "profi" : "einsteiger"; save(); }
 applyDesign(state.settings.design || document.documentElement.dataset.theme);
 $("#ton-aus").onclick = () => Sound.stopAll();
 let costsView = null;
@@ -2185,4 +2219,5 @@ window.addEventListener("hashchange", route);
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
 route();
 announceUpdate();
+Share.onXCard(() => toast("X-Card: Jemand am Tisch möchte die aktuelle Szene nicht weiterspielen. Bitte überspringen oder ändern – ohne nachzufragen, wer.", "warn", 12000));
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

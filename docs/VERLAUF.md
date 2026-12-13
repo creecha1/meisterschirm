@@ -141,6 +141,15 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Linien-SVGs (`js/icons.js`, Strichfarbe = Textfarbe) statt bunter Emojis; Emojis auch aus Zahlen und Karten der
     Kampagnen-Seite entfernt. Changelog in `js/changelog.js` (Version 0.9) und `CHANGELOG.md`; im Menü unten
     „Version · Was ist neu“, in Einstellungen → Über; nach einem Update einmal ein kurzer Hinweis.
+24. **Profi-Analyse umgesetzt, Teil 1: Vereinfachen und Sicherheit (Version 1.0).** Einsteiger-Ansicht (neue
+    Nutzer: 7 Menüpunkte flach; wer schon Daten hat, bleibt bei „Alle Funktionen“; Umschalter unten im Menü).
+    Sitzungslog-Seite entfällt (`#log` öffnet „Sitzungen“; dort je Sitzung Zusammenfassung und Welt-Vorschläge,
+    Sitzung 1 auch ohne Plan). „Nachschlagen“ = Bibliothek + Recherche, „Übersetzen & Glossar“ als Reiter
+    (`SUBTABS`/`PARENT` in app.js). Unter KI-Antworten ein Menü „Übernehmen ▾“. Lines & Veils je Kampagne
+    (`campaign.safety`), gehen in `systemPrompt` und damit in jede KI-Anfrage. X-Card: Knopf „X“ auf der
+    Spieleransicht schickt anonym `{t:"xcard"}` (PeerJS oder BroadcastChannel), die SL bekommt 12 s einen Hinweis.
+    Offen aus der Analyse: Live-Modus mit „Ich hänge fest“, Lazy-DM-Vorbereitung mit Geheimnissen, Geräte-Übertragung,
+    Spieler-Wiki, Uhren/Fronten, Spickzettel, Sparmodus.
 
 ## Offene Hindernisse
 

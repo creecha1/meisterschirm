@@ -2,6 +2,13 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.0 – Dezember 2026: Einfacher und sicherer
+- Einsteiger-Ansicht mit nur dem Nötigsten, alles andere über „Alle Funktionen zeigen“
+- Sitzungslog in „Sitzungen“ der Kampagne aufgegangen; Bibliothek + Recherche und Übersetzen + Glossar je auf einer Seite
+- Unter KI-Antworten ein Knopf „Übernehmen“ statt vieler einzelner
+- Absprachen der Gruppe (Lines & Veils) pro Kampagne – gelten für jede KI-Antwort
+- X-Card auf der Spieleransicht: Spieler stoppen eine Szene anonym
+
 ## 0.9 – Dezember 2026: Kampagnen
 - Mehrere Kampagnen mit eigener Welt, Sitzungen, Spielern und Material; „Weiterspielen“ öffnet die nächste Sitzung
 - Die KI fragt, bevor etwas in die Kampagne übernommen wird

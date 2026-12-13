@@ -55,6 +55,18 @@ function handle(msg) {
   if (msg.t === "ende") { ended = true; scene = { kind: "leer" }; render(); setStatus("Spielleitung hat die Spieleransicht beendet"); }
 }
 
+// ---------- X-Card: anonym die aktuelle Szene stoppen ----------
+let sendUp = null, xLast = 0;
+document.getElementById("sp-x")?.addEventListener("click", () => {
+  if (!sendUp) return setStatus("Noch nicht verbunden");
+  if (Date.now() - xLast < 8000) return;
+  xLast = Date.now();
+  sendUp({ t: "xcard" });
+  const b = document.getElementById("sp-x"); b.classList.add("gesendet"); b.textContent = "✓";
+  setStatus("Die Spielleitung wurde anonym informiert", true);
+  setTimeout(() => { b.classList.remove("gesendet"); b.textContent = "X"; }, 8000);
+});
+
 // ---------- Verbindung ----------
 function peerOptions() { try { return JSON.parse(localStorage.getItem("ms-peer-server") || "null") || {}; } catch { return {}; } }
 
@@ -63,7 +75,7 @@ function viaBroadcast() {
     const bc = new BroadcastChannel(PREFIX + code);
     let got = false;
     bc.onmessage = (e) => {
-      if (!got) { got = true; via = "fenster"; setStatus("Verbunden (dieses Gerät)", true); resolve(true); }
+      if (!got) { got = true; via = "fenster"; sendUp = (m) => bc.postMessage(m); setStatus("Verbunden (dieses Gerät)", true); resolve(true); }
       handle(e.data);
     };
     bc.postMessage({ t: "hallo" });
@@ -93,7 +105,7 @@ async function viaPeer() {
   };
   const openConn = () => {
     const c = peer.connect(PREFIX + code, { reliable: true });
-    c.on("open", () => { retry = 0; setStatus("Verbunden", true); });
+    c.on("open", () => { retry = 0; sendUp = (m) => c.open && c.send(m); setStatus("Verbunden", true); });
     c.on("data", handle);
     c.on("close", () => { if (!ended) setStatus("Verbindung unterbrochen – verbinde neu …"); scheduleRetry(); });
   };

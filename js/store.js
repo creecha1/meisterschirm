@@ -63,9 +63,9 @@ export const chunks = {
 
 // Zentraler App-Zustand (klein genug für ein Objekt)
 export const defaultState = () => ({
-  settings: { apiKey: "", model: "claude-opus-5-5", effort: "medium", language: "Deutsch", system: "", design: "", provider: "claude", compat: { preset: "openrouter", keys: {}, models: {}, baseUrls: {} } },
+  settings: { apiKey: "", model: "claude-opus-5-5", effort: "medium", language: "Deutsch", system: "", design: "", modus: "", provider: "claude", compat: { preset: "openrouter", keys: {}, models: {}, baseUrls: {} } },
   // Aktive Kampagne. Alles, was in campaigns.js unter BOUND steht, gehört zu ihr; die übrigen liegen in kv "kampagne:<id>".
-  campaign: { id: "", name: "Meine Kampagne", pitch: "", tone: "", entities: [], notes: "", played: [], current: 0, created: 0, lastPlayed: 0, extraSessions: [] },
+  campaign: { id: "", name: "Meine Kampagne", pitch: "", tone: "", entities: [], notes: "", played: [], current: 0, created: 0, lastPlayed: 0, extraSessions: [], safety: { lines: "", veils: "" } },
   campaigns: [], // Übersicht aller Kampagnen {id, name, tone, created, lastPlayed, played, total}
 
   docs: [], // {id, name, kind: 'regelwerk'|'gamebook'|'sonstiges', pages, chunks, added}

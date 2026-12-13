@@ -723,3 +723,30 @@ details.changelog { max-height: none; }
 .log-v { font-family: var(--sans); font-size: .75rem; padding: 1px 8px; border: 1px solid var(--linie); border-radius: 10px; color: var(--grau); }
 .log-eintrag ul { margin: 0; padding-left: 1.2em; }
 .log-eintrag li { margin: 2px 0; }
+
+/* Einsteiger/Profi-Umschalter im Menü */
+.nav-modus { display: block; width: 100%; margin-top: 14px; background: none; border: 1px solid rgba(255,255,255,.15); color: var(--nav-text); font-size: .82rem; padding: 7px 12px; text-align: left; opacity: .8; }
+.nav-modus:hover { background: rgba(255,255,255,.07); opacity: 1; }
+.nav-modus + .nav-version { margin-top: 4px; }
+
+/* Reiter oben auf zusammengelegten Seiten */
+.seiten-reiter a { flex: none; color: var(--grau); text-decoration: none; padding: 8px 14px; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; }
+.seiten-reiter a:hover { background: var(--flaeche); }
+.seiten-reiter a.an { color: var(--tinte); font-weight: 600; border-bottom-color: var(--gold); }
+
+/* „Übernehmen ▾“ unter KI-Antworten */
+details.mehr { position: relative; margin: 0; display: inline-block; }
+details.mehr > summary { list-style: none; cursor: pointer; margin: 0; padding: 3px 8px; font-size: .82rem; border-radius: 8px; background: var(--knopf2); color: var(--tinte); border: 1px solid var(--feld-rand); }
+details.mehr > summary::-webkit-details-marker { display: none; }
+.mehr-menue { position: absolute; z-index: 4; left: 0; top: calc(100% + 4px); display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--karte); border: 1px solid var(--linie); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); min-width: 180px; }
+.mehr-menue button { text-align: left; }
+
+/* Sicherheitsabsprachen */
+fieldset.sicherheit { border: 1px solid var(--linie); border-radius: 10px; padding: 8px 12px 2px; margin: 6px 0 12px; }
+fieldset.sicherheit legend { padding: 0 6px; font-weight: 600; color: var(--tinte); }
+.k-grenzen { margin: 0 0 8px; }
+
+/* X-Card auf der Spieleransicht */
+.sp-x { margin-left: 8px; width: 34px; height: 34px; padding: 0; border-radius: 8px; font-weight: 700; background: transparent; color: inherit; border: 1.5px solid currentColor; opacity: .7; }
+.sp-x:hover { opacity: 1; }
+.sp-x.gesendet { background: var(--gold); color: #000; opacity: 1; }
