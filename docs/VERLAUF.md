@@ -89,6 +89,11 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Zustand in `state.oracle`; Auswahl wird über Namen verglichen (nach Neuladen neue Objekte).
     Noch offen: Ausarbeitung pro Sitzung (Vorlesetexte, Handouts, Klangszene), Anpassung nach jeder Sitzung aus dem
     Sitzungslog, PDF-Kampagnenbuch, Leiten durch die KI-Spielleitung.
+17. **Impressum & Datenschutz** (`impressum.html`, verlinkt in Einstellungen und Spieleransicht; README-Abschnitt),
+    Gliederung wie bei Umspannzeit. Dabei korrigiert: PeerJS nutzt Google-STUN und eigene TURN-Server
+    (eu-0/us-0.turn.peerjs.com) – Inhalte gehen also nicht immer direkt, sondern notfalls verschlüsselt über PeerJS.
+    geht nicht per API, nur in der Console. Daher: Nutzer trägt Kontostand ein, App zieht ab (Schätzung), Warnung unter
+    einer Grenze, Knopf zur Abrechnungsseite. Preisliste muss bei Preisänderungen in `js/costs.js` angepasst werden.
 18. **Orakel: Reiter „Ausarbeitung“** (Wunsch: nach dem Plan die ganze Kampagne mit allem vorbereiten). Pro Sitzung
     eine Anfrage (`genPrep`): Rückblick/Prolog, je Szene Vorlesetext (2. Person Plural, ohne Geheimnisse), SL-Infos,
     Proben (Fertigkeit, Schwierigkeit mit Quelle, Erfolg/Misserfolg), NSC-Dialoge, Klang (Musik-/Atmo-IDs, unbekannte
@@ -98,11 +103,6 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     im Generator öffnen, Kampagnenbuch als Druckansicht (neues Fenster, Vorlesetexte hervorgehoben, Seitenumbruch pro
     Sitzung, „als PDF speichern“), Markdown mit Ausarbeitung. Neuer Sitzungsplan verwirft die alte Ausarbeitung.
     Behoben: Ein Orakel-Ergebnis malte sich über eine andere Ansicht, wenn man währenddessen wegnavigiert hatte.
-17. **Impressum & Datenschutz** (`impressum.html`, verlinkt in Einstellungen und Spieleransicht; README-Abschnitt),
-    Gliederung wie bei Umspannzeit. Dabei korrigiert: PeerJS nutzt Google-STUN und eigene TURN-Server
-    (eu-0/us-0.turn.peerjs.com) – Inhalte gehen also nicht immer direkt, sondern notfalls verschlüsselt über PeerJS.
-    geht nicht per API, nur in der Console. Daher: Nutzer trägt Kontostand ein, App zieht ab (Schätzung), Warnung unter
-    einer Grenze, Knopf zur Abrechnungsseite. Preisliste muss bei Preisänderungen in `js/costs.js` angepasst werden.
 
 ## Offene Hindernisse
 
