@@ -792,3 +792,61 @@ fieldset.sicherheit legend { padding: 0 6px; font-weight: 600; color: var(--tint
 .live-texte { margin-top: 14px; }
 .live-texte summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .lv-text-weg { padding: 0 7px; line-height: 1.4; }
+
+/* Live-Modus, schlicht: drei Reiter */
+.live-reiter { margin-top: 0; }
+.live-reiter button { font-size: 1.02rem; padding: 10px 18px; }
+.live-inhalt { min-height: 50vh; }
+.live-inhalt h3 { margin: 22px 0 8px; }
+.vorlese { margin: 0 0 10px; padding: 14px 18px; border-left: 4px solid var(--gold); background: var(--zitat); border-radius: 6px; }
+.vorlese p { font-family: var(--serif); font-size: 1.22rem; line-height: 1.6; margin: 0 0 .6em; }
+.vorlese .mini { margin-top: 2px; }
+.vorlese-titel { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.fuer-dich { color: var(--grau); font-size: .92rem; margin: 4px 0 14px; }
+ul.fuer-dich { padding-left: 1.2em; }
+.live-leer { padding: 18px 0; }
+.live-suche input { font-size: 1.1rem; padding: 12px 14px; }
+.live-ki { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--linie); display: grid; gap: 8px; }
+.live-ki > button { justify-self: start; }
+.live-gruppe { border-bottom: 1px solid var(--linie); margin: 0; padding: 6px 0; }
+.live-gruppe > summary { margin: 0; padding: 6px 0; color: var(--tinte); font-weight: 600; font-size: 1.05rem; }
+.live-gruppe > summary small { color: var(--grau); font-weight: normal; margin-left: 6px; }
+.live-fakt { padding: 8px 0 8px 12px; border-left: 2px solid var(--linie); margin: 6px 0; }
+.live-geheim-box { margin-bottom: 14px; padding: 10px 14px; border: 1px solid var(--linie); border-radius: 10px; background: var(--feld); }
+.live-geheim-box h3 { margin: 0; }
+.live-notiz { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(transparent, var(--papier) 30%); }
+.live-notiz input { background: var(--karte); }
+
+/* Live-Modus: Auswahl, Start/Stop, breite Ansicht mit zwei Spalten */
+.live-kopf { align-items: center; }
+.live-wahl { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 320px; }
+.live-wahl select { width: auto; flex: 1 1 160px; margin: 0; font-weight: 600; }
+.live-start-stop { display: flex; align-items: center; gap: 10px; }
+.live-start-stop .or-haupt, .live-stop { font-size: 1.1rem; padding: 12px 24px; }
+.live-stop { background: var(--rot); }
+.live-uhr { font-variant-numeric: tabular-nums; color: var(--grau); }
+.live-flaeche.breit { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.live-flaeche.breit .live-links { position: sticky; top: 0; max-height: calc(100vh - 56px - 140px); overflow-y: auto; padding-right: 8px; }
+.live-flaeche.breit .live-reiter { margin-top: 0; }
+.live-abschluss { border: 2px solid var(--gold); }
+.live-abschluss h3 { margin: 0; }
+.live-ki-knoepfe { margin: 8px 0; }
+.live-antwort .md { padding: 10px 14px; background: var(--flaeche); border-radius: 8px; }
+.live-antwort .md:empty { display: none; }
+.live-notizen { margin: 6px 0 0; font-size: .88rem; }
+.live-notizen summary { margin: 0; }
+.live-notizen ul { list-style: none; padding: 0; margin: 6px 0; max-height: 140px; overflow-y: auto; }
+.live-notizen .zeit { color: var(--grau); margin-right: 6px; }
+/* Werkbank */
+.werkbank { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--linie); border-radius: 10px; background: var(--feld); }
+.werkbank h3 { margin-top: 0; }
+.wb-text { border-top: 1px dashed var(--linie); padding-top: 8px; margin-top: 8px; }
+.wb-text .zeile { margin: 0 0 4px; }
+.wb-text input[data-wb-titel] { flex: 1 1 200px; font-weight: 600; }
+.wb-neu input { flex: 1 1 240px; }
+.k-bereit { margin-left: auto; font-size: .72rem; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--gruen); color: var(--gruen); }
+/* Kopfleiste: am Handy zeigen, welche Seite offen ist */
+@media (max-width: 900px) {
+  .leiste h1 { display: block; font-size: .95rem; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
+  .marke-text { display: none; }
+}

@@ -2,6 +2,21 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.5 – Dezember 2026: Vorbereiten und Spielen
+- Kampagnen → Sitzungen ist die Werkbank: Vorlesetexte bearbeiten, ordnen, erzeugen; „Mit KI ausarbeiten“ direkt an der Sitzung; Hinweis „spielbereit“
+- Live-Modus: Kampagne und Sitzung oben wählen, großes Start/Stop mit Uhr
+- Stop schreibt „Was bisher geschah“ und schlägt Änderungen an der Welt vor – beim nächsten Mal steht die Zusammenfassung oben unter „Vorlesen“
+- Auf Tablet und Laptop: Vorlesen links, Nachschlagen oder Kampagne rechts gleichzeitig
+- „Text zum Vorlesen erzeugen“ im Live-Modus; Notizen sichtbar gespeichert
+- Am Handy steht oben, welche Seite offen ist
+
+## 1.4 – Dezember 2026: Live-Modus, aufgeräumt
+- Nur noch drei Reiter: Vorlesen, Nachschlagen, Kampagne
+- Vorlesen: alle Texte der Sitzung in Reihenfolge, groß und ruhig – Rückblick, Szenen, bereitgelegte Texte, Schluss
+- Nachschlagen: ein Suchfeld für Regeln und alles aus der Kampagne, dazu „KI fragen“
+- Kampagne: alles Erarbeitete übersichtlich in Gruppen, mit Filter und Geheimnissen zum Abhaken
+- Würfel, Initiative und Extras sind raus – dafür gibt es „Würfel & Kampf“
+
 ## 1.3 – Dezember 2026: Assistent im Live-Modus
 - Im Live-Modus direkt den Assistenten fragen – Regeln, Lage, Beschreibungen – mit Vorlesen, Zeigen, Ins Log
 - Texte aus dem Assistenten mit „Übernehmen → In den Live-Modus“ für die nächste Sitzung bereitlegen
