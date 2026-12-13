@@ -150,6 +150,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Spieleransicht schickt anonym `{t:"xcard"}` (PeerJS oder BroadcastChannel), die SL bekommt 12 s einen Hinweis.
     Offen aus der Analyse: Live-Modus mit „Ich hänge fest“, Lazy-DM-Vorbereitung mit Geheimnissen, Geräte-Übertragung,
     Spieler-Wiki, Uhren/Fronten, Spickzettel, Sparmodus.
+25. **Live-Modus (1.1).** Ansicht `#live` (erster Punkt unter „Am Spieltisch“, auch für Einsteiger): aktuelle Sitzung
+    mit Szenen zum Blättern (`campaign.liveScene`), Vorlesetexten, Proben, Dialogen, Klang, Rückblick und Schluss;
+    rechts Schnell-Log, Würfel, Mini-Initiative, NSCs. „Ich hänge fest“ (effort low, 2000 Tokens) bekommt Szene, Lage,
+    letzte Logeinträge und offene Fäden. „Weiterspielen“ und „Zur Sitzung“ auf der Übersicht führen hierher.
 
 ## Offene Hindernisse
 

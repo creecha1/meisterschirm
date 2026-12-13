@@ -1,6 +1,11 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.0";
+export const VERSION = "1.1";
 export const CHANGELOG = [
+  { v: "1.1", d: "Dezember 2026", t: "Live-Modus", p: [
+    "Ein Bildschirm für die laufende Sitzung: Szene mit Vorlesetext, Proben und Dialogen, Szenen blättern",
+    "Daneben Schnell-Log, Würfel, Initiative mit „Nächster Zug“ und die NSCs der Kampagne",
+    "„Ich hänge fest“: drei Wege, wie es weitergeht, ein Satz zum Vorlesen und ein spontaner Name",
+    "„Weiterspielen“ öffnet direkt den Live-Modus" ] },
   { v: "1.0", d: "Dezember 2026", t: "Einfacher und sicherer", p: [
     "Einsteiger-Ansicht mit nur dem Nötigsten, alles andere über „Alle Funktionen zeigen“",
     "Sitzungslog in „Sitzungen“ der Kampagne aufgegangen; Bibliothek und Recherche sowie Übersetzen und Glossar je auf einer Seite",

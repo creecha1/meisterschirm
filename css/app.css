@@ -750,3 +750,27 @@ fieldset.sicherheit legend { padding: 0 6px; font-weight: 600; color: var(--tint
 .sp-x { margin-left: 8px; width: 34px; height: 34px; padding: 0; border-radius: 8px; font-weight: 700; background: transparent; color: inherit; border: 1.5px solid currentColor; opacity: .7; }
 .sp-x:hover { opacity: 1; }
 .sp-x.gesendet { background: var(--gold); color: #000; opacity: 1; }
+
+/* Live-Modus */
+.live-kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.live-kopf small { text-transform: uppercase; letter-spacing: .05em; color: var(--grau); font-size: .74rem; }
+.live-kopf h2 { margin: 2px 0 0; }
+.live-raster { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.live-raster .karte { margin: 0 0 14px; }
+.live-szene .or-vorlesen p { font-size: 1.12rem; }
+.live-proben { padding-left: 1.2em; }
+.live-proben li { margin: 6px 0; }
+.live-hilfe { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linie); display: grid; gap: 8px; }
+.live-hilfe .or-haupt { justify-self: start; }
+.live-log { max-height: 260px; overflow-y: auto; }
+.live-wuerfel input { flex: 1 1 90px; }
+.live-ergebnis { min-height: 2em; }
+.live-ergebnis b { font-size: 2rem; font-family: var(--serif); margin-right: 8px; }
+.live-ini { list-style: none; padding: 0; margin: 0; }
+.live-ini li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; }
+.live-ini li.dran { background: var(--flaeche); border-left: 4px solid var(--gold); font-weight: 600; }
+.live-ini li.gegner span { color: var(--rot); }
+.live-ini small { color: var(--grau); }
+.live-nsc { margin: 4px 0; }
+.live-nsc summary { margin: 0; color: var(--tinte); }
+@media (max-width: 900px) { .live-raster { grid-template-columns: minmax(0, 1fr); } }
