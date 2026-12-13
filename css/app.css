@@ -900,3 +900,26 @@ ul.fuer-dich { padding-left: 1.2em; }
 #nav a.nav-spielen small { display: block; font-size: .78rem; opacity: .8; }
 #nav a.nav-spielen:hover { filter: brightness(1.07); }
 #nav a.nav-spielen.aktiv { outline: 2px solid var(--gold2); outline-offset: 2px; font-weight: normal; }
+
+/* Startseite */
+.willkommen { text-align: center; padding: clamp(24px, 6vh, 64px) 16px 24px; }
+.willkommen-wappen { width: 72px; height: 72px; opacity: .9; filter: drop-shadow(0 4px 12px rgba(0,0,0,.25)); }
+.willkommen-gruss { margin: 18px 0 0; color: var(--grau); font-size: 1.05rem; letter-spacing: .08em; text-transform: uppercase; }
+.willkommen-titel { font-family: var(--kopf-schrift); font-size: clamp(1.9rem, 5vw, 3rem); margin: 6px 0 10px; line-height: 1.15; }
+.willkommen-spruch { font-family: var(--serif); font-style: italic; color: var(--grau); font-size: 1.1rem; max-width: 34em; margin: 0 auto; }
+.willkommen-spruch::before, .willkommen-spruch::after { content: ""; display: block; width: 60px; height: 1px; background: var(--gold); margin: 14px auto; opacity: .7; }
+.willkommen-name { display: flex; gap: 8px; justify-content: center; max-width: 420px; margin: 14px auto 0; }
+.willkommen-name input { margin: 0; }
+.willkommen-wege, .live-auswahl-liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; max-width: 980px; margin: 10px auto 18px; }
+.w-karte { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 18px 20px; border-radius: 14px; background: var(--karte); border: 1px solid var(--linie); color: var(--tinte); text-decoration: none; white-space: normal; font-size: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.w-karte:hover { background: var(--flaeche); transform: translateY(-1px); }
+.w-karte small { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; color: var(--grau); }
+.w-karte b { font-family: var(--kopf-schrift); font-size: 1.3rem; }
+.w-karte span { color: var(--grau); font-size: .92rem; }
+.w-karte em { color: var(--grau); font-size: .88rem; font-family: var(--serif); margin-top: 6px; }
+.w-karte.w-haupt { border: 2px solid var(--gold); background: var(--flaeche); }
+.willkommen-wege .w-haupt { grid-row: span 2; justify-content: center; }
+.willkommen-hinweis { max-width: 980px; margin: 0 auto; }
+.live-auswahl { max-width: 980px; margin: 0 auto; padding-top: 12px; }
+.live-auswahl h2 { text-align: center; font-size: 1.6rem; margin-bottom: 16px; }
+@media (max-width: 600px) { .willkommen-wege .w-haupt { grid-row: auto; } }

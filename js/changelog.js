@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.8";
+export const VERSION = "1.9";
 export const CHANGELOG = [
+  { v: "1.9", d: "Dezember 2026", t: "Startseite und Kampagnenwahl", p: [
+    "Neue Startseite: Begrüßung der Spielleitung (mit eigenem Namen), Spruch des Tages, Weiterspielen, Vorbereiten, Orakel",
+    "„Spielen“ fragt zuerst, welche Kampagne heute gespielt wird – läuft schon eine Sitzung, geht es direkt weiter",
+    "Behoben: Nach einem Update konnten Symbole fehlen, weil der Browser alte Dateien mischte – die App lädt ihre Dateien jetzt immer frisch" ] },
   { v: "1.8", d: "Dezember 2026", t: "Menü: Vorbereiten und Spielen", p: [
     "Großer Knopf „Spielen“ oben im Menü – öffnet den Live-Modus und zeigt die nächste oder laufende Sitzung",
     "Ordner „Vorbereiten“: Kampagnen, Ideen & Fragen, Orakel, Charaktere, Handouts, Karten, Klangkulisse",

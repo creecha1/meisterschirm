@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.9 – Dezember 2026: Startseite und Kampagnenwahl
+- Neue Startseite: Begrüßung der Spielleitung (mit eigenem Namen), Spruch des Tages, Weiterspielen, Vorbereiten, Orakel
+- „Spielen“ fragt zuerst, welche Kampagne heute gespielt wird – läuft schon eine Sitzung, geht es direkt weiter
+- Behoben: Nach einem Update konnten Symbole fehlen, weil der Browser alte Dateien mischte – die App lädt ihre Dateien jetzt immer frisch
+
 ## 1.8 – Dezember 2026: Menü – Vorbereiten und Spielen
 - Großer Knopf „Spielen“ oben im Menü – öffnet den Live-Modus und zeigt die nächste oder laufende Sitzung
 - Ordner „Vorbereiten“: Kampagnen, Ideen & Fragen, Orakel, Charaktere, Handouts, Karten, Klangkulisse

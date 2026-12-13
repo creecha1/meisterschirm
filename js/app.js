@@ -94,6 +94,7 @@ function needKey() {
 // Navigation
 // ======================================================================
 const VIEWS = {
+  willkommen: { title: "Startseite", icon: "start", render: viewWillkommen },
   start: { title: "Kampagnen", icon: "start", render: viewStart },
   live: { title: "Live-Modus", icon: "live", render: viewLive },
   assistent: { title: "Ideen & Fragen", icon: "assistent", render: viewAssistent },
@@ -118,7 +119,7 @@ function go(name) {
   location.hash = name;
 }
 function route() {
-  const name = location.hash.slice(1) || "start";
+  const name = location.hash.slice(1) || "willkommen";
   const v = VIEWS[name] || VIEWS.start;
   const top = PARENT[name] || name;
   $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === top));
@@ -127,7 +128,7 @@ function route() {
   const main = $("#inhalt");
   main.innerHTML = "";
   main.scrollTop = 0;
-  if (name !== "live") liveTool = "";
+  if (name !== "live") { liveTool = ""; livePicked = false; }
   const tabs = SUBTABS[top];
   if (tabs) {
     main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}</nav><div id="seite"></div>`;
@@ -199,6 +200,72 @@ function updateNavCampaign() {
   if (el) el.textContent = state.campaign.name || "Ohne Namen";
   const sp = $(".nav-spielen"); if (sp) sp.outerHTML = playButton();
   $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === (PARENT[location.hash.slice(1)] || location.hash.slice(1) || "start")));
+}
+
+// ======================================================================
+// Ansicht: Startseite – Begrüßung der Spielleitung
+// ======================================================================
+const SPRUECHE = [
+  "Wer die Geschichte hütet, hält die Welt zusammen.",
+  "Hinter dem Schirm beginnt jede Legende.",
+  "Die Würfel entscheiden – doch du gibst ihnen Bedeutung.",
+  "Eine gute Spielleitung kennt die Regeln. Eine große kennt ihre Spieler.",
+  "Jede Welt wartet darauf, erzählt zu werden.",
+  "Das Abenteuer ruft – und du antwortest.",
+];
+function viewWillkommen(main) {
+  const s = state.settings, c = state.campaign;
+  const h = new Date().getHours();
+  const zeit = h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 18 ? "Seid gegrüßt" : "Guten Abend";
+  const name = s.slName?.trim();
+  const spruch = SPRUECHE[new Date().getDate() % SPRUECHE.length];
+  const nr = c.current || Camp.nextSession();
+  const sess = Camp.sessions().find((x) => x.nr === nr);
+  const bereit = sess && (sess.prep || c.liveTexts?.[nr]?.length || p8(nr)?.start);
+  const prev = state.summaries.filter((x) => x.session < nr).sort((a, b) => b.session - a.session)[0];
+  main.innerHTML = `
+    <section class="willkommen">
+      <img src="icon.svg" alt="" class="willkommen-wappen">
+      <p class="willkommen-gruss">${zeit},</p>
+      <h1 class="willkommen-titel">${name ? esc(name) : "Meisterin oder Meister der Geschichten"}</h1>
+      <p class="willkommen-spruch">„${esc(spruch)}“</p>
+      ${name ? "" : `<div class="willkommen-name"><input id="w-name" placeholder="Wie dürfen wir dich nennen?" maxlength="40"><button class="zweit" id="w-name-ok">Übernehmen</button></div>`}
+    </section>
+    <section class="willkommen-wege">
+      <a class="w-karte w-haupt" href="#live" id="w-spielen">
+        <small>${c.current ? "Die Sitzung läuft" : "Weiterspielen"}</small>
+        <b>${esc(c.name)}</b>
+        <span>Sitzung ${nr}${sess?.titel ? ` · ${esc(sess.titel)}` : ""}${c.current ? "" : bereit ? " · spielbereit" : " · noch nicht vorbereitet"}</span>
+        ${prev ? `<em>Zuletzt: ${esc(plain(prev.text).split(/(?<=[.!?])\s/)[0].slice(0, 160))}</em>` : ""}
+      </a>
+      <a class="w-karte" href="#start"><small>Vorbereiten</small><b>Kampagnen</b><span>Sitzungen planen, Vorlesetexte schreiben, die Welt pflegen</span></a>
+      <a class="w-karte" href="#orakel"><small>Neu erschaffen</small><b>Das Orakel</b><span>Aus deinem Regelwerk eine ganze Kampagne entwerfen</span></a>
+    </section>
+    ${!hasKey() ? `<p class="hinweis willkommen-hinweis">Für die KI-Funktionen fehlt noch ein Zugang. <a href="#einstellungen">Jetzt einrichten →</a> Würfel, Kampf, Bibliothek und Vorlesetexte gehen auch ohne.</p>` : ""}`;
+  $("#w-spielen").onclick = () => { livePicked = true; };
+  $("#w-name-ok")?.addEventListener("click", () => { s.slName = $("#w-name").value.trim(); save(); viewWillkommen(main); });
+  $("#w-name")?.addEventListener("keydown", (e) => e.key === "Enter" && $("#w-name-ok").click());
+}
+
+// ---------- „Spielen“: zuerst die Kampagne wählen ----------
+let livePicked = false;
+function viewLiveAuswahl(main) {
+  const all = Camp.list();
+  main.innerHTML = `
+    <section class="live-auswahl">
+      <h2>Welche Kampagne spielt ihr heute?</h2>
+      <div class="live-auswahl-liste">${all.map((m) => `
+        <button class="w-karte ${Camp.isActive(m.id) ? "w-haupt" : ""}" data-spiel="${m.id}">
+          <small>${m.lastPlayed ? `zuletzt ${dateDE(m.lastPlayed)}` : "noch nicht gespielt"}</small>
+          <b>${esc(m.name)}</b>
+          <span>${m.total ? `${m.played} von ${m.total} Sitzungen gespielt` : "noch keine Sitzung"}${m.tone ? ` · ${esc(m.tone)}` : ""}</span>
+        </button>`).join("")}</div>
+      <p class="klein"><a href="#start">Neue Kampagne anlegen oder vorbereiten →</a></p>
+    </section>`;
+  $$("[data-spiel]", main).forEach((b) => (b.onclick = async () => {
+    try { if (!Camp.isActive(b.dataset.spiel)) { await Camp.switchTo(b.dataset.spiel); updateNavCampaign(); } livePicked = true; state.campaign.liveNr = 0; save(); viewLive(main); }
+    catch (e) { toast(errMsg(e), "fehler"); }
+  }));
 }
 
 // ======================================================================
@@ -331,8 +398,8 @@ function tabUebersicht(el, main) {
           <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
-  $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); go("live"); });
-  $("#k-zur")?.addEventListener("click", () => go("live"));
+  $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); (livePicked = true, go("live")); });
+  $("#k-zur")?.addEventListener("click", () => (livePicked = true, go("live")));
   $("#k-ende")?.addEventListener("click", () => finishSession(nr, main));
 }
 
@@ -393,7 +460,7 @@ function tabSitzungen(el, main) {
     b.disabled = false;
   }));
   bindWerkbank(el, (nr) => { openSession = nr; viewStart(main); });
-  $$("[data-live]", el).forEach((b) => (b.onclick = () => { state.campaign.liveNr = Number(b.dataset.live); save(); go("live"); }));
+  $$("[data-live]", el).forEach((b) => (b.onclick = () => { state.campaign.liveNr = Number(b.dataset.live); save(); (livePicked = true, go("live")); }));
   $$("[data-ausarbeiten]", el).forEach((b) => (b.onclick = async () => {
     if (needKey()) return; const nr = Number(b.dataset.ausarbeiten), plan = state.oracle.sessions.find((x) => x.nr === nr);
     b.disabled = true; b.textContent = "Wird ausgearbeitet …";
@@ -1536,6 +1603,7 @@ function toolSpieler(box) {
 
 function viewLive(main) {
   clearInterval(liveTimer);
+  if (!state.campaign.current && !livePicked && !liveClosing) return viewLiveAuswahl(main);
   const c = state.campaign;
   const list = Camp.sessions();
   let nr = c.current || c.liveNr || Camp.nextSession();
