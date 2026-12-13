@@ -15,6 +15,8 @@ export const PRICES = {
   "claude-sonnet-5": { in: 2, out: 10, cacheRead: 0.2 },
   "claude-fable-5-1": { in: 10, out: 50, cacheRead: 1 },
 };
+/** US-Dollar je Websuche (Recherche). */
+export const SEARCH_USD = 0.01;
 export const BILLING_URL = "https://console.anthropic.com/settings/billing";
 
 const priceFor = (model) => PRICES[model] || PRICES[Object.keys(PRICES).find((k) => model?.startsWith(k))] || null;
@@ -26,7 +28,8 @@ export function costOf(model, u = {}) {
   const promptTotal = inTok + (u.cache_read_input_tokens || 0);
   const long = p.longFrom && promptTotal > p.longFrom;
   const pin = long ? p.longIn : p.in, pout = long ? p.longOut : p.out;
-  return (inTok * pin + (u.cache_read_input_tokens || 0) * p.cacheRead + (u.output_tokens || 0) * pout) / 1e6;
+  const searches = u.server_tool_use?.web_search_requests || 0; // Websuche: 10 $ je 1.000 Suchen
+  return (inTok * pin + (u.cache_read_input_tokens || 0) * p.cacheRead + (u.output_tokens || 0) * pout) / 1e6 + searches * SEARCH_USD;
 }
 
 let sessionUsd = 0;

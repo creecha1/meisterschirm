@@ -82,6 +82,48 @@ export async function ask({ system, messages, onText, maxTokens = 16000, effort,
   return text;
 }
 
+/**
+ * Online-Recherche mit der Websuche der Claude-API (serverseitiges Werkzeug, läuft bei Anthropic).
+ * Gibt {text, sources:[{url,title}], searches} zurück. Nur mit Claude möglich.
+ */
+export async function research({ system, prompt, onText, maxSearches = 5, signal }) {
+  if (!usesClaude()) throw new Error("Die KI-Recherche braucht die Websuche von Claude. Mit kostenlosen Anbietern geht sie nicht – nutze die Direktsuche darunter.");
+  const c = getClient();
+  const s = state.settings;
+  const model = s.model || "claude-opus-5-5";
+  const fb = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {};
+  const tools = [{ type: "web_search_20260318", name: "web_search", max_uses: maxSearches }];
+  const messages = [{ role: "user", content: prompt }];
+  const sources = new Map();
+  let text = "", searches = 0, msg, container;
+  // pause_turn: der Server hat seine Schleife unterbrochen – Antwort unverändert anhängen und weiterfragen
+  for (let round = 0; round < 4; round++) {
+    const stream = c.beta.messages.stream(
+      { model, max_tokens: 16000, system, messages, tools, thinking: { type: "adaptive" }, output_config: { effort: s.effort || "medium" }, ...(container ? { container } : {}), ...fb },
+      { signal }
+    );
+    if (onText) stream.on("text", (t) => onText(t));
+    msg = await stream.finalMessage();
+    record(msg);
+    if (msg.container?.id) container = msg.container.id;
+    searches += msg.usage?.server_tool_use?.web_search_requests || 0;
+    for (const b of msg.content) {
+      if (b.type === "text") {
+        text += b.text;
+        for (const ci of b.citations || []) if (ci.url) sources.set(ci.url, { url: ci.url, title: ci.title || ci.url, cited: true });
+      }
+      if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
+        for (const r of b.content) if (r.url && !sources.has(r.url)) sources.set(r.url, { url: r.url, title: r.title || r.url, cited: false });
+      }
+    }
+    if (msg.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: msg.content });
+  }
+  if (msg.stop_reason === "refusal") throw new Error("Die Anfrage wurde vom Modell abgelehnt. Bitte anders formulieren.");
+  const list = [...sources.values()].sort((a, b) => b.cited - a.cited);
+  return { text, sources: list, searches };
+}
+
 /** Fragt nach JSON und parst es robust. */
 export async function askJSON({ system, prompt, maxTokens = 16000, effort, onText }) {
   const text = await ask({
