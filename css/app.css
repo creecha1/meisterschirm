@@ -485,3 +485,11 @@ label.anbieter:has(input:checked) { border-color: var(--gold); background: var(-
 .impressum h2:first-child { margin-top: 0; }
 .impressum h3 { margin: 14px 0 4px; font-size: 1rem; }
 .impressum li { margin-bottom: 8px; }
+
+/* Kampagnengedächtnis: Zweck erklären */
+.gedaechtnis-zweck { margin: 4px 0 8px; font-size: .95rem; color: var(--tinte); background: var(--flaeche); border-left: 3px solid var(--gold); padding: 8px 12px; border-radius: 0 8px 8px 0; }
+.gedaechtnis-hilfe { margin: 6px 0 10px; }
+.gedaechtnis-hilfe ul { margin: 6px 0 0; padding-left: 1.2em; font-size: .9rem; color: var(--grau); }
+.gedaechtnis-hilfe li { margin-bottom: 4px; }
+.gedaechtnis-hilfe b { color: var(--tinte); }
+.eintraege > .leer { grid-column: 1 / -1; max-width: 70ch; }

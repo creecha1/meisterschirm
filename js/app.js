@@ -143,9 +143,18 @@ function viewStart(main) {
     </section>
 
     <section class="karte">
-      <div class="kopf"><h2>Kampagnengedächtnis</h2>
+      <div class="kopf"><h2>🧠 Kampagnengedächtnis</h2>
         <div><button id="e-neu">+ Eintrag</button></div></div>
-      <p class="klein">NSCs, Orte, Fraktionen und offene Fäden. Der Assistent bekommt diese Einträge automatisch als Kontext und bleibt so konsistent.</p>
+      <p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen SL-Assistent, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
+      <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
+        <ul>
+          <li><b>Meist automatisch:</b> „🧠 Ins Gedächtnis“ an Antworten des Assistenten, „Was bisher geschah“ im Sitzungslog (überträgt NSCs und offene Fäden), „Orte ins Gedächtnis“ bei Karten, „🧠 Ins Gedächtnis“ im Orakel.</li>
+          <li><b>Von Hand</b> mit „+ Eintrag“: alles, was die Gruppe erlebt oder versprochen hat.</li>
+          <li><b>Typen:</b> NSC · Ort · Fraktion · offener Faden (ungelöste Rätsel, Versprechen, Spuren) · Gegenstand · Notiz.</li>
+          <li><b>Geheimnisse</b> dürfen hinein (z. B. „Geheimnis (nur SL): …“) – Handouts und KI-Spielleitung verraten sie den Spielern nicht.</li>
+          <li><b>Tipp:</b> Die KI liest höchstens ca. 9.000 Zeichen, die neuesten Einträge zuerst. Erledigtes löschen oder zusammenfassen hält sie scharf.</li>
+        </ul>
+      </details>
       <div class="zeile"><input id="e-filter" placeholder="Suchen …">
         <select id="e-typ"><option value="">Alle Typen</option>${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
       <div id="e-liste" class="eintraege"></div>
@@ -164,7 +173,7 @@ function viewStart(main) {
           <span class="aktionen"><button class="mini" data-act="edit">✎</button><button class="mini" data-act="del">🗑</button></span></header>
           <div class="md">${md(e.text)}</div>
         </article>`).join("")
-      : '<p class="leer">Noch keine Einträge. Generierte NSCs und Orte kannst du im Assistenten mit „Ins Gedächtnis" übernehmen.</p>';
+      : '<p class="leer">Noch leer – die KI weiß also noch nichts über eure Kampagne. Übernimm NSCs und Orte aus dem Assistenten oder dem Orakel mit „🧠 Ins Gedächtnis“ oder lege selbst einen Eintrag an.</p>';
   };
   list();
   $("#e-filter").addEventListener("input", list);
@@ -287,7 +296,7 @@ function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble du">${esc(m.content)}</div>`;
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
-    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">📺 Zeigen</button></div></div>`;
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Ins Kampagnengedächtnis übernehmen – die KI berücksichtigt es dann bei allen weiteren Antworten">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">📺 Zeigen</button></div></div>`;
 }
 
 // ======================================================================
