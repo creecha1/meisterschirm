@@ -1,7 +1,8 @@
 import { state, loadState, save, uid, replaceState, chunks, defaultState, kv } from "./store.js";
 import { ask, askJSON, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
 import * as Compat from "./compat.js";
-import { viewOrakel } from "./oracle.js";
+import { viewOrakel, prepSection, bindPrep, box as OracleBox } from "./oracle.js";
+import * as Camp from "./campaigns.js";
 import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
@@ -34,6 +35,8 @@ function memoryContext(limit = 9000) {
       out += line;
     }
   }
+  if (c.notes) out += `\nNOTIZEN DER SPIELLEITUNG:\n${c.notes.slice(0, 1500)}\n`;
+  if (c.current) out += `\nGERADE LÄUFT: Sitzung ${c.current}\n`;
   const sums = state.summaries.slice(-3);
   if (sums.length) out += "\nBISHERIGE SITZUNGEN:\n" + sums.map((s) => `Sitzung ${s.session}: ${s.text}`).join("\n");
   const recent = state.log.slice(-15);
@@ -52,6 +55,12 @@ async function buildSystem({ query = "", useLib = true, useMem = true, extra = "
   return { system: systemPrompt(ctx + (extra ? "\n\n" + extra : "")), hits };
 }
 
+// Der Vorschlagsblock <kampagne>…</kampagne> am Ende einer Antwort wird nie angezeigt
+const hideBlock = (t) => t.replace(/\s*<kampagne>[\s\S]*$/i, "").replace(/\s*<kamp?a?g?n?e?$/i, "");
+const PROPOSE = `KAMPAGNEN-VORSCHLÄGE: Wenn deine Antwort neue, dauerhaft wichtige Dinge für die Kampagne enthält (benannte NSCs, Orte, Fraktionen, Gegenstände, offene Fäden), hänge GANZ AM ENDE einen Block an:
+<kampagne>[{"type": "nsc"|"ort"|"fraktion"|"gegenstand"|"faden"|"notiz", "name": "…", "text": "1–3 Sätze zum Nachschlagen; Geheimnisse als „Geheimnis (nur SL): …“"}]</kampagne>
+Höchstens 6 Einträge, nur Neues oder Ergänzungen zu Bekanntem. Bei Regelfragen, Listen ohne Bezug oder Smalltalk KEINEN Block. Erwähne den Block nicht im Text.`;
+
 // Streaming-Ausgabe in ein Element
 async function streamInto(el, opts) {
   el.innerHTML = '<p class="denkt">Denkt nach …</p>';
@@ -61,10 +70,10 @@ async function streamInto(el, opts) {
       ...opts,
       onText: (t) => {
         text += t;
-        el.innerHTML = md(text);
+        el.innerHTML = md(hideBlock(text));
       },
     });
-    el.innerHTML = md(text);
+    el.innerHTML = md(hideBlock(text));
     return text;
   } catch (e) {
     el.innerHTML = `<p class="fehler">${esc(errMsg(e))}</p>`;
@@ -83,9 +92,9 @@ function needKey() {
 // Navigation
 // ======================================================================
 const VIEWS = {
-  start: { title: "Kampagne", icon: "🏰", render: viewStart },
+  start: { title: "Kampagnen", icon: "🏰", render: viewStart },
   assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
-  orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, { addFoes, needKey, go, openHandout, shareText: (t) => shareScene({ kind: "text", text: t }, "Vorlesetext") }) },
+  orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, oracleCtx()) },
   bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
   karten: { title: "Karten", icon: "🗺️", render: viewKarten },
   handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
@@ -117,63 +126,242 @@ function route() {
 }
 
 function renderNav() {
-  $("#nav").innerHTML = Object.entries(VIEWS)
+  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + Object.entries(VIEWS)
     .map(([k, v]) => `<a href="#${k}" data-view="${k}"><span class="ico">${v.icon}</span><span>${v.title}</span></a>`)
     .join("");
+  updateNavCampaign();
+}
+function updateNavCampaign() {
+  const el = $("#nav-kampagne");
+  if (el) el.textContent = state.campaign.name || "Ohne Namen";
 }
 
 // ======================================================================
-// Ansicht: Kampagne (Start + Gedächtnis)
+// Ansicht: Kampagnen (Startseite) – Liste aller Kampagnen, darunter die aktive mit Reitern
 // ======================================================================
+const CAMP_TABS = [["uebersicht", "Übersicht"], ["sitzungen", "Sitzungen"], ["welt", "Welt"], ["spieler", "Spieler"], ["material", "Material"], ["notizen", "Notizen"]];
+let campTab = "uebersicht";
+let openSession = 0; // in „Sitzungen“ aufgeklappte Sitzung
+const dateDE = (ts) => (ts ? new Date(ts).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" }) : "");
+const oracleCtx = () => ({ addFoes, needKey, go, openHandout, shareText: (t) => shareScene({ kind: "text", text: t }, "Vorlesetext"), onCampaign: updateNavCampaign });
+
 function viewStart(main) {
   const c = state.campaign;
+  const all = Camp.list();
   main.innerHTML = `
     ${!hasKey() ? `<div class="hinweis">👋 Willkommen! Für die KI-Funktionen brauchst du einen KI-Zugang: einen Claude-API-Schlüssel (beste Qualität) oder einen kostenlosen Anbieter. <a href="#einstellungen">Jetzt einrichten →</a><br><small>Würfel, Kampf-Tracker, Karten, Bibliothekssuche und Log funktionieren auch ohne.</small></div>` : ""}
-    <section class="karte">
-      <h2>Kampagne</h2>
-      <label>Name <input id="c-name" value="${esc(c.name)}"></label>
-      <label>Prämisse / Worum geht es? <textarea id="c-pitch" rows="3" placeholder="z. B. Ein Dorf am Rand des Finsterwalds wird von verschwundenen Kindern heimgesucht …">${esc(c.pitch)}</textarea></label>
-      <label>Ton, Stil, System <input id="c-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, DSA 5, wenig Magie"></label>
-      <div class="zeile">
-        <span class="stat">📚 ${state.docs.length} Bücher</span>
-        <span class="stat">🧠 ${c.entities.length} Einträge</span>
-        <span class="stat">🛡️ ${state.characters.length} Charaktere</span>
-        <span class="stat">📜 ${state.log.length} Logeinträge</span>
-      </div>
-    </section>
-
-    <section class="karte">
-      <div class="kopf"><h2>🧠 Kampagnengedächtnis</h2>
-        <div><button id="e-neu">+ Eintrag</button></div></div>
-      <p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen SL-Assistent, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
-      <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
-        <ul>
-          <li><b>Meist automatisch:</b> „🧠 Ins Gedächtnis“ an Antworten des Assistenten, „Was bisher geschah“ im Sitzungslog (überträgt NSCs und offene Fäden), „Orte ins Gedächtnis“ bei Karten, „🧠 Ins Gedächtnis“ im Orakel.</li>
-          <li><b>Von Hand</b> mit „+ Eintrag“: alles, was die Gruppe erlebt oder versprochen hat.</li>
-          <li><b>Typen:</b> NSC · Ort · Fraktion · offener Faden (ungelöste Rätsel, Versprechen, Spuren) · Gegenstand · Notiz.</li>
-          <li><b>Geheimnisse</b> dürfen hinein (z. B. „Geheimnis (nur SL): …“) – Handouts und KI-Spielleitung verraten sie den Spielern nicht.</li>
-          <li><b>Tipp:</b> Die KI liest höchstens ca. 9.000 Zeichen, die neuesten Einträge zuerst. Erledigtes löschen oder zusammenfassen hält sie scharf.</li>
-        </ul>
-      </details>
-      <div class="zeile"><input id="e-filter" placeholder="Suchen …">
-        <select id="e-typ"><option value="">Alle Typen</option>${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
-      <div id="e-liste" class="eintraege"></div>
+    <div class="k-leiste" role="tablist" aria-label="Kampagnen">
+      ${all.map((m) => `<button class="k-chip ${Camp.isActive(m.id) ? "an" : ""}" data-kamp="${m.id}" title="${esc(m.tone)}">
+        <b>${esc(m.name)}</b><small>${m.total ? `${m.played} von ${m.total} Sitzungen` : "noch nicht gespielt"}${m.lastPlayed ? ` · ${dateDE(m.lastPlayed)}` : ""}</small></button>`).join("")}
+      <button class="k-chip k-neu" id="k-neu">＋ Neue Kampagne</button>
+    </div>
+    <section class="karte k-kampagne">
+      <div class="kopf"><div><h2>${esc(c.name)}</h2>${c.tone ? `<p class="klein">${esc(c.tone)}</p>` : ""}</div>
+        <div class="zeile"><button class="zweit mini" id="k-bearb">✎ Bearbeiten</button></div></div>
+      <nav class="k-reiter" role="tablist">${CAMP_TABS.map(([k, t]) => `<button role="tab" class="${campTab === k ? "an" : ""}" data-tab="${k}">${t}</button>`).join("")}</nav>
+      <div id="k-inhalt"></div>
     </section>`;
+  $$("[data-kamp]", main).forEach((b) => (b.onclick = async () => {
+    if (Camp.isActive(b.dataset.kamp)) return;
+    try { await Camp.switchTo(b.dataset.kamp); campTab = "uebersicht"; updateNavCampaign(); toast(`📚 „${state.campaign.name}“ ist jetzt aktiv.`); viewStart(main); }
+    catch (e) { toast(errMsg(e), "fehler"); }
+  }));
+  // aktive Kampagne und aktiven Reiter in schmalen, wischbaren Leisten sichtbar machen
+  for (const [bar, sel] of [[".k-leiste", ".k-chip.an"], [".k-reiter", "button.an"]]) {
+    const box = $(bar, main), on = box && $(sel, box);
+    if (on && on.offsetLeft + on.offsetWidth > box.clientWidth) box.scrollLeft = on.offsetLeft - 12;
+  }
+  $("#k-neu").onclick = () => newCampaignDialog(main);
+  $("#k-bearb").onclick = () => editCampaignDialog(main);
+  $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; viewStart(main); }));
+  const tab = { uebersicht: tabUebersicht, sitzungen: tabSitzungen, welt: tabWelt, spieler: tabSpieler, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
+  tab($("#k-inhalt"), main);
+}
 
-  const bind = (id, key) => $(id).addEventListener("input", (e) => { c[key] = e.target.value; save(); });
-  bind("#c-name", "name"); bind("#c-pitch", "pitch"); bind("#c-tone", "tone");
+function newCampaignDialog(main) {
+  const books = state.docs.filter((d) => d.kind === "gamebook");
+  const d = dialog(`
+    <h3>Neue Kampagne</h3>
+    <label>Name <input id="d-name" placeholder="z. B. Die Schatten von Kesselbruck"></label>
+    <div class="k-wege">
+      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>✍️ Leer anlegen</b><small>Du füllst Welt, Sitzungen und Spieler selbst – die KI hilft auf Nachfrage.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>🔮 Mit dem Orakel</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>📖 Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Erst ein Gamebook in der Bibliothek laden."}</small></label>
+    </div>
+    ${books.length ? `<label id="d-buch-z" hidden>Gamebook <select id="d-buch">${books.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></label>` : ""}
+    <p class="klein">Die bisherige Kampagne bleibt erhalten – du kannst jederzeit oben zurückwechseln.</p>`,
+    async () => {
+      const weg = d.querySelector("[name=weg]:checked").value;
+      const book = weg === "gamebook" ? state.docs.find((x) => x.id === $("#d-buch")?.value) : null;
+      const name = $("#d-name").value.trim() || (book ? book.name.replace(/\.\w+$/, "") : "Neue Kampagne");
+      await Camp.create({ name, tone: book ? `nach „${book.name}“` : "", pitch: book ? `Wir spielen das Abenteuer „${book.name}“ aus der Bibliothek.` : "" });
+      updateNavCampaign();
+      campTab = "uebersicht";
+      if (weg === "orakel") { toast(`📚 „${name}“ angelegt – das Orakel legt los.`); go("orakel"); }
+      else { toast(`📚 „${name}“ angelegt.`); viewStart(main); }
+    }, "Anlegen");
+  d.querySelectorAll("[name=weg]").forEach((r) => (r.onchange = () => { const z = d.querySelector("#d-buch-z"); if (z) z.hidden = r.value !== "gamebook" || !r.checked; }));
+}
 
+function editCampaignDialog(main) {
+  const c = state.campaign;
+  const d = dialog(`
+    <h3>Kampagne bearbeiten</h3>
+    <label>Name <input id="d-name" value="${esc(c.name)}"></label>
+    <label>Prämisse / Worum geht es? <textarea id="d-pitch" rows="3" placeholder="z. B. Ein Dorf am Rand des Finsterwalds wird von verschwundenen Kindern heimgesucht …">${esc(c.pitch)}</textarea></label>
+    <label>Ton, Stil, System <input id="d-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, DSA 5, wenig Magie"></label>
+    <div class="zeile"><button type="button" class="zweit" id="d-export">⬇ Als Datei sichern</button>
+      <label class="datei zweit">⬆ Kampagne importieren<input type="file" id="d-import" accept=".json"></label>
+      <button type="button" class="gefahr" id="d-loeschen">🗑 Löschen</button></div>`,
+    () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
+  $("#d-export").onclick = async () => download(`kampagne-${c.name.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.json`, JSON.stringify(await Camp.exportOne(c.id)), "application/json");
+  $("#d-import").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { await Camp.importOne(JSON.parse(await f.text())); d.close(); updateNavCampaign(); toast(`📚 „${state.campaign.name}“ importiert und aktiv.`); viewStart(main); }
+    catch (err) { toast(errMsg(err), "fehler"); }
+  };
+  $("#d-loeschen").onclick = async () => {
+    if (!confirm(`Kampagne „${c.name}“ mit Welt, Sitzungen, Log, Chat, Handouts und Karten endgültig löschen?`)) return;
+    await Camp.remove(c.id); d.close(); updateNavCampaign(); toast("Kampagne gelöscht."); viewStart(main);
+  };
+}
+
+// ---------- Reiter: Übersicht ----------
+function tabUebersicht(el, main) {
+  const c = state.campaign, o = state.oracle, b = o?.bible;
+  const nr = Camp.nextSession(), s = Camp.sessions().find((x) => x.nr === nr);
+  const running = c.current === nr && c.current;
+  el.innerHTML = `
+    <p class="k-praemisse">${c.pitch ? esc(c.pitch) : `<span class="klein">Noch keine Prämisse – unter „✎ Bearbeiten“ eintragen, dann kennt die KI den Rahmen.</span>`}</p>
+    <div class="k-weiter ${running ? "laeuft" : ""}">
+      <div><small>${running ? "Läuft gerade" : "Als Nächstes"}</small>
+        <h3>Sitzung ${nr}${s?.titel ? `: ${esc(s.titel)}` : ""}</h3>
+        ${s?.ziel ? `<p class="klein">${esc(s.ziel)}</p>` : ""}
+        ${s?.prep ? `<p class="klein">✓ spielfertig ausgearbeitet</p>` : s?.plan ? `<p class="klein">geplant, noch nicht ausgearbeitet</p>` : ""}</div>
+      <div class="zeile">${running
+        ? `<button id="k-zur" class="or-haupt">▶ Zur Sitzung</button><button id="k-ende" class="zweit">■ Sitzung beenden</button>`
+        : `<button id="k-weiter" class="or-haupt">▶ ${c.played?.length || state.log.length ? "Weiterspielen" : "Erste Sitzung starten"}</button>`}</div>
+    </div>
+    <div class="zeile">
+      <span class="stat">🌍 ${c.entities.length} in der Welt</span>
+      <span class="stat">🎬 ${c.played?.length || 0} gespielt</span>
+      <span class="stat">🛡️ ${state.characters.length} Charaktere</span>
+      <span class="stat">✉️ ${state.handouts.length} Handouts</span>
+      ${c.lastPlayed ? `<span class="stat">🕯️ zuletzt ${dateDE(c.lastPlayed)}</span>` : ""}
+    </div>
+    ${b ? `<div class="k-bibel"><h3>🔮 ${esc(b.titel)}</h3>
+        <p><b>Gegenspieler:</b> ${esc(b.gegenspieler?.name || "")} – ${esc(b.gegenspieler?.ziel || "")}</p>
+        <details><summary>Das Geheimnis (nur SL)</summary><p>${esc(b.geheimnis || "")}</p></details>
+        <div class="zeile"><a class="knopf zweit" href="#orakel">Im Orakel öffnen</a>${o.sessions?.length ? `<span class="klein">${Object.keys(o.prep || {}).length} von ${o.sessions.length} Sitzungen ausgearbeitet</span>` : ""}</div></div>`
+      : `<div class="k-start"><h3>Wie soll es weitergehen?</h3>
+        <div class="k-wege">
+          <a class="k-weg" href="#orakel"><b>🔮 Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
+          <a class="k-weg" href="#assistent"><b>🧙 Mit dem Assistenten</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
+          <button class="k-weg" data-tab-go="welt"><b>✍️ Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
+        </div></div>`}`;
+  $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
+  $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); openSession = nr; campTab = "sitzungen"; toast(`▶ Sitzung ${nr} läuft. Gutes Spiel!`); viewStart(main); });
+  $("#k-zur")?.addEventListener("click", () => { openSession = nr; campTab = "sitzungen"; viewStart(main); });
+  $("#k-ende")?.addEventListener("click", () => finishSession(nr, main));
+}
+
+// ---------- Reiter: Sitzungen ----------
+function tabSitzungen(el, main) {
+  const c = state.campaign, o = state.oracle;
+  const list = Camp.sessions();
+  if (!openSession) openSession = c.current || Camp.nextSession();
+  const STATUS = { geplant: "geplant", laeuft: "▶ läuft", gespielt: "✓ gespielt" };
+  el.innerHTML = `
+    <div class="zeile"><button id="k-s-neu" class="zweit">＋ Sitzung anlegen</button>${o?.sessions?.length ? "" : `<a href="#orakel" class="klein">Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
+    <div id="k-ende-box"></div>
+    ${list.length ? list.map((s) => {
+      const prev = state.summaries.find((x) => x.session === s.nr - 1);
+      return `
+      <details class="k-sitzung s-${s.status}" data-nr="${s.nr}" ${s.nr === openSession ? "open" : ""}>
+        <summary><span class="k-status">${STATUS[s.status]}</span><b>Sitzung ${s.nr}</b>${s.titel ? ` · ${esc(s.titel)}` : ""}</summary>
+        <div class="k-sitzung-inhalt">
+          <div class="zeile">${s.status === "laeuft"
+            ? `<button class="zweit" data-ende="${s.nr}">■ Sitzung beenden</button>`
+            : `<button class="${s.status === "geplant" ? "or-haupt" : "zweit"}" data-start="${s.nr}">▶ ${s.status === "gespielt" ? "Erneut öffnen" : "Starten"}</button>`}
+            ${s.plan && !s.prep ? `<a href="#orakel" class="knopf zweit" data-or6>✨ Im Orakel ausarbeiten</a>` : ""}</div>
+          ${s.ziel ? `<p class="klein"><b>Ziel:</b> ${esc(s.ziel)}</p>` : ""}
+          ${s.summary ? `<h3>Was in dieser Sitzung geschah</h3><div class="md">${md(s.summary)}</div>` : ""}
+          ${!s.prep && prev ? `<h3>Was bisher geschah</h3>${OracleBox(prev.text)}` : ""}
+          ${s.prep ? prepSection(o, s.plan, { kompakt: true }) : s.plan ? `<ul>${(s.plan.szenen || []).map((x) => `<li><b>${esc(x.titel)}</b> – ${esc(x.beschreibung || "")}</li>`).join("")}</ul>` : ""}
+          <h3>Log</h3>
+          <ul class="logliste">${s.log.map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span><div class="md">${md(l.text)}</div></li>`).join("") || '<li class="leer">Noch keine Einträge.</li>'}</ul>
+          <div class="zeile"><input data-log="${s.nr}" placeholder="Was ist passiert? (Enter speichert)"><button class="zweit" data-log-add="${s.nr}">+</button></div>
+        </div>
+      </details>`; }).join("") : `<p class="leer">Noch keine Sitzungen. Lege eine an oder lass das Orakel einen Plan schreiben.</p>`}`;
+  $("#k-s-neu").onclick = () => {
+    const nr = (list.at(-1)?.nr || 0) + 1;
+    const d = dialog(`<h3>Sitzung ${nr} anlegen</h3><label>Titel <input id="d-titel" placeholder="z. B. Ankunft in Kesselbruck"></label><label>Ziel / Notiz <textarea id="d-ziel" rows="3"></textarea></label>`,
+      () => { (c.extraSessions ||= []).push({ nr, titel: $("#d-titel").value.trim(), ziel: $("#d-ziel").value.trim() }); openSession = nr; Camp.refreshMeta(); save(); viewStart(main); }, "Anlegen");
+    d.querySelector("#d-titel").focus();
+  };
+  $$("details.k-sitzung", el).forEach((d) => d.addEventListener("toggle", () => { if (d.open) openSession = Number(d.dataset.nr); }));
+  $$("[data-start]", el).forEach((b) => (b.onclick = () => { const nr = Number(b.dataset.start); Camp.startSession(nr); openSession = nr; toast(`▶ Sitzung ${nr} läuft.`); viewStart(main); }));
+  $$("[data-ende]", el).forEach((b) => (b.onclick = () => finishSession(Number(b.dataset.ende), main)));
+  $$("[data-or6]", el).forEach((a) => (a.onclick = () => { if (state.oracle) { state.oracle.step = 6; save(); } }));
+  const addLog = (nr) => { const i = $(`[data-log="${nr}"]`, el); const t = i.value.trim(); if (!t) return; state.log.push({ id: uid(), session: nr, text: t, ts: Date.now() }); save(); openSession = nr; viewStart(main); };
+  $$("[data-log]", el).forEach((i) => i.addEventListener("keydown", (e) => e.key === "Enter" && addLog(Number(i.dataset.log))));
+  $$("[data-log-add]", el).forEach((b) => (b.onclick = () => addLog(Number(b.dataset.logAdd))));
+  if (o) bindPrep(el, o, oracleCtx());
+  else $$("[data-sprich], [data-zeig]", el).length && bindPrep(el, { prep: {}, sessions: [] }, oracleCtx());
+  $(`details.k-sitzung[open]`, el)?.scrollIntoView({ block: "nearest" });
+}
+
+/** Sitzung beenden: als gespielt markieren, auf Wunsch Zusammenfassung und Vorschläge für die Welt. */
+async function finishSession(nr, main) {
+  Camp.endSession(nr);
+  openSession = nr; campTab = "sitzungen"; viewStart(main);
+  const entries = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
+  if (!entries.length) return toast(`✓ Sitzung ${nr} beendet.`);
+  if (!hasKey()) return toast(`✓ Sitzung ${nr} beendet. Mit KI-Zugang schreibt die App hier auch die Zusammenfassung.`);
+  if (!confirm(`Sitzung ${nr} beendet. Soll die KI aus dem Log eine Zusammenfassung schreiben und vorschlagen, was sich in der Welt geändert hat?`)) return;
+  const box = $("#k-ende-box");
+  box.innerHTML = `<section class="k-ende"><h3>Sitzung ${nr}: Zusammenfassung</h3><div class="md" id="k-ende-text"></div><div id="k-ende-vorschlag"></div></section>`;
+  box.scrollIntoView({ block: "start" });
+  try {
+    await summarizeSession(nr, $("#k-ende-text"));
+    $("#k-ende-vorschlag").innerHTML = '<p class="denkt">Die KI prüft, was sich in der Welt geändert hat …</p>';
+    const items = await extractWorld(nr);
+    const done = () => { if (location.hash === "#start" && campTab === "sitzungen") viewStart(main); };
+    if (!items.length) { $("#k-ende-vorschlag").innerHTML = '<p class="klein">Keine neuen Einträge für die Welt gefunden.</p>'; return; }
+    showProposals($("#k-ende-vorschlag"), items, { onDone: done, session: nr });
+  } catch (e) { toast(errMsg(e), "fehler"); }
+}
+
+// ---------- Reiter: Welt (das bisherige Kampagnengedächtnis) ----------
+function tabWelt(el) {
+  const c = state.campaign;
+  el.innerHTML = `
+    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen SL-Assistent, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
+      <div><button id="e-neu">+ Eintrag</button></div></div>
+    <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
+      <ul>
+        <li><b>Die KI fragt:</b> Unter Antworten des Assistenten und nach „Sitzung beenden“ erscheint „📥 In die Kampagne übernehmen?“ – nichts landet ohne deinen Klick hier. Das Orakel trägt die Welt ein, sobald du die Kampagnenbibel annimmst.</li>
+        <li><b>Von Hand</b> mit „+ Eintrag“: alles, was die Gruppe erlebt oder versprochen hat.</li>
+        <li><b>✍️ eigene</b> Einträge überschreibt die KI nie – sie ergänzt höchstens, wenn du zustimmst. <b>✨</b> markiert Einträge von der KI.</li>
+        <li><b>Typen:</b> NSC · Ort · Fraktion · offener Faden (ungelöste Rätsel, Versprechen, Spuren) · Gegenstand · Notiz.</li>
+        <li><b>Geheimnisse</b> dürfen hinein (z. B. „Geheimnis (nur SL): …“) – Handouts und KI-Spielleitung verraten sie den Spielern nicht.</li>
+        <li><b>Tipp:</b> Die KI liest höchstens ca. 9.000 Zeichen, die neuesten Einträge zuerst. Erledigtes löschen oder zusammenfassen hält sie scharf.</li>
+      </ul>
+    </details>
+    <div class="zeile"><input id="e-filter" placeholder="Suchen …">
+      <select id="e-typ"><option value="">Alle Typen</option>${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+    <div id="e-liste" class="eintraege"></div>`;
   const list = () => {
     const f = $("#e-filter").value.toLowerCase(), t = $("#e-typ").value;
     const items = c.entities.filter((e) => (!t || e.type === t) && (!f || (e.name + e.text).toLowerCase().includes(f)));
     $("#e-liste").innerHTML = items.length
       ? items.slice().reverse().map((e) => `
         <article class="eintrag" data-id="${e.id}">
-          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>
+          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "✨" : "✍️"}</span>` : ""}
           <span class="aktionen"><button class="mini" data-act="edit">✎</button><button class="mini" data-act="del">🗑</button></span></header>
           <div class="md">${md(e.text)}</div>
         </article>`).join("")
-      : '<p class="leer">Noch leer – die KI weiß also noch nichts über eure Kampagne. Übernimm NSCs und Orte aus dem Assistenten oder dem Orakel mit „🧠 Ins Gedächtnis“ oder lege selbst einen Eintrag an.</p>';
+      : '<p class="leer">Noch leer – die KI weiß also noch nichts über eure Kampagne. Übernimm NSCs und Orte aus dem Assistenten oder dem Orakel oder lege selbst einen Eintrag an.</p>';
   };
   list();
   $("#e-filter").addEventListener("input", list);
@@ -187,6 +375,82 @@ function viewStart(main) {
   });
 }
 
+// ---------- Reiter: Spieler ----------
+function tabSpieler(el, main) {
+  const others = state.campaigns.filter((m) => !Camp.isActive(m.id));
+  el.innerHTML = `
+    <div class="zeile"><a class="knopf" href="#charaktere">🛡️ Charaktere bearbeiten</a>${others.length ? `<button class="zweit" id="k-kopie">⧉ Aus anderer Kampagne übernehmen</button>` : ""}</div>
+    ${state.characters.length ? `<div class="eintraege">${state.characters.map((ch) => { const d = ch.data || {}; return `
+      <article class="eintrag"><header><b>${esc(d.name || ch.name || "Ohne Namen")}</b></header>
+        <p class="klein">${esc([d.volk || d.spezies, d.klasse || d.profession || d.beruf, d.stufe ? `Stufe ${d.stufe}` : ""].filter(Boolean).join(" · ") || "–")}</p>
+        ${d.spieler ? `<p class="klein">gespielt von ${esc(d.spieler)}</p>` : ""}</article>`; }).join("")}</div>`
+      : `<p class="leer">Noch keine Charaktere in dieser Kampagne.</p>`}`;
+  $("#k-kopie")?.addEventListener("click", async () => {
+    const d = dialog(`<h3>Charaktere übernehmen</h3><label>Aus Kampagne <select id="d-von">${others.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label><div id="d-liste" class="k-auswahl"></div>`, async () => {
+      const src = await Camp.data($("#d-von").value);
+      const ids = $$("#d-liste input:checked", d).map((i) => i.value);
+      const picked = (src?.characters || []).filter((x) => ids.includes(x.id)).map((x) => ({ ...JSON.parse(JSON.stringify(x)), id: uid() }));
+      state.characters.push(...picked); save(); toast(`${picked.length} Charakter(e) übernommen – als Kopie, das Original bleibt unverändert.`); viewStart(main);
+    }, "Übernehmen");
+    const fill = async () => {
+      const src = await Camp.data($("#d-von").value);
+      $("#d-liste").innerHTML = (src?.characters || []).map((x) => `<label><input type="checkbox" value="${x.id}" checked> ${esc(x.data?.name || x.name || "Ohne Namen")}</label>`).join("") || '<p class="klein">Dort gibt es keine Charaktere.</p>';
+    };
+    $("#d-von").onchange = fill; fill();
+  });
+}
+
+// ---------- Reiter: Material ----------
+function tabMaterial(el) {
+  const row = (ico, title, n, href, items) => `
+    <article class="eintrag k-material"><header><b>${ico} ${title}</b><span class="stat">${n}</span></header>
+      ${items.length ? `<ul>${items.slice(0, 6).map((t) => `<li>${esc(t)}</li>`).join("")}${items.length > 6 ? `<li class="klein">… und ${items.length - 6} weitere</li>` : ""}</ul>` : `<p class="klein">Noch nichts.</p>`}
+      <a href="${href}" class="knopf zweit">Öffnen</a></article>`;
+  const prepHandouts = Object.values(state.oracle?.prep || {}).flatMap((p) => p.handouts || []);
+  el.innerHTML = `<div class="eintraege">
+    ${row("✉️", "Handouts", state.handouts.length, "#handouts", state.handouts.map((h) => h.data?.titel || h.data?.kopf || HANDOUT_KINDS[h.kind]?.name || h.kind))}
+    ${prepHandouts.length ? row("📜", "Handouts aus der Ausarbeitung", prepHandouts.length, "#orakel", prepHandouts.map((h) => h.titel || h.kopf || h.art)) : ""}
+    ${row("🎵", "Klangszenen", state.scenes.length, "#klang", state.scenes.map((s) => s.name))}
+    ${row("⚔️", "Kampf", state.combat.list.length, "#kampf", state.combat.list.map((x) => x.name))}
+    ${row("🧙", "Chat mit dem Assistenten", state.chat.length, "#assistent", state.chat.filter((m) => m.role === "user").slice(-6).map((m) => m.content.slice(0, 80)))}
+  </div>`;
+}
+
+// ---------- Reiter: Notizen ----------
+function tabNotizen(el) {
+  el.innerHTML = `<p class="klein">Frei für dich: Ideen, Hausregeln, Absprachen mit der Gruppe. Die KI liest die Notizen mit (als SL-Wissen).</p>
+    <textarea id="k-notizen" rows="16" placeholder="z. B. Hausregel: Heiltränke als Bonusaktion. Jonas fehlt am 12.3. …">${esc(state.campaign.notes || "")}</textarea>`;
+  $("#k-notizen").addEventListener("input", (e) => { state.campaign.notes = e.target.value; save(); });
+}
+
+// ======================================================================
+// Vorschläge für die Kampagne („📥 In die Kampagne übernehmen?“)
+// ======================================================================
+const TYPE_ICON = { nsc: "🧑", ort: "📍", fraktion: "⚑", faden: "🧵", gegenstand: "💎", notiz: "📝" };
+
+/** Zeigt eine Vorschlagsleiste. items: [{type,name,text}]. state: "offen" | {n} | "nein" */
+function proposalHTML(items, st) {
+  if (st === "nein") return `<div class="vorschlag erledigt">✗ Nicht in die Kampagne übernommen.</div>`;
+  if (st && typeof st === "object") return `<div class="vorschlag erledigt">✓ ${st.n} ${st.n === 1 ? "Eintrag" : "Einträge"} in „${esc(state.campaign.name)}“ → Welt übernommen.</div>`;
+  return `<div class="vorschlag"><div class="v-frage">📥 In die Kampagne „${esc(state.campaign.name)}“ übernehmen?</div>
+    <div class="v-chips">${items.map((it, j) => { const ex = Camp.findEntity(it.name); return `
+      <label class="v-chip" title="${esc(it.text)}"><input type="checkbox" data-v="${j}" checked> ${TYPE_ICON[it.type] || "📝"} ${esc(it.name)} <small>${ex ? (ex.src === "eigen" ? "ergänzt ✍️" : "ergänzt") : ENTITY_TYPES[it.type] || "neu"}</small></label>`; }).join("")}</div>
+    <div class="zeile"><button class="mini v-ja">Übernehmen</button><button class="mini zweit v-nein">Nein</button></div></div>`;
+}
+/** Vorschlagsleiste in ein Element setzen und verdrahten. */
+function showProposals(el, items, { onDone, st, store, session = 0 } = {}) {
+  el.innerHTML = proposalHTML(items, st);
+  el.querySelector(".v-ja")?.addEventListener("click", () => {
+    const chosen = $$("[data-v]", el).filter((i) => i.checked).map((i) => items[Number(i.dataset.v)]);
+    const n = Camp.applyProposals(chosen, session);
+    store?.({ n: chosen.length }); save();
+    el.innerHTML = proposalHTML(items, { n: chosen.length });
+    toast(`${chosen.length} in die Welt übernommen${n.updated ? ` (${n.updated} ergänzt)` : ""}.`);
+    onDone?.();
+  });
+  el.querySelector(".v-nein")?.addEventListener("click", () => { store?.("nein"); save(); el.innerHTML = proposalHTML(items, "nein"); });
+}
+
 function editEntity(e, after, prefilledNew = false) {
   const isNew = !e || prefilledNew;
   e = e || { id: uid(), type: "nsc", name: "", text: "" };
@@ -196,7 +460,9 @@ function editEntity(e, after, prefilledNew = false) {
     <label>Name <input id="d-name" value="${esc(e.name)}"></label>
     <label>Beschreibung <textarea id="d-text" rows="8">${esc(e.text)}</textarea></label>`,
     () => {
+      const changed = e.text !== $("#d-text").value || e.name !== $("#d-name").value.trim();
       e.type = $("#d-typ").value; e.name = $("#d-name").value.trim() || "Ohne Namen"; e.text = $("#d-text").value;
+      if (isNew && !prefilledNew) e.src = "eigen"; else if (!isNew && changed) e.src = "eigen"; // selbst bearbeitet = eigenes
       if (isNew) state.campaign.entities.push(e);
       save(); after?.();
     });
@@ -251,6 +517,10 @@ function viewAssistent(main) {
       : `<div class="leer"><p>Ich bin dein Co-Spielleiter. Ich kenne deine geladenen Bücher und das Kampagnengedächtnis.</p>
          <p>Beispiele: <em>„Welche Schwierigkeit hat Spurenlesen im Regen?"</em>, <em>„Fasse die Motive von Baron Tannfeld zusammen"</em>, <em>„Die Spieler wollen den Dieb verfolgen – gib mir eine Verfolgungsjagd-Regel"</em>.</p></div>`;
     verlauf.scrollTop = verlauf.scrollHeight;
+    $$(".v-platz", verlauf).forEach((el) => {
+      const m = state.chat[Number(el.dataset.i)];
+      showProposals(el, m.proposals, { st: m.pstate === "offen" ? null : m.pstate, store: (v) => (m.pstate = v) });
+    });
   };
   renderAll();
 
@@ -263,11 +533,12 @@ function viewAssistent(main) {
     box.innerHTML = '<div class="md"></div>';
     verlauf.appendChild(box);
     verlauf.scrollTop = verlauf.scrollHeight;
-    const { system, hits } = await buildSystem({ query: text + " " + state.chat.slice(-3, -1).map((m) => m.content).join(" "), useLib: $("#a-lib").checked, useMem: $("#a-mem").checked });
+    const { system, hits } = await buildSystem({ query: text + " " + state.chat.slice(-3, -1).map((m) => m.content).join(" "), useLib: $("#a-lib").checked, useMem: $("#a-mem").checked, extra: PROPOSE });
     try {
       const msgs = state.chat.slice(-16).map((m) => ({ role: m.role, content: m.content }));
-      const answer = await streamInto(box.querySelector(".md"), { system, messages: msgs });
-      state.chat.push({ role: "assistant", content: answer, sources: hits.map((h) => `${h.docName} S. ${h.page}`), genType });
+      const raw = await streamInto(box.querySelector(".md"), { system, messages: msgs });
+      const { clean, items } = Camp.parseProposals(raw);
+      state.chat.push({ role: "assistant", content: clean, sources: hits.map((h) => `${h.docName} S. ${h.page}`), genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
       save();
       renderAll();
     } catch {
@@ -296,7 +567,8 @@ function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble du">${esc(m.content)}</div>`;
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
-    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Ins Kampagnengedächtnis übernehmen – die KI berücksichtigt es dann bei allen weiteren Antworten">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">📺 Zeigen</button></div></div>`;
+    ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne – die KI berücksichtigt sie dann bei allen weiteren Antworten">🌍 Als Eintrag</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">📺 Zeigen</button></div></div>`;
 }
 
 // ======================================================================
@@ -881,7 +1153,29 @@ function viewKampf(main) {
 // Ansicht: Sitzungslog
 // ======================================================================
 function currentSession() {
-  return state.log.length ? Math.max(...state.log.map((l) => l.session)) : 1;
+  return state.campaign.current || (state.log.length ? Math.max(...state.log.map((l) => l.session)) : 1);
+}
+
+/** „Was bisher geschah“ aus dem Log einer Sitzung schreiben und speichern. */
+async function summarizeSession(session, el) {
+  const notes = state.log.filter((l) => l.session === session).map((l) => "- " + l.text).join("\n");
+  const text = await streamInto(el, {
+    system: systemPrompt(memoryContext(5000)),
+    messages: [{ role: "user", content: `Schreibe aus diesen Notizen von Sitzung ${session} eine Zusammenfassung „Was bisher geschah" zum Vorlesen (stimmungsvoll, max. 200 Wörter), danach Stichpunkte: wichtige Entscheidungen, erhaltene Gegenstände/Belohnungen, offene Fragen.\n\n${notes}` }],
+  });
+  state.summaries = state.summaries.filter((s) => s.session !== session);
+  state.summaries.push({ session, text }); save();
+  return text;
+}
+/** Vorschläge: was sich durch eine Sitzung in der Welt geändert hat. */
+async function extractWorld(session) {
+  const notes = state.log.filter((l) => l.session === session).map((l) => "- " + l.text).join("\n");
+  const j = await askJSON({
+    system: systemPrompt(memoryContext(5000)),
+    effort: "low",
+    prompt: `Extrahiere aus den Notizen von Sitzung ${session} neue oder veränderte Einträge für die Welt der Kampagne. JSON-Array: [{"type": "nsc"|"ort"|"fraktion"|"faden"|"gegenstand", "name": string, "text": "1-3 Sätze, inkl. was in Sitzung ${session} passiert ist"}]. Bei bekannten Einträgen denselben Namen verwenden und nur das Neue beschreiben. Erledigte Fäden als „erledigt: …“ melden.\n\n${notes}`,
+  });
+  return Camp.parseProposals(`<kampagne>${JSON.stringify(Array.isArray(j) ? j : j?.eintraege || [])}</kampagne>`).items;
 }
 function viewLog(main) {
   let session = currentSession();
@@ -895,7 +1189,7 @@ function viewLog(main) {
     <section class="karte">
       <div class="kopf"><h2>Zusammenfassung</h2><div>
         <button id="l-sum">✨ „Was bisher geschah"</button>
-        <button id="l-faeden" class="zweit">✨ Fäden & NSCs ins Gedächtnis</button></div></div>
+        <button id="l-faeden" class="zweit">✨ Fäden & NSCs für die Welt vorschlagen</button></div></div>
       <div id="l-ausgabe" class="md"></div>
       <div id="l-alt"></div>
     </section>`;
@@ -919,33 +1213,19 @@ function viewLog(main) {
   $("#l-sum").onclick = async () => {
     if (needKey()) return;
     if (!sessionText()) return toast("Keine Einträge für diese Sitzung.", "warn");
-    try {
-      const text = await streamInto($("#l-ausgabe"), {
-        system: systemPrompt(memoryContext(5000)),
-        messages: [{ role: "user", content: `Schreibe aus diesen Notizen von Sitzung ${session} eine Zusammenfassung „Was bisher geschah" zum Vorlesen (stimmungsvoll, max. 200 Wörter), danach Stichpunkte: wichtige Entscheidungen, erhaltene Gegenstände/Belohnungen, offene Fragen.\n\n${sessionText()}` }],
-      });
-      state.summaries = state.summaries.filter((s) => s.session !== session);
-      state.summaries.push({ session, text }); save(); render();
-    } catch {}
+    try { await summarizeSession(session, $("#l-ausgabe")); render(); } catch {}
   };
-  $("#l-faeden").onclick = async () => {
+  $("#l-faeden").onclick = async (ev) => {
     if (needKey()) return;
     if (!sessionText()) return toast("Keine Einträge für diese Sitzung.", "warn");
+    const btn = ev.currentTarget; btn.disabled = true;
+    $("#l-ausgabe").innerHTML = '<p class="denkt">Die KI liest das Log …</p>';
     try {
-      const j = await askJSON({
-        system: systemPrompt(memoryContext(5000)),
-        effort: "low",
-        prompt: `Extrahiere aus den Notizen von Sitzung ${session} neue oder veränderte Einträge fürs Kampagnengedächtnis. JSON-Array: [{"type": "nsc"|"ort"|"fraktion"|"faden"|"gegenstand", "name": string, "text": "1-3 Sätze, inkl. was in Sitzung ${session} passiert ist"}]. Keine Duplikate zu bestehenden Einträgen, außer es gibt Neues.\n\n${sessionText()}`,
-      });
-      const arr = Array.isArray(j) ? j : j.eintraege || [];
-      for (const e of arr) {
-        const existing = state.campaign.entities.find((x) => x.name.toLowerCase() === String(e.name).toLowerCase());
-        if (existing) existing.text += `\n\n(S${session}) ${e.text}`;
-        else state.campaign.entities.push({ id: uid(), type: e.type in ENTITY_TYPES ? e.type : "notiz", name: e.name, text: e.text });
-      }
-      save(); toast(`${arr.length} Einträge im Gedächtnis aktualisiert.`);
-      $("#l-ausgabe").innerHTML = md(arr.map((e) => `- **${e.name}** (${ENTITY_TYPES[e.type] || e.type}): ${e.text}`).join("\n"));
-    } catch (e) { toast(errMsg(e), "fehler"); }
+      const items = await extractWorld(session);
+      if (!items.length) $("#l-ausgabe").innerHTML = '<p class="klein">Keine neuen Einträge gefunden.</p>';
+      else showProposals($("#l-ausgabe"), items, { session });
+    } catch (e) { $("#l-ausgabe").innerHTML = ""; toast(errMsg(e), "fehler"); }
+    btn.disabled = false;
   };
 }
 
@@ -1459,7 +1739,7 @@ function viewEinstellungen(main) {
     const data = JSON.parse(JSON.stringify(state));
     data.settings.apiKey = "";
     if (data.settings.compat) data.settings.compat.keys = {};
-    const out = { app: "meisterschirm", version: 1, exported: new Date().toISOString(), state: data };
+    const out = { app: "meisterschirm", version: 1, exported: new Date().toISOString(), state: data, kampagnen: await Camp.inactiveAll() };
     if (full) out.chunks = await chunks.all();
     download(`meisterschirm-${(state.campaign.name || "kampagne").replace(/\W+/g, "_")}${full ? "-voll" : ""}.json`, JSON.stringify(out), "application/json");
   };
@@ -1475,13 +1755,15 @@ function viewEinstellungen(main) {
       j.state.settings.apiKey = key;
       j.state.settings.compat = { ...(j.state.settings.compat || {}), keys: state.settings.compat?.keys || {} };
       if (j.chunks) { await chunks.clear(); await chunks.putMany(j.chunks); }
+      await Camp.clearAll();
+      await Camp.restoreAll(j.kampagnen);
       await replaceState(j.state);
       toast("Import erfolgreich."); location.reload();
     } catch (err) { toast(errMsg(err), "fehler"); }
   };
   $("#s-reset").onclick = async () => {
-    if (!confirm("Wirklich ALLE Daten (Kampagne, Bücher, Charaktere) löschen?")) return;
-    await chunks.clear(); await replaceState(defaultState()); location.reload();
+    if (!confirm("Wirklich ALLE Daten (alle Kampagnen, Bücher, Charaktere) löschen?")) return;
+    await chunks.clear(); await Camp.clearAll(); await replaceState(defaultState()); location.reload();
   };
 }
 
@@ -1720,6 +2002,7 @@ function applyDesign(name) {
 // ======================================================================
 await loadState();
 migrateGlossary();
+Camp.ensureCampaigns();
 applyDesign(state.settings.design || document.documentElement.dataset.theme);
 $("#ton-aus").onclick = () => Sound.stopAll();
 let costsView = null;

@@ -113,6 +113,22 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Die Generatoren füllten den ersten Bildschirm, der Chat steckte als Scrollkasten in der scrollenden Seite, und die
     Eingabe lag unterhalb des Bildschirms. Jetzt (≤ 900 px): Die Generatoren sind eine wischbare Leiste oben, der
     Verlauf füllt den Rest, die Eingabe bleibt immer sichtbar (`100dvh`). Cache auf v16.
+21. **Kampagnen-Seite** (Wunsch: „Wo ist meine Kampagne, wie starte ich wieder hinein?“ – die App kannte nur eine
+    Kampagne, ein neues Orakel überschrieb das alte). Startseite „🏰 Kampagnen“: oben alle Kampagnen als wischbare Leiste,
+    die aktive steht auch in der Navigation. Technik (`js/campaigns.js`): Die aktive Kampagne bleibt im Zustand, damit
+    alle Ansichten unverändert laufen; die anderen liegen in IndexedDB unter `kampagne:<id>`. Beim Wechsel wird
+    abgelegt und geladen (`BOUND`: Kampagne/Welt, Chat, Log, Zusammenfassungen, Charaktere, Kampf, KI-Spielleitung,
+    Handouts, Klangszenen, Orakel). Global bleiben Bibliothek, Glossare, eigene Sounddateien, Einstellungen, Kosten.
+    Bisherige Daten werden beim ersten Start zur ersten Kampagne. Reiter: Übersicht (Weiterspielen, Kampagnenbibel),
+    Sitzungen (Plan + Ausarbeitung + Log + Zusammenfassung je Sitzung, Status geplant/läuft/gespielt, Log direkt in
+    der Sitzung, „Sitzung beenden“ → Zusammenfassung + Vorschläge), Welt (bisheriges Gedächtnis, ✍️ eigen / ✨ KI),
+    Spieler (Kopieren aus anderer Kampagne), Material, Notizen (gehen als SL-Wissen an die KI). Neue Kampagne: leer,
+    mit dem Orakel oder aus einem Gamebook. Einzel-Export/-Import, Komplett-Sicherung enthält alle Kampagnen.
+    **KI fragt immer:** Assistent und Generatoren hängen bei neuen NSCs/Orten/Fäden einen unsichtbaren Block
+    `<kampagne>[…]</kampagne>` an; darunter erscheint „📥 In die Kampagne übernehmen?“ mit abwählbaren Einträgen.
+    Das Log und „Sitzung beenden“ schlagen ebenfalls nur vor. Vorhandenes wird nur ergänzt, eigene Einträge nie
+    überschrieben. Das Orakel fragt einmal nach der Bibel („Als neue Kampagne anlegen“ oder „In … übernehmen“, bei
+    leerer Kampagne nur „anlegen“); danach landen Plan und Ausarbeitung automatisch dort.
 
 ## Offene Hindernisse
 
