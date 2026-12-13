@@ -64,7 +64,10 @@ export const chunks = {
 // Zentraler App-Zustand (klein genug für ein Objekt)
 export const defaultState = () => ({
   settings: { apiKey: "", model: "claude-opus-5-5", effort: "medium", language: "Deutsch", system: "", design: "", provider: "claude", compat: { preset: "openrouter", keys: {}, models: {}, baseUrls: {} } },
-  campaign: { name: "Meine Kampagne", pitch: "", tone: "", entities: [] },
+  // Aktive Kampagne. Alles, was in campaigns.js unter BOUND steht, gehört zu ihr; die übrigen liegen in kv "kampagne:<id>".
+  campaign: { id: "", name: "Meine Kampagne", pitch: "", tone: "", entities: [], notes: "", played: [], current: 0, created: 0, lastPlayed: 0, extraSessions: [] },
+  campaigns: [], // Übersicht aller Kampagnen {id, name, tone, created, lastPlayed, played, total}
+
   docs: [], // {id, name, kind: 'regelwerk'|'gamebook'|'sonstiges', pages, chunks, added}
   chat: [], // {role, content}
   log: [], // {id, session, text, ts}
@@ -99,12 +102,18 @@ export function save() {
   saveTimer = setTimeout(() => kv.set("state", state), 250);
 }
 
+/** Sofort speichern (z. B. vor einem Kampagnenwechsel). */
+export function saveNow() {
+  clearTimeout(saveTimer);
+  return kv.set("state", state);
+}
+
 export function replaceState(s) {
   state = deepMerge(defaultState(), s);
   return kv.set("state", state);
 }
 
-function deepMerge(base, extra) {
+export function deepMerge(base, extra) {
   for (const k of Object.keys(extra || {})) {
     if (base[k] && typeof base[k] === "object" && !Array.isArray(base[k]) && extra[k] && typeof extra[k] === "object" && !Array.isArray(extra[k])) {
       base[k] = deepMerge(base[k], extra[k]);

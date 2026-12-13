@@ -1,6 +1,7 @@
 // 🔮 Das Orakel: arbeitet aus einem Regelwerk eine ganze Kampagne aus – in Stufen.
 // 1 Session Zero (Grundlage, Länge, Gruppe, Feinschliff) → 2 fünf Grundstimmungen → 3 drei Kampagnenideen
 // → 4 Kampagnenbibel → 5 Sitzungsplan. Ergebnisse gehen auf Wunsch ins Gedächtnis und in den Kampf.
+import * as Camp from "./campaigns.js";
 import { state, save, uid } from "./store.js";
 import { askJSON, systemPrompt, usesClaude } from "./ai.js";
 import { search, formatExcerpts, docText } from "./library.js";
@@ -25,6 +26,16 @@ function fresh() {
   };
 }
 const O = () => (state.oracle ||= fresh());
+/** Gehört die Bibel schon zu einer Kampagne? (Ältere Stände: gleicher Name zählt als übernommen.) */
+const adopted = (o) => !!o.bible && (o.adopted || state.campaign.name === o.bible.titel);
+/** Ist die aktive Kampagne noch leer (z. B. gerade mit „Neue Kampagne → Orakel“ angelegt)? */
+const campaignEmpty = () => !state.campaign.entities.length && !state.log.length && !state.chat.length && !state.characters.length;
+function adoptBanner(o) {
+  return `<div class="hinweis or-adopt"><b>📚 Soll daraus eine Kampagne werden?</b> Dann landen Plan und Ausarbeitung dort, und NSCs, Orte und Fraktionen kommen in ihre Welt.
+    <div class="zeile">${campaignEmpty()
+      ? `<button id="or-hier" class="or-haupt">✓ Kampagne „${esc(o.bible.titel)}“ anlegen</button>`
+      : `<button id="or-neu-kamp" class="or-haupt">📚 Als neue Kampagne anlegen</button><button id="or-hier" class="zweit">In „${esc(state.campaign.name)}“ übernehmen</button>`}</div></div>`;
+}
 const docName = (id) => state.docs.find((d) => d.id === id)?.name || "";
 const same = (a, b) => !!a && !!b && (a.name ?? a.titel) === (b.name ?? b.titel); // nach Neuladen sind es neue Objekte
 const lvl = (v, a, b, c) => (v < 34 ? a : v > 66 ? c : b);
@@ -210,8 +221,12 @@ function toMemory(o) {
   const add = (type, name, text) => {
     if (!name) return 0;
     const hit = ents.find((e) => e.type === type && e.name.toLowerCase() === String(name).toLowerCase());
-    if (hit) { hit.text = text; return 0; }
-    ents.push({ id: uid(), type, name: String(name), text }); return 1;
+    if (hit) {
+      if (hit.src === "eigen") { if (!hit.text.includes(text)) hit.text += `\n\n✨ Orakel: ${text}`; } // Eigenes nie überschreiben
+      else hit.text = text;
+      return 0;
+    }
+    ents.push({ id: uid(), type, name: String(name), text, src: "ki" }); return 1;
   };
   let n = 0;
   n += add("notiz", `🔮 ${b.titel}`, `${b.praemisse}\n\nGeheimnis (nur SL): ${b.geheimnis}\n\nZeitleiste des Gegenspielers:\n${(b.gegenspieler?.zeitleiste || []).map((t) => `- ${t.wann}: ${t.ereignis}`).join("\n")}\n\nFinale: ${b.finale || ""}`);
@@ -270,6 +285,56 @@ function speak(text) {
 
 // ---------- Ansicht ----------
 /** ctx: { addFoes(foes), needKey(), go(name), openHandout(art, daten), shareText(text) } aus app.js */
+// ---------- Ausarbeitung anzeigen (auch in der Kampagnen-Ansicht genutzt) ----------
+/** Vorlesetext-Kasten mit „Vorlesen“ und „Zeigen“. */
+export const box = (t, cls = "") => `<div class="or-vorlesen ${cls}"><p>${esc(t || "").replace(/\n/g, "<br>")}</p><div class="or-vl-knoepfe"><button class="mini" data-sprich="${encodeURIComponent(t || "")}" title="Vom Gerät vorlesen lassen">🔊 Vorlesen</button><button class="mini" data-zeig="${encodeURIComponent(t || "")}" title="Auf der Spieleransicht zeigen">📺 Zeigen</button></div></div>`;
+
+/** Eine Sitzung des Plans mit ihrer Ausarbeitung. Mit {kompakt:true} ohne Karte und Kopf (für die Kampagnen-Ansicht). */
+export function prepSection(o, s, { kompakt = false } = {}) {
+  const p = o.prep?.[s.nr];
+  if (kompakt) return p ? prepBody(o, s, p) : "";
+  return `
+      <section class="karte or-karte or-prep">
+        <div class="kopf"><h2>Sitzung ${s.nr}: ${esc(s.titel)}</h2><div class="zeile">${p ? `<span class="or-chip ok">✓ spielfertig</span>` : `<span class="or-chip">offen</span>`}<button class="zweit mini" data-prep="${s.nr}">${p ? "Neu ausarbeiten" : "✨ Ausarbeiten"}</button></div></div>
+        ${!p ? `<p class="klein">${esc(s.ziel)}</p>` : prepBody(o, s, p)}
+      </section>`;
+}
+function prepBody(o, s, p) {
+  return `
+        <h3>Rückblick</h3>${box(p.rueckblick)}
+        ${(p.szenen || []).map((x, i) => `
+          <details class="or-szene" ${i === 0 ? "open" : ""}><summary><b>Szene ${i + 1}: ${esc(x.titel)}</b></summary>
+            ${box(x.vorlesetext)}
+            <p><b>Für die Spielleitung:</b> ${esc(x.sl_info || "")}</p>
+            ${x.proben?.length ? `<div class="or-tabelle"><table class="tabelle klein stapel"><thead><tr><th>Probe</th><th>Fertigkeit</th><th>Schwierigkeit</th><th>Erfolg</th><th>Misserfolg</th></tr></thead><tbody>${x.proben.map((r) => `<tr><td data-l="Probe">${esc(r.was)}</td><td data-l="Fertigkeit">${esc(r.probe)}</td><td data-l="Schwierigkeit">${esc(r.schwierigkeit)}</td><td data-l="Erfolg">${esc(r.erfolg)}</td><td data-l="Misserfolg">${esc(r.misserfolg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+            ${x.dialoge?.length ? `<ul class="or-dialoge">${x.dialoge.map((d) => `<li><b>${esc(d.name)}:</b> „${esc(String(d.zitat).replace(/^[„"]|[“"]$/g, ""))}“</li>`).join("")}</ul>` : ""}
+            ${x.klang?.musik || x.klang?.atmo?.length ? `<button class="zweit mini" data-klang="${s.nr}:${i}">🎵 Stimmung: ${esc([Sound.MUSIC.find((m) => m.id === x.klang.musik)?.name, ...x.klang.atmo.map((a) => Sound.AMBIENCE.find((y) => y.id === a)?.name)].filter(Boolean).join(" + "))}</button>` : ""}
+          </details>`).join("")}
+        ${p.handouts?.length ? `<h3>Handouts</h3><div class="or-handouts">${p.handouts.map((h, k) => `<div class="or-handout"><b>${esc(h.titel || h.kopf || h.art)}</b> <span class="or-art">${esc(h.art)}</span><p class="klein">${esc(String(h.text).slice(0, 160))}${String(h.text).length > 160 ? " …" : ""}</p><button class="zweit mini" data-handout="${s.nr}:${k}">✉️ Als Handout öffnen</button></div>`).join("")}</div>` : ""}
+        ${s.begegnungen?.length ? `<button class="zweit mini" data-kampf="${o.sessions.indexOf(s)}">⚔️ Begegnungen in den Kampf</button>` : ""}
+        <h3>Schluss</h3>${box(p.abschluss)}`;
+}
+
+/** Knöpfe in Vorlesetexten und Ausarbeitungen verdrahten (Vorlesen, Zeigen, Klang, Handout, Kampf). */
+export function bindPrep(root, o, ctx) {
+  $$("[data-sprich]", root).forEach((b) => (b.onclick = () => speak(decodeURIComponent(b.dataset.sprich))));
+  $$("[data-zeig]", root).forEach((b) => (b.onclick = () => ctx.shareText?.(decodeURIComponent(b.dataset.zeig))));
+  $$("[data-klang]", root).forEach((b) => (b.onclick = () => {
+    const [nr, i] = b.dataset.klang.split(":").map(Number), k = o.prep[nr].szenen[i].klang;
+    Sound.unlock(); Sound.setScene({ music: k.musik || null, ambience: k.atmo || [] });
+    toast("🎵 Stimmung gestartet – stoppen oben mit 🔊 Stopp.");
+  }));
+  $$("[data-handout]", root).forEach((b) => (b.onclick = () => {
+    const [nr, k] = b.dataset.handout.split(":").map(Number), h = o.prep[nr].handouts[k];
+    ctx.openHandout?.(h.art, h);
+  }));
+  $$("[data-kampf]", root).forEach((b) => (b.onclick = () => {
+    const s = o.sessions[Number(b.dataset.kampf)], foes = [];
+    for (const x of s.begegnungen || []) { const k = Math.max(1, Math.min(12, Number(x.anzahl) || 1)); for (let i = 1; i <= k; i++) foes.push({ name: k > 1 ? `${x.name} ${i}` : x.name, lp: x.lp, rs: x.rs, iniBonus: x.iniBonus, werte: x.werte }); }
+    ctx.addFoes(foes); toast(`${foes.length} Gegner im Kampf-Tracker.`); ctx.go("kampf");
+  }));
+}
+
 export function viewOrakel(main, ctx) {
   const o = O();
   o.prep ||= {};
@@ -338,7 +403,6 @@ export function viewOrakel(main, ctx) {
       </section>`;
   } else if (o.step === 6 && o.sessions.length) {
     const doneN = o.sessions.filter((s) => o.prep[s.nr]).length, missing = o.sessions.length - doneN;
-    const box = (t, cls = "") => `<div class="or-vorlesen ${cls}"><p>${esc(t || "").replace(/\n/g, "<br>")}</p><div class="or-vl-knoepfe"><button class="mini" data-sprich="${encodeURIComponent(t || "")}" title="Vom Gerät vorlesen lassen">🔊 Vorlesen</button><button class="mini" data-zeig="${encodeURIComponent(t || "")}" title="Auf der Spieleransicht zeigen">📺 Zeigen</button></div></div>`;
     body = `
       <section class="karte or-karte">
         <div class="kopf"><h2>Ausarbeitung</h2><span class="klein">${doneN} von ${o.sessions.length} Sitzungen spielfertig</span></div>
@@ -352,28 +416,13 @@ export function viewOrakel(main, ctx) {
         </div>
         <p class="klein">${missing ? esc(estimate(missing)) : "Einzelne Sitzungen lassen sich unten neu ausarbeiten."}</p>
       </section>
-      ${o.sessions.map((s) => { const p = o.prep[s.nr]; return `
-      <section class="karte or-karte or-prep">
-        <div class="kopf"><h2>Sitzung ${s.nr}: ${esc(s.titel)}</h2><div class="zeile">${p ? `<span class="or-chip ok">✓ spielfertig</span>` : `<span class="or-chip">offen</span>`}<button class="zweit mini" data-prep="${s.nr}">${p ? "Neu ausarbeiten" : "✨ Ausarbeiten"}</button></div></div>
-        ${!p ? `<p class="klein">${esc(s.ziel)}</p>` : `
-        <h3>Rückblick</h3>${box(p.rueckblick)}
-        ${(p.szenen || []).map((x, i) => `
-          <details class="or-szene" ${i === 0 ? "open" : ""}><summary><b>Szene ${i + 1}: ${esc(x.titel)}</b></summary>
-            ${box(x.vorlesetext)}
-            <p><b>Für die Spielleitung:</b> ${esc(x.sl_info || "")}</p>
-            ${x.proben?.length ? `<div class="or-tabelle"><table class="tabelle klein stapel"><thead><tr><th>Probe</th><th>Fertigkeit</th><th>Schwierigkeit</th><th>Erfolg</th><th>Misserfolg</th></tr></thead><tbody>${x.proben.map((r) => `<tr><td data-l="Probe">${esc(r.was)}</td><td data-l="Fertigkeit">${esc(r.probe)}</td><td data-l="Schwierigkeit">${esc(r.schwierigkeit)}</td><td data-l="Erfolg">${esc(r.erfolg)}</td><td data-l="Misserfolg">${esc(r.misserfolg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-            ${x.dialoge?.length ? `<ul class="or-dialoge">${x.dialoge.map((d) => `<li><b>${esc(d.name)}:</b> „${esc(String(d.zitat).replace(/^[„"]|[“"]$/g, ""))}“</li>`).join("")}</ul>` : ""}
-            ${x.klang?.musik || x.klang?.atmo?.length ? `<button class="zweit mini" data-klang="${s.nr}:${i}">🎵 Stimmung: ${esc([Sound.MUSIC.find((m) => m.id === x.klang.musik)?.name, ...x.klang.atmo.map((a) => Sound.AMBIENCE.find((y) => y.id === a)?.name)].filter(Boolean).join(" + "))}</button>` : ""}
-          </details>`).join("")}
-        ${p.handouts?.length ? `<h3>Handouts</h3><div class="or-handouts">${p.handouts.map((h, k) => `<div class="or-handout"><b>${esc(h.titel || h.kopf || h.art)}</b> <span class="or-art">${esc(h.art)}</span><p class="klein">${esc(String(h.text).slice(0, 160))}${String(h.text).length > 160 ? " …" : ""}</p><button class="zweit mini" data-handout="${s.nr}:${k}">✉️ Als Handout öffnen</button></div>`).join("")}</div>` : ""}
-        ${s.begegnungen?.length ? `<button class="zweit mini" data-kampf="${o.sessions.indexOf(s)}">⚔️ Begegnungen in den Kampf</button>` : ""}
-        <h3>Schluss</h3>${box(p.abschluss)}`}
-      </section>`; }).join("")}`;
+      ${o.sessions.map((s) => prepSection(o, s)).join("")}`;
   } else if (o.step >= 4 && o.bible) {
     const b = o.bible;
     body = `
+      ${adopted(o) ? "" : adoptBanner(o)}
       <section class="karte or-karte or-bibel">
-        <div class="kopf"><h2>${esc(b.titel)}</h2><div class="zeile"><button id="or-mem" class="zweit" title="NSCs, Orte, Fraktionen und Gegenspieler ins Kampagnengedächtnis – dann kennen Assistent und KI-Spielleitung die Kampagne">🧠 Ins Gedächtnis</button><button id="or-uebernehmen" class="zweit">Als aktuelle Kampagne</button><button id="or-md" class="zweit">⬇ Markdown</button></div></div>
+        <div class="kopf"><h2>${esc(b.titel)}</h2><div class="zeile">${adopted(o) ? `<button id="or-mem" class="zweit" title="NSCs, Orte, Fraktionen und Gegenspieler erneut in die Welt der Kampagne übernehmen">🧠 Welt aktualisieren</button>` : ""}<button id="or-md" class="zweit">⬇ Markdown</button></div></div>
         <p class="or-praemisse">${esc(b.praemisse)}</p>
         <div class="or-raster">
           <div><h3>Das Geheimnis <small>nur SL</small></h3><p>${esc(b.geheimnis)}</p>
@@ -397,7 +446,7 @@ export function viewOrakel(main, ctx) {
         <div class="zeile"><button id="or-planen" class="${o.sessions.length ? "zweit" : "or-haupt"}">${o.sessions.length ? "Neu planen" : "🗺️ Sitzungen planen"}</button>${o.sessions.length ? `<button id="or-zur-prep" class="or-haupt">📜 Weiter: Ausarbeitung</button>` : ""}<span class="klein">${esc(estimate(requestsLeft(o).plan))}</span></div>
       </section>`;
   }
-  main.innerHTML = `<div class="or-kopf"><div class="or-orb" aria-hidden="true"></div><div><h2>Das Orakel</h2><p class="klein">Aus deinem Regelwerk wird eine ganze Kampagne.</p></div><button id="or-reset" class="zweit mini">Neu beginnen</button></div>${stepper}${body}`;
+  main.innerHTML = `<div class="or-kopf"><div class="or-orb" aria-hidden="true"></div><div><h2>Das Orakel</h2><p class="klein">Aus deinem Regelwerk wird eine ganze Kampagne. ${adopted(o) ? `Gehört zu <a href="#start">📚 ${esc(state.campaign.name)}</a>.` : ""}</p></div><button id="or-reset" class="zweit mini">Neu beginnen</button></div>${stepper}${body}`;
 
   // ---------- Bedienung ----------
   $$(".or-schritte li.erreicht", main).forEach((li) => (li.onclick = () => { const n = Number(li.dataset.step); if (n <= 3 && !(n === 1 || (n === 2 && o.styles.length) || (n === 3 && o.concepts.length))) return; o.step = n; save(); viewOrakel(main, ctx); }));
@@ -435,11 +484,7 @@ export function viewOrakel(main, ctx) {
     $("#or-bibel").onclick = (e) => run(e.currentTarget, "Das Orakel schreibt die Kampagnenbibel …", () => genBible(o), 4);
   }
   // gemeinsam für Schritt 5 und 6
-  $$("[data-kampf]", main).forEach((b) => (b.onclick = () => {
-    const s = o.sessions[Number(b.dataset.kampf)], foes = [];
-    for (const x of s.begegnungen || []) { const k = Math.max(1, Math.min(12, Number(x.anzahl) || 1)); for (let i = 1; i <= k; i++) foes.push({ name: k > 1 ? `${x.name} ${i}` : x.name, lp: x.lp, rs: x.rs, iniBonus: x.iniBonus, werte: x.werte }); }
-    ctx.addFoes(foes); toast(`${foes.length} Gegner im Kampf-Tracker.`); ctx.go("kampf");
-  }));
+  bindPrep(main, o, ctx);
   if (o.step === 6 && o.sessions.length) {
     let stop = false;
     const all = async (btn) => {
@@ -463,26 +508,22 @@ export function viewOrakel(main, ctx) {
       if (o.prep[s.nr] && !confirm(`Sitzung ${s.nr} neu ausarbeiten? Die bisherige Ausarbeitung wird ersetzt.`)) return;
       run(e.currentTarget, `Sitzung ${s.nr} wird ausgearbeitet …`, () => genPrep(o, s), 6);
     }));
-    $$("[data-sprich]", main).forEach((b) => (b.onclick = () => speak(decodeURIComponent(b.dataset.sprich))));
-    $$("[data-zeig]", main).forEach((b) => (b.onclick = () => ctx.shareText?.(decodeURIComponent(b.dataset.zeig))));
-    $$("[data-klang]", main).forEach((b) => (b.onclick = () => {
-      const [nr, i] = b.dataset.klang.split(":").map(Number), k = o.prep[nr].szenen[i].klang;
-      Sound.unlock(); Sound.setScene({ music: k.musik || null, ambience: k.atmo || [] });
-      toast("🎵 Stimmung gestartet – stoppen oben mit 🔊 Stopp.");
-    }));
-    $$("[data-handout]", main).forEach((b) => (b.onclick = () => {
-      const [nr, k] = b.dataset.handout.split(":").map(Number), h = o.prep[nr].handouts[k];
-      ctx.openHandout?.(h.art, h);
-    }));
   }
   if (o.step >= 4 && o.step <= 5 && o.bible) {
     $("#or-zur-prep")?.addEventListener("click", () => { o.step = 6; save(); viewOrakel(main, ctx); });
-    $("#or-mem").onclick = () => { const n = toMemory(o); toast(n ? `${n} Einträge ins Kampagnengedächtnis übernommen.` : "Gedächtnis aktualisiert."); };
-    $("#or-uebernehmen").onclick = () => {
-      if (!confirm(`„${o.bible.titel}“ als aktuelle Kampagne eintragen (Name, Prämisse, Ton) und ins Gedächtnis übernehmen?`)) return;
+    $("#or-mem")?.addEventListener("click", () => { const n = toMemory(o); toast(n ? `${n} neue Einträge in der Welt der Kampagne.` : "Welt der Kampagne aktualisiert."); });
+    const adopt = () => {
       Object.assign(state.campaign, { name: o.bible.titel, pitch: o.bible.praemisse, tone: `${o.style?.name || ""}${o.mix ? ` + ${o.mix.name}` : ""}${o.setup.rulebook ? `, ${docName(o.setup.rulebook)}` : ""}` });
-      toMemory(o); toast("Kampagne übernommen – sie steht jetzt unter „Kampagne“ und im Gedächtnis.");
+      o.adopted = true; toMemory(o); Camp.refreshMeta(); save(); ctx.onCampaign?.();
+      toast(`📚 Kampagne „${o.bible.titel}“ angelegt – Plan und Ausarbeitung landen ab jetzt automatisch dort.`); rerender();
     };
+    $("#or-hier")?.addEventListener("click", adopt);
+    $("#or-neu-kamp")?.addEventListener("click", async () => {
+      const moved = state.oracle;
+      state.oracle = null;               // bleibt nicht doppelt in der bisherigen Kampagne
+      await Camp.create({ name: o.bible.titel });
+      state.oracle = moved; adopt();
+    });
     $("#or-md").onclick = () => download(`${o.bible.titel.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.md`, toMarkdown(o), "text/markdown");
     $("#or-planen").onclick = (e) => {
       if (o.sessions.length && !confirm("Den Sitzungsplan neu schreiben? Der bisherige Plan wird ersetzt.")) return;
