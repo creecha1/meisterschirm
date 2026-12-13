@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.8 – Dezember 2026: Menü – Vorbereiten und Spielen
+- Großer Knopf „Spielen“ oben im Menü – öffnet den Live-Modus und zeigt die nächste oder laufende Sitzung
+- Ordner „Vorbereiten“: Kampagnen, Ideen & Fragen, Orakel, Charaktere, Handouts, Karten, Klangkulisse
+- Der SL-Assistent heißt jetzt „Ideen & Fragen“; große Vollseiten für Kampf, Spieleransicht und KI-Spielleitung unter „Tisch-Extras“
+
 ## 1.7 – Dezember 2026: Werkzeuge am Tisch
 - Live-Modus mit Werkzeugleiste: Würfel, Kampf, Klang, Zeigen, Spieler
 - Jedes Werkzeug öffnet eine Schublade am Rand (am Handy von unten) – die Vorlesetexte bleiben sichtbar

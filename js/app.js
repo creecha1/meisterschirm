@@ -96,7 +96,7 @@ function needKey() {
 const VIEWS = {
   start: { title: "Kampagnen", icon: "start", render: viewStart },
   live: { title: "Live-Modus", icon: "live", render: viewLive },
-  assistent: { title: "SL-Assistent", icon: "assistent", render: viewAssistent },
+  assistent: { title: "Ideen & Fragen", icon: "assistent", render: viewAssistent },
   orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
   bibliothek: { title: "Bibliothek", icon: "bibliothek", render: viewBibliothek },
   recherche: { title: "Recherche", icon: "recherche", render: viewRecherche },
@@ -137,23 +137,27 @@ function route() {
 }
 
 // Menü: Kampagnen oben, darunter zwei aufklappbare Ordner, Einstellungen unten
+// Menü: oben der große Knopf „Spielen“ (Live-Modus), darunter Ordner
 const NAV = [
-  "start",
-  { id: "tisch", title: "Am Spieltisch", icon: "tisch", hint: "gehört zur aktiven Kampagne", items: ["live", "assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "spielleitung"] },
+  { id: "vorbereiten", title: "Vorbereiten", icon: "tisch", hint: "alles, was du vor der Sitzung machst", items: ["start", "assistent", "orakel", "charaktere", "handouts", "karten", "klang"] },
+  { id: "tisch", title: "Tisch-Extras", icon: "kampf", hint: "große Vollseiten für Sonderfälle – das Wichtigste steckt im Live-Modus", items: ["kampf", "teilen", "spielleitung"] },
   { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "uebersetzen"] },
   "einstellungen",
 ];
 // Einsteiger sehen nur das Nötigste, flach ohne Ordner
-const NAV_EINFACH = ["start", "live", "assistent", "orakel", "kampf", "charaktere", "bibliothek", "einstellungen"];
+const NAV_EINFACH = ["start", "assistent", "orakel", "charaktere", "bibliothek", "einstellungen"];
 const profi = () => state.settings.modus !== "einsteiger";
 const NAV_LABEL = { bibliothek: "Nachschlagen", uebersetzen: "Übersetzen & Glossar" };
 // Unterseiten: welche Seite im Menü markiert wird, und Reiter oben auf der Seite
 const PARENT = { recherche: "bibliothek", glossar: "uebersetzen", log: "start" };
 const SUBTABS = { bibliothek: [["bibliothek", "Bibliothek"], ["recherche", "Recherche"]], uebersetzen: [["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]] };
 const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${NAV_LABEL[k] || VIEWS[k].title}</span></a>`;
-const folderOpen = (id) => { try { return localStorage.getItem("ms-nav-" + id) === "auf"; } catch { return false; } };
+const folderOpen = (id) => { try { const v = localStorage.getItem("ms-nav-" + id); return v ? v === "auf" : id === "vorbereiten"; } catch { return id === "vorbereiten"; } };
+/** Großer Knopf „Spielen“ oben im Menü – zeigt die Sitzung, die als Nächstes dran ist. */
+const playButton = () => { const c = state.campaign, nr = c.current || c.liveNr || Camp.nextSession();
+  return `<a href="#live" data-view="live" class="nav-spielen"><span class="ico">${icon("live")}</span><span><b>Spielen</b><small>${c.current ? `Sitzung ${nr} läuft` : `Sitzung ${nr}`}</small></span></a>`; };
 function renderNav() {
-  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + (!profi() ? NAV_EINFACH.map((k) => navLink(k)).join("") : NAV.map((n) => typeof n === "string" ? navLink(n) : `
+  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + playButton() + (!profi() ? NAV_EINFACH.map((k) => navLink(k)).join("") : NAV.map((n) => typeof n === "string" ? navLink(n) : `
     <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
       <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${icon(n.icon)}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
       <div class="nav-ordner-inhalt">${n.items.map((k) => navLink(k, true)).join("")}</div>
@@ -193,6 +197,8 @@ function openNavFor(name) {
 function updateNavCampaign() {
   const el = $("#nav-kampagne");
   if (el) el.textContent = state.campaign.name || "Ohne Namen";
+  const sp = $(".nav-spielen"); if (sp) sp.outerHTML = playButton();
+  $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === (PARENT[location.hash.slice(1)] || location.hash.slice(1) || "start")));
 }
 
 // ======================================================================
@@ -307,7 +313,6 @@ function tabUebersicht(el, main) {
         ? `<button id="k-zur" class="or-haupt">▶ Zur Sitzung</button><button id="k-ende" class="zweit">■ Sitzung beenden</button>`
         : `<button id="k-weiter" class="or-haupt">▶ ${c.played?.length || state.log.length ? "Weiterspielen" : "Erste Sitzung starten"}</button>`}</div>
     </div>
-    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.filter((k) => profi() || NAV_EINFACH.includes(k)).map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${icon(VIEWS[k].icon)}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
     <div class="zeile">
       <span class="stat">${c.entities.length} in der Welt</span>
       <span class="stat">${c.played?.length || 0} gespielt</span>
@@ -322,7 +327,7 @@ function tabUebersicht(el, main) {
       : `<div class="k-start"><h3>Wie soll es weitergehen?</h3>
         <div class="k-wege">
           <a class="k-weg" href="#orakel"><b>Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
-          <a class="k-weg" href="#assistent"><b>Mit dem Assistenten</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
+          <a class="k-weg" href="#assistent"><b>Mit „Ideen &amp; Fragen“</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
           <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
@@ -426,7 +431,7 @@ async function finishSession(nr, main) {
 function tabWelt(el) {
   const c = state.campaign;
   el.innerHTML = `
-    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen SL-Assistent, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
+    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen „Ideen &amp; Fragen“, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
       <div><button id="e-neu">+ Eintrag</button></div></div>
     <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
       <ul>
@@ -1569,12 +1574,12 @@ function viewLive(main) {
   $$("[data-lt]", main).forEach((b) => (b.onclick = () => { liveTab = b.dataset.lt; re(); }));
   $$("[data-tool]", main).forEach((b) => (b.onclick = () => openTool(b.dataset.tool)));
   renderTool();
-  $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); c.liveNr = nr; c.liveStart = Date.now(); liveClosing = 0; save(); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); re(); });
+  $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); c.liveNr = nr; c.liveStart = Date.now(); liveClosing = 0; save(); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); updateNavCampaign(); re(); });
   if (running) {
     const tick = () => { const el = $("#lv-uhr"); if (!el || location.hash !== "#live") return clearInterval(liveTimer); const m = Math.floor((Date.now() - (c.liveStart || c.lastPlayed || Date.now())) / 60000); el.textContent = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h`; };
     tick(); liveTimer = setInterval(tick, 30000);
   }
-  $("#lv-stop")?.addEventListener("click", () => { Camp.endSession(nr); c.liveNr = nr; liveClosing = nr; save(); re(); closeSession(nr, re); });
+  $("#lv-stop")?.addEventListener("click", () => { Camp.endSession(nr); c.liveNr = nr; liveClosing = nr; save(); updateNavCampaign(); re(); closeSession(nr, re); });
   $("#lv-log").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !e.target.value.trim()) return;
     if (!running && liveClosing !== nr) Camp.startSession(nr);
@@ -1935,7 +1940,7 @@ function viewGlossar(main) {
   main.innerHTML = `
     <section class="karte">
       <div class="kopf"><h2>Glossar</h2><div><button id="g-neu">+ Neues Glossar</button></div></div>
-      <p class="klein">Ein Glossar pro Regelsystem (z. B. „D&amp;D 5e EN→DE“, „DSA 5“). Das <b>aktive Glossar</b> gilt automatisch für Übersetzung, SL-Assistent, Generatoren und KI-Spielleitung – so heißen Hit Points überall gleich.</p>
+      <p class="klein">Ein Glossar pro Regelsystem (z. B. „D&amp;D 5e EN→DE“, „DSA 5“). Das <b>aktive Glossar</b> gilt automatisch für Übersetzung, „Ideen &amp; Fragen“, Generatoren und KI-Spielleitung – so heißen Hit Points überall gleich.</p>
       ${state.glossaries.length ? `
       <div class="zeile">
         <label>Aktives Glossar <select id="g-wahl">${state.glossaries.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.entries.length})</option>`).join("")}</select></label>

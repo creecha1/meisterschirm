@@ -891,3 +891,12 @@ ul.fuer-dich { padding-left: 1.2em; }
   .live-werkzeuge button { padding: 9px 12px; }
   .live-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 72vh; border-radius: 16px 16px 0 0; }
 }
+
+/* Großer Knopf „Spielen“ oben im Menü */
+#nav a.nav-spielen { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--gold); color: var(--akzent-text); text-decoration: none; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+#nav a.nav-spielen .ico { opacity: 1; }
+#nav a.nav-spielen .sym { width: 26px; height: 26px; }
+#nav a.nav-spielen b { display: block; font-size: 1.1rem; letter-spacing: .02em; }
+#nav a.nav-spielen small { display: block; font-size: .78rem; opacity: .8; }
+#nav a.nav-spielen:hover { filter: brightness(1.07); }
+#nav a.nav-spielen.aktiv { outline: 2px solid var(--gold2); outline-offset: 2px; font-weight: normal; }

@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.7";
+export const VERSION = "1.8";
 export const CHANGELOG = [
+  { v: "1.8", d: "Dezember 2026", t: "Menü: Vorbereiten und Spielen", p: [
+    "Großer Knopf „Spielen“ oben im Menü – öffnet den Live-Modus und zeigt die nächste oder laufende Sitzung",
+    "Ordner „Vorbereiten“: Kampagnen, Ideen & Fragen, Orakel, Charaktere, Handouts, Karten, Klangkulisse",
+    "Der SL-Assistent heißt jetzt „Ideen & Fragen“; große Vollseiten für Kampf, Spieleransicht und KI-Spielleitung unter „Tisch-Extras“" ] },
   { v: "1.7", d: "Dezember 2026", t: "Werkzeuge am Tisch", p: [
     "Live-Modus mit Werkzeugleiste: Würfel, Kampf, Klang, Zeigen, Spieler",
     "Jedes Werkzeug öffnet eine Schublade am Rand (am Handy von unten) – die Vorlesetexte bleiben sichtbar",
