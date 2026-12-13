@@ -15,6 +15,7 @@ Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](d
 | 🗺️ **Karten** | Welt, Inselreich, Region, Stadt, Dungeon, Battlemap mit Raster. 5 Stile: Pergament, Farbiger Atlas, Aquarell, Hologramm/Sci-Fi, druckfreundlich. Die KI gestaltet und beschriftet nach deiner Beschreibung und erzeugt eine Legende mit Spielaufhängern. Export als PNG. |
 | ✉️ **Handouts** | Briefe mit Siegel, Steckbriefe, Zeitungen, Telegramme (1920er), Tagebuchseiten und Terminal-Logs. Die KI schreibt den Inhalt passend zur Kampagne, auf Wunsch **ohne Spoiler**; der Browser zeichnet ein gealtertes Dokument. Als PNG speichern, drucken, ablegen oder ins Gedächtnis übernehmen. |
 | 🛡️ **Charaktere** | Bogen-Vorlage **aus dem geladenen Regelwerk ableiten**, Charakter aus einem Konzept erzeugen, bearbeiten, drucken, als JSON exportieren. |
+| 🔮 **Orakel** | Arbeitet aus deinem Regelwerk eine **ganze Kampagne** aus: Session Zero (Länge vom One-Shot bis zum Epos, Gruppe, Gewichtung, Tabus), **fünf zum System passende Grundstimmungen** zur Wahl (mischbar), drei Kampagnenideen, Kampagnenbibel mit Geheimnis, Gegenspieler-Zeitleiste, Fraktionen, Orten und NSCs, dann der Sitzungsplan mit Szenen, Hinweisen (Drei-Hinweis-Regel), Begegnungen mit Werten aus dem Buch und Cliffhangern. Übernahme ins Gedächtnis und in den Kampf, Export als Markdown. |
 | 🎲 **Würfel & Kampf** | Würfel (`1W20+5`, `4W6kh3`, `2W20kl1`, `3W6!`), verdeckte Würfe. Initiative-Tracker mit LP, Rüstung, Zuständen und Runden. Die KI erzeugt Gegner mit Werten direkt in den Tracker. |
 | 🎵 **Klangkulisse** | **Szenen auf einen Knopf** (z. B. „Gewitternacht“, „Die Gruft“, „Roter Alarm“, eigene speicherbar), Musik nach Stimmung mit Überblenden, kombinierbare Atmosphären (live im Browser erzeugt), 21 Soundeffekte (Tasten 1–9) und **eigene Klangdateien**. Die **KI-Spielleitung wechselt Musik und Geräusche passend zur Szene**. Freie Lizenzen, siehe `audio/QUELLEN.md`. |
 | 📺 **Spieleransicht** | Spieler öffnen einen Link oder scannen den QR-Code (Handy, Tablet, zweiter Bildschirm) und sehen **nur, was du mit „📺 Zeigen“ freigibst**: Karten, Handouts, Vorlesetexte, Antworten des Assistenten und die Initiative (Gegner ohne Werte, nur „angeschlagen“, „schwer verletzt“ …). Karten mit **Nebel des Krieges**: mit Finger oder Maus aufdecken, live bei den Spielern. |
@@ -66,6 +67,7 @@ meisterschirm/
   js/library.js   PDF-Import (pdf.js), Abschnitte, BM25-Suche
   js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
   js/handouts.js  Handout-Generator (Canvas, 6 Arten)
+  js/oracle.js    Orakel: Kampagnen-Ausarbeitung in Stufen
   js/compat.js    Kostenlose/lokale Anbieter (OpenRouter, Groq, Ollama; OpenAI-kompatibel)
   js/costs.js     Kostenzähler (Preisliste, Guthaben-Schätzung)
   js/share.js     Spieleransicht – Seite der Spielleitung (BroadcastChannel + PeerJS/WebRTC)
@@ -82,8 +84,16 @@ meisterschirm/
 
 ## Rechtliches
 
-Die Spieleransicht verbindet andere Geräte per WebRTC direkt miteinander. Nur für den Verbindungsaufbau wird kurz der
-kostenlose PeerJS-Server (0.peerjs.com) benutzt; ein Fenster im selben Browser braucht gar keinen Server.
+Die Spieleransicht verbindet andere Geräte verschlüsselt per WebRTC. Für den Verbindungsaufbau wird der PeerJS-Server
+(0.peerjs.com) und ein STUN-Server von Google benutzt; die Inhalte gehen direkt von Gerät zu Gerät oder, wenn das im Netzwerk
+nicht klappt, verschlüsselt über einen Weiterleitungsserver von PeerJS. Ein Fenster im selben Browser braucht keinen Server.
 
 Lade nur Bücher, die du besitzt, und nutze sie nur für deine eigene Runde. Die App lädt nichts hoch außer den
 Textauszügen, die für eine Anfrage an die KI nötig sind.
+
+## Impressum
+
+Ersteller: Florian Nachtigal · privates, nicht-kommerzielles Projekt  
+Kontakt: über die [Issues](https://github.com/creecha1/meisterschirm/issues) dieses Projekts.  
+Meisterschirm steht mit keinem KI-Anbieter und keinem Verlag in Verbindung. Alle Daten bleiben auf dem Gerät der Nutzer;
+was bei KI-Funktionen und Spieleransicht übertragen wird, steht in [impressum.html](impressum.html).

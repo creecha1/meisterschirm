@@ -78,6 +78,20 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Nicht geprüft (Netz hier gesperrt): echte Antworten der Anbieter, CORS bei Groq, Ollama-Zugriff von https-Seiten
     (Chrome fragt nach Zugriff aufs lokale Netz, Safari kann blockieren).
     Nebenbei: `[hidden] { display: none !important }` global, weil display-Regeln das Attribut mehrfach aushebelten.
+16. **🔮 Das Orakel, erste Version** (`js/oracle.js`, Wunsch: KI arbeitet aus dem Regelwerk eine ganze Kampagne aus).
+    Stufen: Session Zero (Regelwerk + weitere Bücher, Länge One-Shot/Kurz/Kampagne/Epos, Sitzungen, Spieler, Stufe,
+    Gewichtung Kampf/Erkundung/Soziales, roter Faden ↔ offene Welt, Tabus) → 5 Grundstimmungen passend zum Regelwerk
+    (aus dem Buchanfang erkannt, mit Pitch und Kostprobe; zweite beimischbar mit Verhältnis; „Überrasch mich“) →
+    3 Ideen → Kampagnenbibel (Geheimnis, Gegenspieler mit Zeitleiste, Fraktionen, Orte, NSCs, Einstieg, Finale) →
+    Sitzungsplan in Paketen zu 4 (Gratis-Anbieter: 3), jede Anfrage kennt die bisherigen Cliffhanger; Szenen mit Art,
+    Hinweise nach Drei-Hinweis-Regel, Begegnungen mit Werten aus Buchauszügen. Kostenschätzung vor dem Start.
+    Übernahme ins Gedächtnis (ohne Dubletten), als aktuelle Kampagne, Begegnungen in den Kampf, Markdown-Export.
+    Zustand in `state.oracle`; Auswahl wird über Namen verglichen (nach Neuladen neue Objekte).
+    Noch offen: Ausarbeitung pro Sitzung (Vorlesetexte, Handouts, Klangszene), Anpassung nach jeder Sitzung aus dem
+    Sitzungslog, PDF-Kampagnenbuch, Leiten durch die KI-Spielleitung.
+17. **Impressum & Datenschutz** (`impressum.html`, verlinkt in Einstellungen und Spieleransicht; README-Abschnitt),
+    Gliederung wie bei Umspannzeit. Dabei korrigiert: PeerJS nutzt Google-STUN und eigene TURN-Server
+    (eu-0/us-0.turn.peerjs.com) – Inhalte gehen also nicht immer direkt, sondern notfalls verschlüsselt über PeerJS.
     geht nicht per API, nur in der Console. Daher: Nutzer trägt Kontostand ein, App zieht ab (Schätzung), Warnung unter
     einer Grenze, Knopf zur Abrechnungsseite. Preisliste muss bei Preisänderungen in `js/costs.js` angepasst werden.
 
@@ -107,7 +121,8 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 3. ~~v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges~~ (erledigt).
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
 5. ~~v0.5: Klangkulisse~~ (erledigt, inkl. Szenen, eigener Dateien und KI-Steuerung).
-6. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
+6. 🔮 Orakel: ~~erste Version~~ (erledigt); weiter: Ausarbeitung pro Sitzung, Anpassung nach jeder Sitzung, PDF-Kampagnenbuch, KI-Spielleitung leitet die Orakel-Kampagne.
+7. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
 
 ## Konzept: Klangkulisse (v0.5, umgesetzt)
 

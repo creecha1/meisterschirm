@@ -432,3 +432,56 @@ fieldset.nebel .zeile.kompakt label { flex: 0 0 auto; min-width: 0; }
 .anbieter-wahl { display: grid; gap: 8px; }
 label.anbieter { display: block; padding: 10px 12px; border: 1px solid var(--linie); border-radius: 8px; color: var(--tinte); cursor: pointer; margin: 0; }
 label.anbieter:has(input:checked) { border-color: var(--gold); background: var(--flaeche); }
+
+/* 🔮 Orakel */
+.or-kopf { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.or-kopf h2 { margin: 0; }
+.or-kopf p { margin: 0; }
+.or-kopf #or-reset { margin-left: auto; }
+.or-orb { width: 46px; height: 46px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #fff 0 6%, color-mix(in srgb, var(--gold2) 70%, #fff) 14%, var(--gold) 45%, color-mix(in srgb, var(--gold) 40%, #000) 100%); box-shadow: 0 0 22px color-mix(in srgb, var(--gold2) 55%, transparent); }
+.or-kugel { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--gold2); vertical-align: -1px; animation: puls 1s infinite; }
+.or-schritte { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+.or-schritte li { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border-radius: 20px; background: var(--knopf2); color: var(--grau); font-size: .88rem; opacity: .6; }
+.or-schritte li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--karte); font-weight: 700; font-size: .8rem; }
+.or-schritte li.erreicht { opacity: 1; cursor: pointer; color: var(--tinte); }
+.or-schritte li.an { background: var(--gold); color: var(--akzent-text); font-weight: 600; }
+.or-haupt { font-size: 1.05rem; padding: 12px 22px; }
+.or-laengen, .or-stile, .or-ideen { display: grid; gap: 10px; margin: 8px 0 14px; }
+.or-laengen { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.or-stile { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.or-ideen { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.or-laenge, .or-stil, .or-idee { text-align: left; white-space: normal; display: flex; flex-direction: column; gap: 4px; background: var(--flaeche); color: var(--tinte); border: 2px solid var(--linie); padding: 12px 14px; border-radius: var(--radius); }
+.or-laenge:hover, .or-stil:hover, .or-idee:hover { background: var(--flaeche2); }
+.or-laenge.an, .or-stil.an, .or-idee.an { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--karte)); }
+.or-stil.mix { border-style: dashed; border-color: var(--gold); }
+.or-laenge span, .or-stil span, .or-idee .or-log { font-size: .9rem; color: var(--grau); }
+.or-stil b, .or-idee b { font-family: var(--serif); font-size: 1.15rem; }
+.or-stil em { font-family: var(--serif); font-size: .95rem; border-left: 3px solid var(--gold); padding-left: 8px; margin-top: 4px; }
+.or-stil small { color: var(--gold); font-weight: 600; }
+.or-idee dl { margin: 6px 0 0; font-size: .9rem; }
+.or-idee dt { font-weight: 700; margin-top: 4px; }
+.or-idee dd { margin: 0; color: var(--grau); }
+.or-buecher { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.or-buecher label { margin: 4px 0; }
+.or-praemisse { font-family: var(--serif); font-size: 1.12rem; }
+.or-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.or-raster h3 { margin-top: 10px; }
+.or-raster h3 small { font-family: var(--sans); font-size: .72rem; color: var(--rot); border: 1px solid var(--rot); border-radius: 10px; padding: 0 6px; vertical-align: 2px; }
+.or-raster ul, .or-zeit { padding-left: 1.2em; margin: 4px 0; }
+.or-raster li, .or-zeit li { margin-bottom: 4px; font-size: .93rem; }
+.or-sitzung { border: 1px solid var(--linie); border-radius: var(--radius); padding: 10px 14px; margin: 8px 0; background: var(--feld); }
+.or-sitzung summary { color: var(--tinte); margin: 0; }
+.or-sitzung ol { padding-left: 1.3em; }
+.or-sitzung li { margin-bottom: 6px; }
+.or-art { font-size: .72rem; padding: 1px 7px; border-radius: 10px; background: var(--flaeche2); color: var(--grau); }
+.or-kampf { background: color-mix(in srgb, var(--rot) 20%, var(--karte)); color: var(--tinte); }
+.or-sozial { background: color-mix(in srgb, var(--blau) 20%, var(--karte)); color: var(--tinte); }
+.or-erkundung { background: color-mix(in srgb, var(--gruen) 20%, var(--karte)); color: var(--tinte); }
+.or-raetsel { background: color-mix(in srgb, var(--gold) 25%, var(--karte)); color: var(--tinte); }
+
+/* Impressum */
+.impressum { max-width: 760px; width: 100%; }
+.impressum h2 { margin-top: 18px; }
+.impressum h2:first-child { margin-top: 0; }
+.impressum h3 { margin: 14px 0 4px; font-size: 1rem; }
+.impressum li { margin-bottom: 8px; }

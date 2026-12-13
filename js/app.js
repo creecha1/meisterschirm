@@ -1,6 +1,7 @@
 import { state, loadState, save, uid, replaceState, chunks, defaultState, kv } from "./store.js";
 import { ask, askJSON, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
 import * as Compat from "./compat.js";
+import { viewOrakel } from "./oracle.js";
 import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
@@ -84,6 +85,7 @@ function needKey() {
 const VIEWS = {
   start: { title: "Kampagne", icon: "🏰", render: viewStart },
   assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
+  orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, { addFoes, needKey, go }) },
   bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
   karten: { title: "Karten", icon: "🗺️", render: viewKarten },
   handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
@@ -1370,7 +1372,7 @@ function viewEinstellungen(main) {
     </section>
     <section class="karte klein">
       <h2>Über Meisterschirm</h2>
-      <p>Version 0.1 · Hintergrund, Marktanalyse und Fahrplan: <a href="docs/ANALYSE.md" target="_blank">docs/ANALYSE.md</a>.
+      <p>Version 0.6 · <a href="impressum.html">ℹ️ Impressum &amp; Datenschutz</a> · Hintergrund, Marktanalyse und Fahrplan: <a href="docs/ANALYSE.md" target="_blank">docs/ANALYSE.md</a>.
       Hochgeladene Regelwerke sind urheberrechtlich geschützt. Nutze nur Bücher, die du besitzt, und nur für deine eigene Runde.</p>
     </section>`;
   $("#s-model").value = s.model; $("#s-effort").value = s.effort;
@@ -1639,7 +1641,7 @@ function viewTeilen(main) {
         <p>Zeig den Spielern Karten (mit Nebel des Krieges), Handouts, Vorlesetexte und die Initiative-Reihenfolge – auf ihren Handys, einem Tablet in der Tischmitte oder einem zweiten Bildschirm.</p>
         <ul class="klein">
           <li>Die Spieler sehen <b>nur, was du mit „📺 Zeigen“ freigibst</b> – nie Gedächtnis, Notizen oder Gegnerwerte.</li>
-          <li>Andere Geräte verbinden sich direkt (WebRTC). Nur für den Verbindungsaufbau wird kurz der kostenlose PeerJS-Server (0.peerjs.com) benutzt; die Inhalte gehen von Gerät zu Gerät.</li>
+          <li>Andere Geräte verbinden sich verschlüsselt per WebRTC. Für den Verbindungsaufbau wird der kostenlose PeerJS-Server benutzt; die Inhalte gehen direkt von Gerät zu Gerät oder – wenn das im Netzwerk nicht klappt – verschlüsselt über einen Weiterleitungsserver von PeerJS. <a href="impressum.html">Datenschutz</a></li>
           <li>Ein zweites Fenster im selben Browser (z. B. für den Beamer) funktioniert auch ohne Internet.</li>
         </ul>
         <button id="t-start">▶ Spieleransicht starten</button>

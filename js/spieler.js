@@ -19,7 +19,7 @@ function applyDesign(d) {
 function render() {
   const title = scene.title ? `<h2 class="sp-titel">${esc(scene.title)}</h2>` : "";
   if (scene.kind === "leer") {
-    main.innerHTML = `<div class="sp-leer"><img src="icon.svg" alt="" width="72" height="72"><p>Die Spielleitung bereitet die nächste Szene vor …</p></div>`;
+    main.innerHTML = `<div class="sp-leer"><img src="icon.svg" alt="" width="72" height="72"><p>Die Spielleitung bereitet die nächste Szene vor …</p><p class="klein"><a href="impressum.html" target="_blank">Impressum &amp; Datenschutz</a></p></div>`;
   } else if (scene.kind === "bild") {
     main.innerHTML = `${title}<img class="sp-bild" src="${scene.src}" alt="${esc(scene.title || "Handout")}">`;
   } else if (scene.kind === "karte") {
