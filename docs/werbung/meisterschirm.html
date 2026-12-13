@@ -1,0 +1,156 @@
+<title>Meisterschirm Charakterbogen</title>
+<meta name="claude:search" content="Eine edle Produktseite für die Web-App Meisterschirm, einen KI-gestützten Co-Spielleiter für Pen & Paper. Ein gezeichneter dreiflügeliger Spielleiterschirm zeigt die Funktionen in drei Gruppen: Vorbereiten, Leiten, Verzaubern. Darunter Kennzahlen, Grundsätze zu Datenschutz und Kosten sowie ein Link zur App. Dunkelgrün mit Messinglinien, wie ein Ledereinband. Auch: Feature-Übersicht, Landingpage, Flyer.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, aber leise und edel – wie ein gebundenes Sammlerstück
+   IDEA der namensgebende Spielleiterschirm: drei Flügel aus dunkelgrünem Leder mit Messingrahmen
+   PICTURE der Schirm selbst, in Perspektive aufgestellt; auf seinen Flügeln stehen die Funktionen
+   COLOUR fast schwarzes Flaschengrün, Elfenbein als Schrift, Messing für Linien und Zahlen
+   TYPE Cormorant Garamond (Überschriften, Zahlen) + Manrope (Text)
+   LAYOUT Laptop: Titelzeile mit Knopf, darunter der Schirm über die volle Breite, dann Kennzahlenband, drei Grundsätze, Abschluss; Handy: Flügel flach untereinander */
+:root{color-scheme:dark;--bg:#0a1310;--bg2:#0f1c18;--panel:#13251f;--panel2:#0d1a16;--ink:#efe8da;--soft:#b8b1a2;--brass:#c9a55c;--brass2:#e6c98a;--line:rgba(201,165,92,.32);--hair:rgba(239,232,218,.10)}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip;background:radial-gradient(1200px 600px at 70% -10%,#16302a 0%,transparent 60%),radial-gradient(900px 500px at 0% 40%,#0f221d 0%,transparent 60%),var(--bg)}
+a{color:var(--brass2)}
+.band{max-width:1240px;margin:0 auto;padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.serif{font-family:"Cormorant Garamond",Georgia,serif}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;padding-bottom:0}
+.mark{display:flex;align-items:center;gap:12px;margin-bottom:26px;color:var(--soft);font-size:15px}
+.mark svg{width:30px;height:30px;flex:none}
+h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(46px,7vw,92px);line-height:.98;letter-spacing:-.015em;margin:0}
+.lede{font-size:clamp(17px,1.6vw,20px);color:var(--soft);max-width:46ch;margin:16px 0 0}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--brass);color:#14130f;text-decoration:none;font-weight:700;font-size:16px;padding:15px 24px;border-radius:999px;white-space:nowrap;transition:background .2s}
+.btn:hover{background:var(--brass2)}
+.btn svg{width:18px;height:18px}
+.ghost{display:block;text-align:right;margin-top:10px;font-size:14px;color:var(--soft)}
+.stage{padding-top:clamp(28px,4vw,48px)}
+.screen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr);perspective:1800px;position:relative}
+.screen::after{content:"";position:absolute;left:4%;right:4%;bottom:-26px;height:40px;background:radial-gradient(closest-side,rgba(0,0,0,.65),transparent);z-index:-1}
+.wing{position:relative;background:linear-gradient(160deg,var(--panel) 0%,var(--panel2) 70%);border:1px solid #233a33;padding:34px clamp(18px,2.2vw,30px) 30px;min-height:470px}
+.wing::before{content:"";position:absolute;inset:10px;border:1px solid var(--line);pointer-events:none}
+.wing::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.012) 0 2px,transparent 2px 6px);pointer-events:none}
+.wing.l{transform:rotateY(11deg);transform-origin:right center;border-radius:10px 0 0 10px}
+.wing.r{transform:rotateY(-11deg);transform-origin:left center;border-radius:0 10px 10px 0}
+.wing.m{z-index:1;box-shadow:0 0 0 1px #0a1411}
+.wing h2{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(28px,2.6vw,36px);line-height:1;margin:0 0 4px;color:var(--brass2)}
+.wing .sub{font-size:14px;color:var(--soft);margin:0 0 18px}
+.feat{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:13px 0;border-top:1px solid var(--hair)}
+.feat svg{width:26px;height:26px;stroke:var(--brass);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
+.feat b{display:block;font-weight:600;font-size:16px;color:var(--ink)}
+.feat span{display:block;font-size:14px;line-height:1.45;color:var(--soft)}
+.feat b .beta{display:inline-block;font-size:12px;line-height:1.5;font-weight:600;color:var(--brass);border:1px solid var(--line);border-radius:99px;padding:0 8px;margin-left:8px;vertical-align:2px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:clamp(40px,5vw,64px)}
+.stat{padding:22px 10px 20px;text-align:left;border-left:1px solid var(--hair)}
+.stat:first-child{border-left:0;padding-left:0}
+.stat b{display:block;font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(42px,4.6vw,60px);line-height:1;color:var(--brass2)}
+.stat span{font-size:14px;color:var(--soft)}
+.prin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.prin h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(26px,2.4vw,32px);line-height:1.1;margin:0 0 10px}
+.prin p{margin:0;color:var(--soft);font-size:16px}
+.prin ul{margin:12px 0 0;padding:0;list-style:none}
+.prin li{padding:7px 0;border-top:1px solid var(--hair);font-size:15px;display:flex;justify-content:space-between;gap:12px}
+.prin li em{font-style:normal;color:var(--brass2);white-space:nowrap}
+.close{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:clamp(22px,3vw,36px);background:linear-gradient(120deg,rgba(201,165,92,.08),transparent 60%)}
+.close h2{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(30px,3.4vw,44px);line-height:1.05;margin:0 0 8px}
+.close p{margin:0;color:var(--soft);max-width:58ch}
+.foot{font-size:13px;color:var(--soft);padding-top:0}
+@media(max-width:980px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat:nth-child(4){border-left:0;padding-left:0}.prin{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.screen{grid-template-columns:minmax(0,1fr);gap:14px;perspective:none}.wing,.wing.l,.wing.r{transform:none;border-radius:10px;min-height:0}.screen::after{display:none}}
+@media(max-width:620px){.top,.close{grid-template-columns:minmax(0,1fr)}.ghost{text-align:left}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat,.stat:nth-child(4){border-left:0;padding-left:0}.stat:nth-child(even){border-left:1px solid var(--hair);padding-left:14px}}
+</style>
+
+<section class="band top">
+  <div>
+    <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z" fill="none" stroke="#c9a55c" stroke-width="1.6"/><path d="M16 2v8M3 9.5l6.8 4M29 9.5l-6.8 4M16 30v-8.5M9.8 13.5 16 21.5l6.2-8M9.8 13.5h12.4" fill="none" stroke="#c9a55c" stroke-width="1.2"/></svg>Für Spielleiterinnen und Spielleiter</div>
+    <h1>Meisterschirm</h1>
+    <p class="lede">Der Co-Spielleiter für Pen &amp; Paper. Kennt deine Regelwerke, merkt sich deine Kampagne und gibt dir am Tisch die Hände frei.</p>
+  </div>
+  <div>
+    <a class="btn" href="https://creecha1.github.io/meisterschirm/">Meisterschirm öffnen <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
+    <span class="ghost">Im Browser · ohne Installation</span>
+  </div>
+</section>
+
+<section class="band stage" aria-label="Die Funktionen auf drei Flügeln">
+  <div class="screen" id="screen"></div>
+
+  <div class="stats" id="stats"></div>
+</section>
+
+<section class="band">
+  <div class="prin">
+    <div>
+      <h3>Deine Daten bleiben bei dir</h3>
+      <p>Kampagne, Bücher und Charaktere liegen nur in deinem Browser. Sichern und umziehen per Export.</p>
+      <ul><li>Regelwerke durchsuchen <em>lokal</em></li><li>Spieler sehen nur Freigegebenes <em>Spoiler-Schutz</em></li></ul>
+    </div>
+    <div>
+      <h3>Mit Claude oder kostenlos</h3>
+      <p>Beste Qualität mit Claude – oder kostenlos über OpenRouter, Groq oder Ollama auf dem eigenen PC.</p>
+      <ul><li>Abend KI-Spielleitung mit Haiku <em>≈ 0,50 $</em></li><li>Kostenzähler und Guthaben-Warnung <em>eingebaut</em></li></ul>
+    </div>
+    <div>
+      <h3>Überall am Tisch</h3>
+      <p>Läuft auf Handy, Tablet und Laptop, lässt sich installieren und funktioniert ohne Netz weiter – außer der KI.</p>
+      <ul><li>Designs <em>Fantasy · Lovecraft · Sci-Fi</em></li><li>Regeln mit Seitenzitat <em>statt erfunden</em></li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="close">
+    <div>
+      <h2>Bereit für die nächste Sitzung?</h2>
+      <p>Regelwerk laden, Kampagne eintragen, KI-Zugang wählen – in fünf Minuten sitzt dein Co-Spielleiter mit am Tisch.</p>
+    </div>
+    <a class="btn" href="https://creecha1.github.io/meisterschirm/">Meisterschirm öffnen <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
+  </div>
+</section>
+
+<footer class="band foot">Lade nur Bücher, die du besitzt. Musik: Kevin MacLeod (incompetech.com), CC BY 4.0 · Effekte und Atmosphären: CC0 von OpenGameArt.</footer>
+
+<script>
+{
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const I = {
+  book: '<path d="M4 5.5C4 4.7 4.7 4 5.5 4H12v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H12v16h6.5c.8 0 1.5-.7 1.5-1.5z"/><path d="M7 8h2M15 8h2"/>',
+  map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
+  shield: '<path d="M12 3 19.5 6v5.5c0 4.6-3.2 8-7.5 9.5-4.3-1.5-7.5-4.9-7.5-9.5V6z"/><path d="M9 11.5 11 13.5 15 9.5"/>',
+  quill: '<path d="M20 4C11 5 6.5 10.5 5 20"/><path d="M20 4c-.5 6-4.5 10-10 11"/><path d="M8.5 15.5 5 20"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+  die: '<path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z"/><path d="M12 2.5v6M3.5 7.5 8 10M20.5 7.5 16 10M8 10l4 6.5 4-6.5zM12 16.5v5"/>',
+  memory: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+  mask: '<path d="M4 6c5 1.5 11 1.5 16 0v5c0 5-3.6 8.5-8 9-4.4-.5-8-4-8-9z"/><path d="M8 11.5h2M14 11.5h2M9.5 16c1.5 1 3.5 1 5 0"/>',
+  note: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  scroll: '<path d="M7 4h11a2 2 0 0 1 0 4h-1v10a2 2 0 0 1-2 2H6a2 2 0 0 1 0-4h1z"/><path d="M10 9h4M10 12h4"/>',
+  screen: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M7 12l3-3 2 2 4-4"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/>',
+};
+const WINGS = [
+  { cls: "l", t: "Vorbereiten", s: "Bevor die Würfel rollen", f: [
+    ["book", "Bibliothek", "Regelwerke und Abenteuer als PDF laden, durchsuchen, mit Seitenzitat befragen"],
+    ["map", "Karten", "Welt, Insel, Region, Stadt, Dungeon, Battlemap – fünf Stile, von der KI beschriftet"],
+    ["shield", "Charaktere", "Bogen aus dem Regelwerk ableiten, aus einem Konzept erzeugen, drucken"],
+    ["globe", "Übersetzen & Glossar", "Ganze Bücher seitenweise, mit festen Begriffen pro Regelsystem"],
+  ]},
+  { cls: "m", t: "Leiten", s: "Mitten in der Sitzung", f: [
+    ["quill", "SL-Assistent", "Regelfragen und Ideen; neun Schnell-Generatoren von NSC bis Wendung"],
+    ["die", "Würfel & Kampf", "Freie Würfelnotation, Initiative mit LP und Zuständen, Gegner per Klick"],
+    ["memory", "Gedächtnis & Sitzungslog", "NSCs, Orte, offene Fäden; „Was bisher geschah“ auf Knopfdruck"],
+    ["mask", "KI-Spielleitung", "Leitet eine Szene, fordert Würfe an, schreibt ins Log", true],
+  ]},
+  { cls: "r", t: "Verzaubern", s: "Was die Spieler erleben", f: [
+    ["note", "Klangkulisse", "Szenen auf einen Knopf: Musik, echter Regen und Lagerfeuer, 21 Effekte"],
+    ["scroll", "Handouts", "Brief mit Siegel, Steckbrief, Zeitung, Telegramm, Tagebuch, Terminal"],
+    ["screen", "Spieleransicht", "QR-Code scannen – Karten mit Nebel des Krieges, Handouts, Initiative"],
+    ["spark", "Drei Designs", "Fantasy, Lovecraft und Sci-Fi – auch auf den Geräten der Spieler"],
+  ]},
+];
+document.getElementById("screen").innerHTML = WINGS.map((w) => `<div class="wing ${w.cls}"><h2>${esc(w.t)}</h2><p class="sub">${esc(w.s)}</p>${w.f.map(([ic, n, d, beta]) => `<div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true">${I[ic]}</svg><div><b>${esc(n)}${beta ? '<span class="beta">Beta</span>' : ""}</b><span>${esc(d)}</span></div></div>`).join("")}</div>`).join("");
+const STATS = [["9", "Schnell-Generatoren"], ["6", "Kartenarten in 5 Stilen"], ["6", "Handout-Arten"], ["9", "Klang-Szenen, 21 Effekte"], ["3", "KI-Anbieter, zwei davon gratis"]];
+document.getElementById("stats").innerHTML = STATS.map(([n, t]) => `<div class="stat"><b>${esc(n)}</b><span>${esc(t)}</span></div>`).join("");
+}
+</script>
