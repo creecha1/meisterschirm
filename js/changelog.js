@@ -1,6 +1,12 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.3";
+export const VERSION = "1.4";
 export const CHANGELOG = [
+  { v: "1.4", d: "Dezember 2026", t: "Live-Modus, aufgeräumt", p: [
+    "Nur noch drei Reiter: Vorlesen, Nachschlagen, Kampagne",
+    "Vorlesen: alle Texte der Sitzung in Reihenfolge, groß und ruhig – Rückblick, Szenen, bereitgelegte Texte, Schluss",
+    "Nachschlagen: ein Suchfeld für Regeln und alles aus der Kampagne, dazu „KI fragen“",
+    "Kampagne: alles Erarbeitete übersichtlich in Gruppen, mit Filter und Geheimnissen zum Abhaken",
+    "Würfel, Initiative und Extras sind raus – dafür gibt es „Würfel & Kampf“" ] },
   { v: "1.3", d: "Dezember 2026", t: "Assistent im Live-Modus", p: [
     "Im Live-Modus direkt den Assistenten fragen – Regeln, Lage, Beschreibungen – mit Vorlesen, Zeigen, Ins Log",
     "Texte aus dem Assistenten mit „Übernehmen → In den Live-Modus“ für die nächste Sitzung bereitlegen",

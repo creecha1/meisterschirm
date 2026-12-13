@@ -162,6 +162,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Fragefeld im Live-Modus (Bibliothek + Gedächtnis + aktuelle Szene, effort low, landet auch im Chatverlauf), Knöpfe
     Vorlesen/Zeigen/Als Vorlesetext ablegen/Ins Log. Neues Ziel unter Assistenten-Antworten „In den Live-Modus“:
     `campaign.liveTexts[nr]` für die laufende bzw. nächste Sitzung, Markdown wird zu Vorlesetext geglättet.
+28. **Live-Modus radikal vereinfacht (1.4)** (Rückmeldung: „zu viel und kompliziert“). Drei Reiter statt Raster:
+    Vorlesen (Rückblick, Szenen, bereitgelegte Texte, Schluss in Reihenfolge; SL-Infos dezent), Nachschlagen (ein Feld:
+    lokale Regelsuche + Kampagnenwissen aus `campaignFacts()`, darunter „KI fragen“), Kampagne (alles Erarbeitete in
+    Gruppen mit Filter, Geheimnisse zum Abhaken). Unten nur noch eine Zeile „Notiz fürs Log“. Würfel/Initiative entfernt.
 
 ## Offene Hindernisse
 
