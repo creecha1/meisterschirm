@@ -154,6 +154,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     mit Szenen zum Blättern (`campaign.liveScene`), Vorlesetexten, Proben, Dialogen, Klang, Rückblick und Schluss;
     rechts Schnell-Log, Würfel, Mini-Initiative, NSCs. „Ich hänge fest“ (effort low, 2000 Tokens) bekommt Szene, Lage,
     letzte Logeinträge und offene Fäden. „Weiterspielen“ und „Zur Sitzung“ auf der Übersicht führen hierher.
+26. **Vorbereitung in 8 Schritten (1.2)** nach Mike Shea („Return of the Lazy Dungeon Master“), als schlanke Alternative
+    oder Ergänzung zum Orakel: je Sitzung in „Sitzungen“ aufklappbar (`campaign.prep8[nr]`), KI füllt nur leere Felder.
+    Live-Modus zeigt Einstieg, Szenen, Orte/NSCs/Gegner/Belohnungen und Geheimnisse zum Abhaken („Aufgedeckt: …“ ins Log);
+    „Ich hänge fest“ bekommt die offenen Geheimnisse.
 
 ## Offene Hindernisse
 

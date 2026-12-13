@@ -352,6 +352,7 @@ function tabSitzungen(el, main) {
             : `<button class="${s.status === "geplant" ? "or-haupt" : "zweit"}" data-start="${s.nr}">▶ ${s.status === "gespielt" ? "Erneut öffnen" : "Starten"}</button>`}
             ${s.plan && !s.prep ? `<a href="#orakel" class="knopf zweit" data-or6>Im Orakel ausarbeiten</a>` : ""}</div>
           ${s.ziel ? `<p class="klein"><b>Ziel:</b> ${esc(s.ziel)}</p>` : ""}
+          ${s.status !== "gespielt" ? prep8Editor(s.nr) : ""}
           ${s.summary ? `<h3>Was in dieser Sitzung geschah</h3><div class="md">${md(s.summary)}</div>` : ""}
           ${!s.prep && prev ? `<h3>Was bisher geschah</h3>${OracleBox(prev.text)}` : ""}
           ${s.prep ? prepSection(o, s.plan, { kompakt: true }) : s.plan ? `<ul>${(s.plan.szenen || []).map((x) => `<li><b>${esc(x.titel)}</b> – ${esc(x.beschreibung || "")}</li>`).join("")}</ul>` : ""}
@@ -385,6 +386,7 @@ function tabSitzungen(el, main) {
     catch (e) { out.innerHTML = ""; toast(errMsg(e), "fehler"); }
     b.disabled = false;
   }));
+  bindPrep8(el, (nr) => { openSession = nr; viewStart(main); setTimeout(() => { const d = $(`details.k-sitzung[data-nr="${nr}"] .k-prep8`); if (d) d.open = true; }, 0); });
   if (o) bindPrep(el, o, oracleCtx());
   else $$("[data-sprich], [data-zeig]", el).length && bindPrep(el, { prep: {}, sessions: [] }, oracleCtx());
   $(`details.k-sitzung[open]`, el)?.scrollIntoView({ block: "nearest" });
@@ -1308,6 +1310,57 @@ function viewLog(main) {
   };
 }
 
+
+// ---------- Vorbereitung nach den 8 Schritten des „Lazy Dungeon Master“ (Mike Shea) ----------
+const PREP8 = [
+  ["start", "Starker Einstieg", "Womit beginnt die Sitzung? Etwas passiert sofort – z. B. ein Überfall, ein Hilferuf, ein Fund."],
+  ["szenen", "Mögliche Szenen", "3–5 Stichpunkte, eine pro Zeile – kein fester Ablauf, nur Möglichkeiten."],
+  ["geheimnisse", "Geheimnisse & Hinweise", "Bis zu 10, eins pro Zeile. Nicht an Orte gebunden – sie tauchen auf, wo es passt. Am Tisch abhaken."],
+  ["orte", "Besondere Orte", "Je Zeile ein Ort mit 2–3 starken Details."],
+  ["nscs", "Wichtige NSCs", "Je Zeile: Name – was er will – eine Eigenheit."],
+  ["monster", "Gegner", "Was könnte kämpfen? Mit Werten oder Fundstelle im Buch."],
+  ["belohnung", "Belohnungen", "Schätze, Gegenstände, Gefallen."],
+];
+const p8 = (nr) => (state.campaign.prep8 ||= {})[nr] || null;
+const p8lines = (t) => String(t || "").split("\n").map((x) => x.replace(/^\s*[-•*\d.)]+\s*/, "").trim()).filter(Boolean);
+function prep8Editor(nr) {
+  const d = p8(nr) || {};
+  const secrets = (d.geheimnisse || []).map((g) => g.t).join("\n");
+  return `<details class="k-prep8" ${p8(nr) ? "" : ""}><summary>Vorbereitung in 8 Schritten${p8(nr) ? " · angelegt" : ""}</summary>
+    <p class="klein">Schlanke Vorbereitung nach Mike Shea („Return of the Lazy Dungeon Master“): etwa 30 Minuten pro Sitzung, nur was am Tisch wirklich hilft. Alles ist optional.</p>
+    <div class="zeile"><button class="zweit mini" data-p8ki="${nr}">Von der KI vorschlagen lassen</button><span class="klein">Füllt leere Felder, nutzt Kampagne, Rückblick und Orakel-Plan.</span></div>
+    ${PREP8.map(([k, t, h]) => `<label>${t}<textarea rows="${k === "geheimnisse" ? 6 : k === "start" ? 2 : 3}" data-p8="${nr}:${k}" placeholder="${esc(h)}">${esc(k === "geheimnisse" ? secrets : d[k] || "")}</textarea></label>`).join("")}
+  </details>`;
+}
+function bindPrep8(root, rerender) {
+  $$("[data-p8]", root).forEach((ta) => ta.addEventListener("input", () => {
+    const [nr, k] = ta.dataset.p8.split(":"); const all = (state.campaign.prep8 ||= {}); const d = (all[nr] ||= {});
+    if (k === "geheimnisse") { const old = d.geheimnisse || []; d.geheimnisse = p8lines(ta.value).slice(0, 12).map((t) => ({ t, ok: !!old.find((g) => g.t === t)?.ok })); }
+    else d[k] = ta.value;
+    save();
+  }));
+  $$("[data-p8ki]", root).forEach((b) => (b.onclick = async () => {
+    if (needKey()) return;
+    const nr = Number(b.dataset.p8ki), plan = state.oracle?.sessions?.find((x) => x.nr === nr), prev = state.summaries.find((x) => x.session === nr - 1);
+    b.disabled = true; b.textContent = "Die KI bereitet vor …";
+    try {
+      const j = await askJSON({
+        system: systemPrompt(memoryContext(6000)),
+        prompt: `Bereite Sitzung ${nr} nach den 8 Schritten des „Lazy Dungeon Master“ vor – knapp, am Tisch nutzbar, passend zu Kampagne und Gruppe.
+${prev ? `WAS ZULETZT GESCHAH (Sitzung ${nr - 1}): ${prev.text.slice(0, 1500)}\n` : ""}${plan ? `PLAN AUS DEM ORAKEL: ${JSON.stringify(plan).slice(0, 2500)}\n` : ""}
+JSON: {"start": "starker Einstieg, 1–2 Sätze, sofort Handlung", "szenen": ["3–5 mögliche Szenen"], "geheimnisse": ["genau 10 Geheimnisse und Hinweise, je 1 Satz, nicht an Orte gebunden, die die Spieler entdecken können"], "orte": ["2–4 Orte mit je 2–3 starken Details"], "nscs": ["2–4 NSCs: Name – Ziel – Eigenheit"], "monster": ["passende Gegner, mit Werten oder Fundstelle, wenn Regeln vorliegen"], "belohnung": ["2–3 Belohnungen"]}`,
+      });
+      const all = (state.campaign.prep8 ||= {}); const d = (all[nr] ||= {});
+      const txt = (v) => (Array.isArray(v) ? v.join("\n") : String(v || ""));
+      for (const [k] of PREP8) {
+        if (k === "geheimnisse") { if (!d.geheimnisse?.length) d.geheimnisse = (j.geheimnisse || []).slice(0, 10).map((t) => ({ t: String(t), ok: false })); }
+        else if (!String(d[k] || "").trim()) d[k] = txt(j[k]);
+      }
+      save(); toast(`Sitzung ${nr} vorbereitet.`); rerender(nr);
+    } catch (e) { toast(errMsg(e), "fehler"); b.disabled = false; b.textContent = "Von der KI vorschlagen lassen"; }
+  }));
+}
+
 // ======================================================================
 // Ansicht: Live-Modus – der eigentliche Meisterschirm während der Sitzung
 // ======================================================================
@@ -1323,6 +1376,7 @@ function viewLive(main) {
   const sc = scenes[i];
   const cb = state.combat;
   const nscs = c.entities.filter((e) => e.type === "nsc");
+  const pp = p8(nr);
   main.innerHTML = `
     <div class="live-kopf">
       <div><small>${running ? "Läuft" : "Als Nächstes"} · ${esc(c.name)}</small><h2>Sitzung ${nr}${s.titel ? `: ${esc(s.titel)}` : ""}</h2></div>
@@ -1333,7 +1387,9 @@ function viewLive(main) {
         ${scenes.length ? `<div class="kopf"><h3>Szene ${i + 1} von ${scenes.length}: ${esc(sc.titel)}</h3>
           <div class="zeile"><button class="zweit mini" id="lv-zurueck" ${i ? "" : "disabled"}>◀</button><button class="zweit mini" id="lv-vor" ${i < scenes.length - 1 ? "" : "disabled"}>▶</button></div></div>` : `<h3>Szene</h3>`}
         ${i === 0 && s.prep?.rueckblick ? `<details class="or-szene"><summary>Rückblick zum Vorlesen</summary>${OracleBox(s.prep.rueckblick)}</details>` : ""}
-        ${sc?.vorlesetext ? OracleBox(sc.vorlesetext) : sc?.beschreibung ? `<p>${esc(sc.beschreibung)}</p>` : `<p class="klein">Keine Ausarbeitung für diese Sitzung. Kein Problem: „Ich hänge fest“ hilft beim Improvisieren, und alles, was passiert, gehört rechts ins Log.</p>`}
+        ${pp?.start && i === 0 ? `<div class="live-start"><small>Starker Einstieg</small><p>${esc(pp.start)}</p></div>` : ""}
+        ${sc?.vorlesetext ? OracleBox(sc.vorlesetext) : sc?.beschreibung ? `<p>${esc(sc.beschreibung)}</p>` : pp?.szenen ? `<h4>Mögliche Szenen</h4><ul>${p8lines(pp.szenen).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : pp?.start ? "" : `<p class="klein">Keine Vorbereitung für diese Sitzung. Kein Problem: „Ich hänge fest“ hilft beim Improvisieren, und alles, was passiert, gehört rechts ins Log. Für das nächste Mal: in der Kampagne unter „Sitzungen“ → „Vorbereitung in 8 Schritten“.</p>`}
+        ${pp && (pp.orte || pp.nscs || pp.monster || pp.belohnung) ? `<details class="or-szene"><summary>Orte, NSCs, Gegner, Belohnungen</summary>${[["Orte", pp.orte], ["NSCs", pp.nscs], ["Gegner", pp.monster], ["Belohnungen", pp.belohnung]].filter(([, v]) => String(v || "").trim()).map(([t, v]) => `<h4>${t}</h4><ul>${p8lines(v).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}</details>` : ""}
         ${sc?.sl_info ? `<p><b>Für dich:</b> ${esc(sc.sl_info)}</p>` : ""}
         ${sc?.proben?.length ? `<ul class="live-proben">${sc.proben.map((r) => `<li><b>${esc(r.was)}</b> – ${esc(r.probe)}, ${esc(r.schwierigkeit)}<br><small>Erfolg: ${esc(r.erfolg)} · Misserfolg: ${esc(r.misserfolg)}</small></li>`).join("")}</ul>` : ""}
         ${sc?.dialoge?.length ? `<ul class="or-dialoge">${sc.dialoge.map((d) => `<li><b>${esc(d.name)}:</b> „${esc(String(d.zitat).replace(/^[„"]|[“"]$/g, ""))}“</li>`).join("")}</ul>` : ""}
@@ -1360,11 +1416,18 @@ function viewLive(main) {
           <div class="kopf"><h3>Initiative ${cb.list.length ? `· Runde ${cb.round}` : ""}</h3>${cb.list.length ? `<button id="lv-zug" class="mini">Nächster Zug</button>` : ""}</div>
           ${cb.list.length ? `<ol class="live-ini">${cb.list.map((x, k) => `<li class="${k === cb.turn ? "dran" : ""} ${x.gegner ? "gegner" : ""}"><span>${esc(x.name)}</span><small>${esc(x.ini ?? "")} · LP ${esc(x.lp ?? "")}${x.max ? `/${esc(x.max)}` : ""}</small></li>`).join("")}</ol>` : `<p class="klein">Kein Kampf. <a href="#kampf">Kampf vorbereiten</a></p>`}
         </section>
+        ${pp?.geheimnisse?.length ? `<section class="karte"><div class="kopf"><h3>Geheimnisse &amp; Hinweise</h3><small class="klein">${pp.geheimnisse.filter((g) => g.ok).length}/${pp.geheimnisse.length} aufgedeckt</small></div>
+          <ul class="live-geheim">${pp.geheimnisse.map((g, k) => `<li><label><input type="checkbox" data-geheim="${k}" ${g.ok ? "checked" : ""}> <span>${esc(g.t)}</span></label></li>`).join("")}</ul></section>` : ""}
         ${nscs.length ? `<section class="karte"><h3>NSCs</h3>${nscs.slice(-12).reverse().map((e) => `<details class="live-nsc"><summary>${esc(e.name)}</summary><div class="md">${md(e.text)}</div></details>`).join("")}</section>` : ""}
       </aside>
     </div>`;
   const re = () => viewLive(main);
   if (o) bindPrep(main, o, oracleCtx());
+  $$("[data-geheim]", main).forEach((cbx) => (cbx.onchange = () => {
+    const g = pp.geheimnisse[Number(cbx.dataset.geheim)]; g.ok = cbx.checked;
+    if (g.ok) { if (!running) Camp.startSession(nr); state.log.push({ id: uid(), session: nr, text: `Aufgedeckt: ${g.t}`, ts: Date.now() }); }
+    save(); re();
+  }));
   $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); re(); });
   $("#lv-ende")?.addEventListener("click", () => { history.replaceState(null, "", "#start"); $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === "start")); finishSession(nr, main); });
   $("#lv-zurueck")?.addEventListener("click", () => { c.liveScene.i = i - 1; save(); re(); });
@@ -1381,6 +1444,7 @@ function viewLive(main) {
     const btn = ev.currentTarget; btn.disabled = true;
     const recent = state.log.filter((l) => l.session === nr).slice(-8).map((l) => "- " + l.text).join("\n");
     const faeden = c.entities.filter((e) => e.type === "faden").slice(-8).map((e) => `- ${e.name}: ${e.text.slice(0, 200)}`).join("\n");
+    const offen = (pp?.geheimnisse || []).filter((g) => !g.ok).map((g) => "- " + g.t).join("\n");
     try {
       liveHelp = await streamInto($("#lv-hilfe"), {
         system: systemPrompt(memoryContext(4000)),
@@ -1388,7 +1452,7 @@ function viewLive(main) {
         maxTokens: 2000,
         messages: [{ role: "user", content: `Ich leite gerade live und hänge fest. Gib mir SOFORT nutzbare Hilfe, kurz, keine Einleitung.
 SZENE: ${sc ? `${sc.titel}. ${sc.sl_info || sc.beschreibung || ""}` : "keine vorbereitete Szene"}
-${$("#lv-lage").value.trim() ? `LAGE: ${$("#lv-lage").value.trim()}\n` : ""}${recent ? `ZULETZT PASSIERT:\n${recent}\n` : ""}${faeden ? `OFFENE FÄDEN:\n${faeden}\n` : ""}
+${$("#lv-lage").value.trim() ? `LAGE: ${$("#lv-lage").value.trim()}\n` : ""}${recent ? `ZULETZT PASSIERT:\n${recent}\n` : ""}${faeden ? `OFFENE FÄDEN:\n${faeden}\n` : ""}${offen ? `NOCH NICHT AUFGEDECKTE GEHEIMNISSE (nur SL):\n${offen}\n` : ""}
 Antworte genau so:
 **Drei Wege, wie es jetzt weitergeht** – je 1–2 Sätze, einer davon bringt einen offenen Faden oder ein Geheimnis ins Spiel.
 **Ein Satz zum Vorlesen**, falls niemand etwas tut.

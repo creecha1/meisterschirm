@@ -2,6 +2,12 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.2 – Dezember 2026: Vorbereitung in 8 Schritten
+- Je Sitzung schlanke Vorbereitung nach dem „Lazy Dungeon Master“: starker Einstieg, Szenen, 10 Geheimnisse & Hinweise, Orte, NSCs, Gegner, Belohnungen
+- Die KI füllt auf Wunsch die leeren Felder – Eigenes bleibt
+- Im Live-Modus: Einstieg, Szenen und Geheimnisse zum Abhaken; Aufgedecktes landet im Log
+- „Ich hänge fest“ bringt noch nicht aufgedeckte Geheimnisse ins Spiel
+
 ## 1.1 – Dezember 2026: Live-Modus
 - Ein Bildschirm für die laufende Sitzung: Szene mit Vorlesetext, Proben und Dialogen, Szenen blättern
 - Daneben Schnell-Log, Würfel, Initiative mit „Nächster Zug“ und die NSCs der Kampagne
