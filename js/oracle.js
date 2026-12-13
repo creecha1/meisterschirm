@@ -361,7 +361,7 @@ export function viewOrakel(main, ctx) {
           <details class="or-szene" ${i === 0 ? "open" : ""}><summary><b>Szene ${i + 1}: ${esc(x.titel)}</b></summary>
             ${box(x.vorlesetext)}
             <p><b>Für die Spielleitung:</b> ${esc(x.sl_info || "")}</p>
-            ${x.proben?.length ? `<div class="or-tabelle"><table class="tabelle klein"><thead><tr><th>Probe</th><th>Fertigkeit</th><th>Schwierigkeit</th><th>Erfolg</th><th>Misserfolg</th></tr></thead><tbody>${x.proben.map((r) => `<tr><td>${esc(r.was)}</td><td>${esc(r.probe)}</td><td>${esc(r.schwierigkeit)}</td><td>${esc(r.erfolg)}</td><td>${esc(r.misserfolg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+            ${x.proben?.length ? `<div class="or-tabelle"><table class="tabelle klein stapel"><thead><tr><th>Probe</th><th>Fertigkeit</th><th>Schwierigkeit</th><th>Erfolg</th><th>Misserfolg</th></tr></thead><tbody>${x.proben.map((r) => `<tr><td data-l="Probe">${esc(r.was)}</td><td data-l="Fertigkeit">${esc(r.probe)}</td><td data-l="Schwierigkeit">${esc(r.schwierigkeit)}</td><td data-l="Erfolg">${esc(r.erfolg)}</td><td data-l="Misserfolg">${esc(r.misserfolg)}</td></tr>`).join("")}</tbody></table></div>` : ""}
             ${x.dialoge?.length ? `<ul class="or-dialoge">${x.dialoge.map((d) => `<li><b>${esc(d.name)}:</b> „${esc(String(d.zitat).replace(/^[„"]|[“"]$/g, ""))}“</li>`).join("")}</ul>` : ""}
             ${x.klang?.musik || x.klang?.atmo?.length ? `<button class="zweit mini" data-klang="${s.nr}:${i}">🎵 Stimmung: ${esc([Sound.MUSIC.find((m) => m.id === x.klang.musik)?.name, ...x.klang.atmo.map((a) => Sound.AMBIENCE.find((y) => y.id === a)?.name)].filter(Boolean).join(" + "))}</button>` : ""}
           </details>`).join("")}

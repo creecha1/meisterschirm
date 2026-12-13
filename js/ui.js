@@ -20,7 +20,8 @@ export function md(src) {
   const flushTable = () => {
     if (!table.length) return;
     const rows = table.filter((r) => !/^\|?\s*:?-{2,}/.test(r));
-    html += "<table>" + rows.map((r, i) => "<tr>" + r.replace(/^\||\|$/g, "").split("|").map((c) => (i ? `<td>${inline(c.trim())}</td>` : `<th>${inline(c.trim())}</th>`)).join("") + "</tr>").join("") + "</table>";
+    // eigener Scrollbereich, damit breite Tabellen am Handy nicht die Seite verbreitern
+    html += '<div class="md-tabelle"><table>' + rows.map((r, i) => "<tr>" + r.replace(/^\||\|$/g, "").split("|").map((c) => (i ? `<td>${inline(c.trim())}</td>` : `<th>${inline(c.trim())}</th>`)).join("") + "</tr>").join("") + "</table></div>";
     table = [];
   };
   for (const raw of lines) {
