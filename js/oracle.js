@@ -373,7 +373,7 @@ export function viewOrakel(main, ctx) {
     const b = o.bible;
     body = `
       <section class="karte or-karte or-bibel">
-        <div class="kopf"><h2>${esc(b.titel)}</h2><div class="zeile"><button id="or-mem" class="zweit">🧠 Ins Gedächtnis</button><button id="or-uebernehmen" class="zweit">Als aktuelle Kampagne</button><button id="or-md" class="zweit">⬇ Markdown</button></div></div>
+        <div class="kopf"><h2>${esc(b.titel)}</h2><div class="zeile"><button id="or-mem" class="zweit" title="NSCs, Orte, Fraktionen und Gegenspieler ins Kampagnengedächtnis – dann kennen Assistent und KI-Spielleitung die Kampagne">🧠 Ins Gedächtnis</button><button id="or-uebernehmen" class="zweit">Als aktuelle Kampagne</button><button id="or-md" class="zweit">⬇ Markdown</button></div></div>
         <p class="or-praemisse">${esc(b.praemisse)}</p>
         <div class="or-raster">
           <div><h3>Das Geheimnis <small>nur SL</small></h3><p>${esc(b.geheimnis)}</p>
