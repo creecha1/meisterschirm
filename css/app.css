@@ -585,3 +585,20 @@ h1, h2, h3, h4 { overflow-wrap: break-word; hyphens: auto; }
 @media (max-width: 480px) {
   .zeile.kompakt > input { flex: 1 1 calc(50% - 10px); }
 }
+
+/* Assistent am Handy: Vollbild-Chat – Generatoren als wischbare Leiste oben, Verlauf füllt den Rest, Eingabe immer sichtbar */
+@media (max-width: 900px) {
+  .chat-layout { height: calc(100vh - 56px - 20px); height: calc(100dvh - 56px - 20px); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+  .hinweis + .chat-layout { height: auto; grid-template-rows: auto; }
+  .hinweis + .chat-layout .chat { height: 70dvh; }
+  .chat .verlauf { max-height: none; }
+  .schnell { padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .schnell h3 { display: none; }
+  .schnell .knoepfe { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; margin: 0; scrollbar-width: thin; }
+  .schnell .knoepfe button, .schnell .knoepfe button.gen { flex: none; white-space: nowrap; padding: 6px 12px; font-size: .88rem; }
+  .schnell label { margin: 0; font-size: .8rem; }
+  .schnell #a-leer { width: auto; padding: 3px 10px; font-size: .8rem; margin-left: auto; }
+  .chat { padding: 8px 10px; }
+  .chat .bubble { max-width: 100%; padding: 10px 12px; }
+  .chat .eingabe textarea { min-height: 44px; }
+}
