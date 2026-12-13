@@ -1492,12 +1492,8 @@ migrateGlossary();
 applyDesign(state.settings.design || document.documentElement.dataset.theme);
 $("#ton-aus").onclick = () => Sound.stopAll();
 let costsView = null;
+// Kosten und Guthaben stehen nur in den Einstellungen; bei knappem Guthaben kommt ein kurzer Hinweis.
 const showCostChip = (k = Costs.summary()) => {
-  const chip = $("#kosten");
-  chip.hidden = k.total === 0 && k.left == null;
-  $("span", chip).textContent = Costs.usd(k.session) + (k.left != null ? ` · Rest ${Costs.usd(k.left)}` : "");
-  chip.classList.toggle("knapp", k.low);
-  chip.title = `KI-Kosten dieser Sitzung: ${Costs.usd(k.session)} · heute ${Costs.usd(k.today)} · Monat ${Costs.usd(k.month)}` + (k.left != null ? ` · Guthaben geschätzt ${Costs.usd(k.left)}` : "");
   if (location.hash === "#einstellungen") costsView?.(k);
   if (Costs.shouldWarn()) toast(`Guthaben fast aufgebraucht (geschätzt ${Costs.usd(k.left)}). Aufladen in den Einstellungen → Kosten & Guthaben.`, "warn");
 };
