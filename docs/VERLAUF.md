@@ -103,6 +103,12 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     im Generator öffnen, Kampagnenbuch als Druckansicht (neues Fenster, Vorlesetexte hervorgehoben, Seitenumbruch pro
     Sitzung, „als PDF speichern“), Markdown mit Ausarbeitung. Neuer Sitzungsplan verwirft die alte Ausarbeitung.
     Behoben: Ein Orakel-Ergebnis malte sich über eine andere Ansicht, wenn man währenddessen wegnavigiert hatte.
+19. **Handy-Anpassung** (Wunsch: manche Seiten passten nicht aufs Handy). Alle Ansichten in drei Designs bei 320, 390
+    und 768 px geprüft (Messung: kein Element breiter als der Bildschirm). Ursachen: Grid-/Flex-Kinder ohne
+    `min-width: 0`, breite Tabellen, lange Wörter, Knöpfe ohne Umbruch. Lösungen: Tabellen aus der KI-Antwort in
+    eigenem Scrollbereich (`.md-tabelle`); Initiative-Tabelle im Kampf wird am Handy zu Karten (Name + Knöpfe, INI/LP,
+    RS/Zustände); Glossar-Einträge und Orakel-Proben gestapelt mit Beschriftung; „Senden“ wird nicht mehr abgeschnitten;
+    Silbentrennung für Überschriften. Service-Worker-Cache auf v15.
 
 ## Offene Hindernisse
 
