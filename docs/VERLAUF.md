@@ -68,6 +68,16 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     als Bits base64 (~2 KB), Pinsel auf/zu, SL sieht Schleier, Spieler undurchsichtig; Updates gedrosselt (120 ms).
     Spieler-Seite speichert nichts, hält den Bildschirm wach, Vollbild-Knopf, verbindet sich selbst neu.
     Grenze: Nebel-Zustand der Karte geht beim Neuladen der App verloren (liegt nur im Speicher).
+15. **Kostenlose KI-Anbieter** (Wunsch: KI ohne Kosten). Recherche Dez. 2026: Gemini-Gratisstufe sehr knapp und
+    Eingaben werden für Google-Produkte genutzt; OpenRouter „:free“ ~50 Anfragen/Tag; Groq ~1.000 Anfragen bzw.
+    ~200K Tokens/Tag (nur offene Modelle); WebLLM im Browser zu schwach/zu groß. Umgesetzt: Schalter
+    `settings.provider` = "claude" | "compat" und `js/compat.js` (OpenAI-kompatible Chat Completions mit Streaming)
+    mit Voreinstellungen OpenRouter, Groq, Ollama, eigener Server; Schlüssel/Modell/Adresse je Anbieter getrennt
+    gespeichert, nie im Export. „Modelle laden“ (bei OpenRouter nur Gratis-Modelle). `<think>`-Abschnitte offener
+    Modelle werden ausgeblendet. Kostenzähler: 0 $, Tokens werden gezählt. Claude-Weg unverändert.
+    Nicht geprüft (Netz hier gesperrt): echte Antworten der Anbieter, CORS bei Groq, Ollama-Zugriff von https-Seiten
+    (Chrome fragt nach Zugriff aufs lokale Netz, Safari kann blockieren).
+    Nebenbei: `[hidden] { display: none !important }` global, weil display-Regeln das Attribut mehrfach aushebelten.
     geht nicht per API, nur in der Console. Daher: Nutzer trägt Kontostand ein, App zieht ab (Schätzung), Warnung unter
     einer Grenze, Knopf zur Abrechnungsseite. Preisliste muss bei Preisänderungen in `js/costs.js` angepasst werden.
 

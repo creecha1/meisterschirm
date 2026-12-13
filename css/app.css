@@ -39,6 +39,7 @@
   --kopf-schrift: var(--serif);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* hidden-Attribut gilt immer, auch gegen display-Regeln */
 html, body { margin: 0; height: 100%; }
 body {
   font-family: var(--sans); color: var(--tinte); background: var(--papier); background-image: var(--hintergrund); background-attachment: fixed;
@@ -426,3 +427,8 @@ canvas.sp-bild { width: auto; height: auto; max-width: 100%; }
 .sp-ini-info { color: var(--grau); font-size: .95rem; text-align: right; }
 fieldset.nebel .zeile.kompakt label { flex: 0 0 auto; min-width: 0; }
 .zeile.kompakt input[type=radio], .zeile.kompakt input[type=checkbox] { min-width: 0; }
+
+/* KI-Anbieter */
+.anbieter-wahl { display: grid; gap: 8px; }
+label.anbieter { display: block; padding: 10px 12px; border: 1px solid var(--linie); border-radius: 8px; color: var(--tinte); cursor: pointer; margin: 0; }
+label.anbieter:has(input:checked) { border-color: var(--gold); background: var(--flaeche); }

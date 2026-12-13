@@ -1,5 +1,6 @@
 import { state, loadState, save, uid, replaceState, chunks, defaultState, kv } from "./store.js";
-import { ask, askJSON, systemPrompt, hasKey, testKey } from "./ai.js";
+import { ask, askJSON, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
+import * as Compat from "./compat.js";
 import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
@@ -72,7 +73,7 @@ async function streamInto(el, opts) {
 
 function needKey() {
   if (hasKey()) return false;
-  toast("Bitte zuerst den Claude-API-Schlüssel in den Einstellungen eintragen.", "warn");
+  toast("Bitte zuerst einen KI-Zugang in den Einstellungen einrichten (Claude oder kostenlos).", "warn");
   go("einstellungen");
   return true;
 }
@@ -125,7 +126,7 @@ function renderNav() {
 function viewStart(main) {
   const c = state.campaign;
   main.innerHTML = `
-    ${!hasKey() ? `<div class="hinweis">👋 Willkommen! Für die KI-Funktionen brauchst du einen eigenen Claude-API-Schlüssel. <a href="#einstellungen">Jetzt eintragen →</a><br><small>Würfel, Kampf-Tracker, Karten, Bibliothekssuche und Log funktionieren auch ohne.</small></div>` : ""}
+    ${!hasKey() ? `<div class="hinweis">👋 Willkommen! Für die KI-Funktionen brauchst du einen KI-Zugang: einen Claude-API-Schlüssel (beste Qualität) oder einen kostenlosen Anbieter. <a href="#einstellungen">Jetzt einrichten →</a><br><small>Würfel, Kampf-Tracker, Karten, Bibliothekssuche und Log funktionieren auch ohne.</small></div>` : ""}
     <section class="karte">
       <h2>Kampagne</h2>
       <label>Name <input id="c-name" value="${esc(c.name)}"></label>
@@ -1305,6 +1306,13 @@ function viewEinstellungen(main) {
   const s = state.settings;
   main.innerHTML = `
     <section class="karte">
+      <h2>KI-Anbieter</h2>
+      <div class="anbieter-wahl">
+        <label class="anbieter"><input type="radio" name="s-anbieter" value="claude" ${usesClaude() ? "checked" : ""}> <b>Claude</b> (Anthropic) <span class="klein">– beste Qualität und bestes Deutsch, kostet nach Verbrauch</span></label>
+        <label class="anbieter"><input type="radio" name="s-anbieter" value="compat" ${usesClaude() ? "" : "checked"}> <b>Kostenlos / lokal</b> <span class="klein">– OpenRouter, Groq oder Ollama; mit Tageslimits und schwächeren Modellen</span></label>
+      </div>
+    </section>
+    <section class="karte" id="s-claude" ${usesClaude() ? "" : "hidden"}>
       <h2>Claude-Verbindung</h2>
       <p class="klein">Die KI-Funktionen nutzen die Claude-API von Anthropic mit <b>deinem eigenen API-Schlüssel</b>. Einen Schlüssel bekommst du in der <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic Console</a> (Abrechnung nach Verbrauch).
       Der Schlüssel wird nur in diesem Browser gespeichert und direkt an api.anthropic.com geschickt. Nutze die App nur auf deinen eigenen Geräten und teile keine Exporte, die den Schlüssel enthalten (der Export lässt ihn weg).</p>
@@ -1317,6 +1325,25 @@ function viewEinstellungen(main) {
         <option value="claude-fable-5-2">Claude Fable 5.2 – stärkstes Modell, teuer</option>
       </select></label>
       <label>Denktiefe <select id="s-effort"><option value="low">niedrig – schnell</option><option value="medium">mittel</option><option value="high">hoch – gründlich</option></select></label>
+      <p class="klein">💡 Am günstigsten: <b>Haiku 5.5</b> – ein ganzer Abend KI-Spielleitung kostet damit grob 0,50 $.</p>
+    </section>
+    <section class="karte" id="s-compat" ${usesClaude() ? "hidden" : ""}>
+      <h2>Kostenloser / lokaler Anbieter</h2>
+      <label>Anbieter <select id="c-preset">${Object.entries(Compat.PRESETS).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("")}</select></label>
+      <p class="klein" id="c-hinweis"></p>
+      <label>Adresse <input id="c-url" placeholder="https://…/v1"></label>
+      <label id="c-key-zeile">API-Schlüssel <input id="c-key" type="password" autocomplete="off" placeholder="Schlüssel des Anbieters"></label>
+      <div class="zeile">
+        <label>Modell <input id="c-model" list="c-modelle" placeholder="Modellname"></label>
+        <datalist id="c-modelle"></datalist>
+        <button id="c-laden" class="zweit">Modelle laden</button>
+      </div>
+      <div id="c-modell-liste" class="klein"></div>
+      <div class="zeile"><button id="c-test" class="zweit">Verbindung testen</button><span id="c-testerg" class="klein"></span></div>
+      <p class="klein">Schlüssel bleiben nur in diesem Browser und kommen nicht in den Export. Hinweis: Funktionen, die genaue Daten brauchen (Gegner, Karten-Beschriftung, Glossar, Handouts), klappen mit kleinen Gratis-Modellen manchmal nicht beim ersten Versuch.</p>
+    </section>
+    <section class="karte">
+      <h2>Allgemein</h2>
       <label>Ausgabesprache <input id="s-lang" value="${esc(s.language)}"></label>
       <label>Eigene Anweisungen an den Assistenten <textarea id="s-system" rows="3" placeholder="z. B. Wir spielen DSA 5. Nutze aventurische Namen. Keine Gewalt gegen Kinder.">${esc(s.system)}</textarea></label>
     </section>
@@ -1371,6 +1398,42 @@ function viewEinstellungen(main) {
   $("#k-reset").onclick = () => { if (confirm("Kostenzähler und eingetragenes Guthaben zurücksetzen?")) Costs.resetCosts(); };
   const bind = (id, key) => $(id).addEventListener("change", (e) => { s[key] = e.target.value.trim(); save(); });
   bind("#s-key", "apiKey"); bind("#s-model", "model"); bind("#s-effort", "effort"); bind("#s-lang", "language"); bind("#s-system", "system");
+  // ---------- Anbieter ----------
+  $$('input[name="s-anbieter"]').forEach((r) => (r.onchange = () => {
+    s.provider = r.value === "claude" ? "claude" : "compat"; save();
+    $("#s-claude").hidden = s.provider !== "claude"; $("#s-compat").hidden = s.provider === "claude";
+  }));
+  s.compat = s.compat || {};
+  const cc = s.compat;
+  for (const k of ["keys", "models", "baseUrls"]) cc[k] = cc[k] || {};
+  const fillCompat = () => {
+    const c = Compat.cfg(), p = Compat.PRESETS[c.preset];
+    $("#c-preset").value = c.preset;
+    $("#c-hinweis").innerHTML = esc(p.hint) + (p.keyUrl ? ` <a href="${p.keyUrl}" target="_blank" rel="noopener">${p.needsKey ? "Schlüssel holen ↗" : "Herunterladen ↗"}</a>` : "");
+    $("#c-url").value = c.baseUrl; $("#c-key").value = c.apiKey; $("#c-model").value = c.model;
+    $("#c-key-zeile").hidden = !p.needsKey && c.preset !== "eigen";
+    $("#c-modelle").innerHTML = ""; $("#c-modell-liste").textContent = "";
+  };
+  fillCompat();
+  $("#c-preset").onchange = (e) => { cc.preset = e.target.value; save(); fillCompat(); };
+  $("#c-url").onchange = (e) => { cc.baseUrls[Compat.cfg().preset] = e.target.value.trim(); save(); };
+  $("#c-key").onchange = (e) => { cc.keys[Compat.cfg().preset] = e.target.value.trim(); save(); };
+  $("#c-model").onchange = (e) => { cc.models[Compat.cfg().preset] = e.target.value.trim(); save(); };
+  $("#c-laden").onclick = async () => {
+    cc.keys[Compat.cfg().preset] = $("#c-key").value.trim(); cc.baseUrls[Compat.cfg().preset] = $("#c-url").value.trim(); save();
+    $("#c-modell-liste").textContent = "Lade …";
+    try {
+      const list = await Compat.listModels();
+      $("#c-modelle").innerHTML = list.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}${m.ctx ? ` (${Math.round(m.ctx / 1000)}k)` : ""}</option>`).join("");
+      $("#c-modell-liste").textContent = list.length ? `${list.length} Modelle gefunden – ins Feld „Modell“ tippen oder auswählen.${Compat.cfg().preset === "openrouter" ? " Tipp: große Modelle (70B und mehr) liefern bessere Ergebnisse." : ""}` : "Keine passenden Modelle gefunden.";
+      if (!$("#c-model").value && list[0]) { $("#c-model").value = list[0].id; cc.models[Compat.cfg().preset] = list[0].id; save(); }
+    } catch (e) { $("#c-modell-liste").textContent = "❌ " + errMsg(e); }
+  };
+  $("#c-test").onclick = async () => {
+    cc.keys[Compat.cfg().preset] = $("#c-key").value.trim(); cc.baseUrls[Compat.cfg().preset] = $("#c-url").value.trim(); cc.models[Compat.cfg().preset] = $("#c-model").value.trim(); save();
+    $("#c-testerg").textContent = "Teste …";
+    try { $("#c-testerg").textContent = "✅ " + (await testKey()); } catch (e) { $("#c-testerg").textContent = "❌ " + errMsg(e); }
+  };
   $("#s-test").onclick = async () => {
     s.apiKey = $("#s-key").value.trim(); save();
     $("#s-testerg").textContent = "Teste …";
@@ -1379,6 +1442,7 @@ function viewEinstellungen(main) {
   const exportData = async (full) => {
     const data = JSON.parse(JSON.stringify(state));
     data.settings.apiKey = "";
+    if (data.settings.compat) data.settings.compat.keys = {};
     const out = { app: "meisterschirm", version: 1, exported: new Date().toISOString(), state: data };
     if (full) out.chunks = await chunks.all();
     download(`meisterschirm-${(state.campaign.name || "kampagne").replace(/\W+/g, "_")}${full ? "-voll" : ""}.json`, JSON.stringify(out), "application/json");
@@ -1393,6 +1457,7 @@ function viewEinstellungen(main) {
       if (!confirm("Aktuelle Daten durch den Import ersetzen?")) return;
       const key = state.settings.apiKey;
       j.state.settings.apiKey = key;
+      j.state.settings.compat = { ...(j.state.settings.compat || {}), keys: state.settings.compat?.keys || {} };
       if (j.chunks) { await chunks.clear(); await chunks.putMany(j.chunks); }
       await replaceState(j.state);
       toast("Import erfolgreich."); location.reload();

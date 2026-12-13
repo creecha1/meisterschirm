@@ -36,6 +36,11 @@ Offline nutzbar (außer den KI-Funktionen) und als App installierbar (PWA).
 
 Modell: Standard ist Claude Opus 5.5. Für große Übersetzungen ist Sonnet 5.5 oder Haiku 5.5 deutlich günstiger (Einstellungen).
 
+**Kostenlos nutzen:** Unter **Einstellungen → KI-Anbieter → „Kostenlos / lokal“** lässt sich statt Claude ein Gratis-Anbieter
+wählen: **OpenRouter** (Modelle mit „:free“, etwa 50 Anfragen/Tag), **Groq** (Gratisstufe mit Tageslimit, sehr schnell),
+**Ollama** (eigener PC, unbegrenzt und privat) oder ein eigener OpenAI-kompatibler Server. Alle Funktionen laufen damit,
+aber mit Tageslimits und schwächeren Modellen als Claude. Fast kostenlos und mit Claude-Qualität: Modell **Haiku 5.5**.
+
 **Kosten im Blick:** Die App zählt mit, was jede KI-Antwort kostet (nach Tokens und Preisliste), Unter **Einstellungen → Kosten & Guthaben** stehen Sitzung, Tag, Monat, Gesamt und eine Aufstellung pro Modell.
 Den Kontostand kann die API nicht abfragen: Trag nach dem Aufladen den Stand aus der Console ein, dann zeigt die App das
 geschätzte Restguthaben und warnt, wenn es knapp wird. „Guthaben aufladen ↗“ öffnet die Abrechnung in der Console.
@@ -61,6 +66,7 @@ meisterschirm/
   js/library.js   PDF-Import (pdf.js), Abschnitte, BM25-Suche
   js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
   js/handouts.js  Handout-Generator (Canvas, 6 Arten)
+  js/compat.js    Kostenlose/lokale Anbieter (OpenRouter, Groq, Ollama; OpenAI-kompatibel)
   js/costs.js     Kostenzähler (Preisliste, Guthaben-Schätzung)
   js/share.js     Spieleransicht – Seite der Spielleitung (BroadcastChannel + PeerJS/WebRTC)
   js/fog.js       Nebel des Krieges (Raster, Kodierung, Zeichnen)
