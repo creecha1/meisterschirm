@@ -1,0 +1,21 @@
+// Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
+export const VERSION = "0.9";
+export const CHANGELOG = [
+  { v: "0.9", d: "Dezember 2026", t: "Kampagnen", p: [
+    "Mehrere Kampagnen mit eigener Welt, Sitzungen, Spielern und Material; „Weiterspielen“ öffnet die nächste Sitzung",
+    "Die KI fragt, bevor etwas in die Kampagne übernommen wird",
+    "Recherche: online suchen mit Quellen, Direktsuche und offizielle Regelquellen",
+    "Menü in Ordnern mit schlichten Symbolen, Changelog",
+    "Komplett zurücksetzen mit Sicherung vorab",
+    "Alle Seiten für Handys angepasst, Assistent als Vollbild-Chat" ] },
+  { v: "0.8", t: "Orakel: Ausarbeitung", p: [
+    "Jede Sitzung spielfertig: Vorlesetexte, Proben, Dialoge, Handouts, Klang",
+    "Kampagnenbuch als Druckansicht", "Impressum und Datenschutz" ] },
+  { v: "0.7", t: "Das Orakel", p: ["Aus dem Regelwerk eine ganze Kampagne: Grundstimmung, Idee, Kampagnenbibel, Sitzungsplan"] },
+  { v: "0.6", t: "KI-Anbieter und Kosten", p: ["Kostenlos über OpenRouter, Groq, Ollama oder eigenen Server", "Kostenzähler und Guthaben-Warnung"] },
+  { v: "0.5", t: "Klangkulisse", p: ["Musik, Atmosphären mit echtem Regen und Lagerfeuer, 21 Effekte, eigene Szenen und Dateien"] },
+  { v: "0.4", t: "Handouts und Glossar", p: ["Sechs Handout-Arten im Weltstil", "Glossar pro Regelsystem für Übersetzungen"] },
+  { v: "0.3", t: "Spieleransicht", p: ["Karten, Handouts und Initiative per QR-Code auf die Geräte der Spieler", "Nebel des Krieges"] },
+  { v: "0.2", t: "Designs und Kampf", p: ["Fantasy, Lovecraft und Sci-Fi", "Gegner aus dem Assistenten direkt in den Kampf"] },
+  { v: "0.1", t: "Erste Version", p: ["Bibliothek mit Seitenzitat, SL-Assistent, Karten, Charakterbögen, Übersetzen, Würfel, Sitzungslog, KI-Spielleitung"] },
+];

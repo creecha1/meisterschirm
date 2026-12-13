@@ -3,6 +3,8 @@ import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } fro
 import * as Compat from "./compat.js";
 import { viewOrakel, prepSection, bindPrep, box as OracleBox } from "./oracle.js";
 import * as Camp from "./campaigns.js";
+import { icon } from "./icons.js";
+import { VERSION, CHANGELOG } from "./changelog.js";
 import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
@@ -92,22 +94,22 @@ function needKey() {
 // Navigation
 // ======================================================================
 const VIEWS = {
-  start: { title: "Kampagnen", icon: "🏰", render: viewStart },
-  assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
-  orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, oracleCtx()) },
-  bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
-  recherche: { title: "Recherche", icon: "🔎", render: viewRecherche },
-  karten: { title: "Karten", icon: "🗺️", render: viewKarten },
-  handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
-  charaktere: { title: "Charaktere", icon: "🛡️", render: viewCharaktere },
-  kampf: { title: "Würfel & Kampf", icon: "🎲", render: viewKampf },
-  klang: { title: "Klangkulisse", icon: "🎵", render: viewKlang },
-  teilen: { title: "Spieleransicht", icon: "📺", render: viewTeilen },
-  log: { title: "Sitzungslog", icon: "📜", render: viewLog },
-  uebersetzen: { title: "Übersetzen", icon: "🌐", render: viewUebersetzen },
-  glossar: { title: "Glossar", icon: "🔤", render: viewGlossar },
-  spielleitung: { title: "KI-Spielleitung", icon: "🎭", render: viewSpielleitung },
-  einstellungen: { title: "Einstellungen", icon: "⚙️", render: viewEinstellungen },
+  start: { title: "Kampagnen", icon: "start", render: viewStart },
+  assistent: { title: "SL-Assistent", icon: "assistent", render: viewAssistent },
+  orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
+  bibliothek: { title: "Bibliothek", icon: "bibliothek", render: viewBibliothek },
+  recherche: { title: "Recherche", icon: "recherche", render: viewRecherche },
+  karten: { title: "Karten", icon: "karten", render: viewKarten },
+  handouts: { title: "Handouts", icon: "handouts", render: viewHandouts },
+  charaktere: { title: "Charaktere", icon: "charaktere", render: viewCharaktere },
+  kampf: { title: "Würfel & Kampf", icon: "kampf", render: viewKampf },
+  klang: { title: "Klangkulisse", icon: "klang", render: viewKlang },
+  teilen: { title: "Spieleransicht", icon: "teilen", render: viewTeilen },
+  log: { title: "Sitzungslog", icon: "log", render: viewLog },
+  uebersetzen: { title: "Übersetzen", icon: "uebersetzen", render: viewUebersetzen },
+  glossar: { title: "Glossar", icon: "glossar", render: viewGlossar },
+  spielleitung: { title: "KI-Spielleitung", icon: "spielleitung", render: viewSpielleitung },
+  einstellungen: { title: "Einstellungen", icon: "einstellungen", render: viewEinstellungen },
 };
 
 function go(name) {
@@ -130,18 +132,19 @@ function route() {
 // Menü: Kampagnen oben, darunter zwei aufklappbare Ordner, Einstellungen unten
 const NAV = [
   "start",
-  { id: "tisch", title: "Am Spieltisch", icon: "🗂️", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "log", "spielleitung"] },
-  { id: "werkzeuge", title: "Werkzeuge", icon: "🧰", hint: "für alle Kampagnen", items: ["bibliothek", "recherche", "uebersetzen", "glossar"] },
+  { id: "tisch", title: "Am Spieltisch", icon: "tisch", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "log", "spielleitung"] },
+  { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "recherche", "uebersetzen", "glossar"] },
   "einstellungen",
 ];
-const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${VIEWS[k].icon}</span><span>${VIEWS[k].title}</span></a>`;
+const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${VIEWS[k].title}</span></a>`;
 const folderOpen = (id) => { try { return localStorage.getItem("ms-nav-" + id) === "auf"; } catch { return false; } };
 function renderNav() {
   $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + NAV.map((n) => typeof n === "string" ? navLink(n) : `
     <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
-      <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${n.icon}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
+      <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${icon(n.icon)}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
       <div class="nav-ordner-inhalt">${n.items.map((k) => navLink(k, true)).join("")}</div>
-    </div>`).join("");
+    </div>`).join("") + `<button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
+  $("#nav-neu").onclick = showChangelog;
   $$(".nav-ordner-kopf").forEach((b) => (b.onclick = () => {
     const box = b.parentElement, open = !box.classList.contains("auf");
     box.classList.toggle("auf", open); b.setAttribute("aria-expanded", open);
@@ -149,6 +152,24 @@ function renderNav() {
   }));
   updateNavCampaign();
 }
+/** Changelog als Dialog. */
+function changelogHTML(n = CHANGELOG.length) {
+  return CHANGELOG.slice(0, n).map((e) => `<section class="log-eintrag"><h4><span class="log-v">${e.v}</span>${esc(e.t)}${e.d ? ` <small>${esc(e.d)}</small>` : ""}</h4><ul>${e.p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`).join("");
+}
+function showChangelog() {
+  const d = dialog(`<h3>Was ist neu</h3><div class="changelog">${changelogHTML()}</div>`, null, "Schließen");
+  d.querySelector("button[value=abbrechen]").remove();
+  try { localStorage.setItem("ms-version-gesehen", VERSION); } catch {}
+}
+/** Nach einem Update einmal kurz auf die Neuerungen hinweisen. */
+function announceUpdate() {
+  let seen = null; try { seen = localStorage.getItem("ms-version-gesehen"); } catch {}
+  if (seen === VERSION) return;
+  try { localStorage.setItem("ms-version-gesehen", VERSION); } catch {}
+  if (seen === null && !state.settings.apiKey && !state.campaign.entities.length && !state.log.length) return; // ganz neue Nutzer nicht mit dem Changelog begrüßen
+  toast(`Meisterschirm ${VERSION}: ${CHANGELOG[0].t}. Details unter „Was ist neu“ im Menü.`);
+}
+
 /** Den Ordner mit der aktiven Ansicht aufklappen. */
 function openNavFor(name) {
   const box = $(`#nav a[data-view="${name}"]`)?.closest(".nav-ordner");
@@ -207,9 +228,9 @@ function newCampaignDialog(main) {
     <h3>Neue Kampagne</h3>
     <label>Name <input id="d-name" placeholder="z. B. Die Schatten von Kesselbruck"></label>
     <div class="k-wege">
-      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>✍️ Leer anlegen</b><small>Du füllst Welt, Sitzungen und Spieler selbst – die KI hilft auf Nachfrage.</small></label>
-      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>🔮 Mit dem Orakel</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte.</small></label>
-      <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>📖 Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Erst ein Gamebook in der Bibliothek laden."}</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>Leer anlegen</b><small>Du füllst Welt, Sitzungen und Spieler selbst – die KI hilft auf Nachfrage.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Erst ein Gamebook in der Bibliothek laden."}</small></label>
     </div>
     ${books.length ? `<label id="d-buch-z" hidden>Gamebook <select id="d-buch">${books.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></label>` : ""}
     <p class="klein">Die bisherige Kampagne bleibt erhalten – du kannst jederzeit oben zurückwechseln.</p>`,
@@ -265,23 +286,23 @@ function tabUebersicht(el, main) {
         ? `<button id="k-zur" class="or-haupt">▶ Zur Sitzung</button><button id="k-ende" class="zweit">■ Sitzung beenden</button>`
         : `<button id="k-weiter" class="or-haupt">▶ ${c.played?.length || state.log.length ? "Weiterspielen" : "Erste Sitzung starten"}</button>`}</div>
     </div>
-    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${VIEWS[k].icon}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
+    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${icon(VIEWS[k].icon)}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
     <div class="zeile">
-      <span class="stat">🌍 ${c.entities.length} in der Welt</span>
-      <span class="stat">🎬 ${c.played?.length || 0} gespielt</span>
-      <span class="stat">🛡️ ${state.characters.length} Charaktere</span>
-      <span class="stat">✉️ ${state.handouts.length} Handouts</span>
-      ${c.lastPlayed ? `<span class="stat">🕯️ zuletzt ${dateDE(c.lastPlayed)}</span>` : ""}
+      <span class="stat">${c.entities.length} in der Welt</span>
+      <span class="stat">${c.played?.length || 0} gespielt</span>
+      <span class="stat">${state.characters.length} Charaktere</span>
+      <span class="stat">${state.handouts.length} Handouts</span>
+      ${c.lastPlayed ? `<span class="stat">zuletzt ${dateDE(c.lastPlayed)}</span>` : ""}
     </div>
-    ${b ? `<div class="k-bibel"><h3>🔮 ${esc(b.titel)}</h3>
+    ${b ? `<div class="k-bibel"><h3>${esc(b.titel)}</h3>
         <p><b>Gegenspieler:</b> ${esc(b.gegenspieler?.name || "")} – ${esc(b.gegenspieler?.ziel || "")}</p>
         <details><summary>Das Geheimnis (nur SL)</summary><p>${esc(b.geheimnis || "")}</p></details>
         <div class="zeile"><a class="knopf zweit" href="#orakel">Im Orakel öffnen</a>${o.sessions?.length ? `<span class="klein">${Object.keys(o.prep || {}).length} von ${o.sessions.length} Sitzungen ausgearbeitet</span>` : ""}</div></div>`
       : `<div class="k-start"><h3>Wie soll es weitergehen?</h3>
         <div class="k-wege">
-          <a class="k-weg" href="#orakel"><b>🔮 Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
-          <a class="k-weg" href="#assistent"><b>🧙 Mit dem Assistenten</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
-          <button class="k-weg" data-tab-go="welt"><b>✍️ Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
+          <a class="k-weg" href="#orakel"><b>Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
+          <a class="k-weg" href="#assistent"><b>Mit dem Assistenten</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
+          <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
   $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); openSession = nr; campTab = "sitzungen"; toast(`▶ Sitzung ${nr} läuft. Gutes Spiel!`); viewStart(main); });
@@ -1801,7 +1822,8 @@ function viewEinstellungen(main) {
       <button id="s-reset" class="gefahr">🧨 Alles zurücksetzen</button>
     </section>
     <section class="karte klein">
-      <h2>Über Meisterschirm</h2>
+      <h2>Über Meisterschirm <small class="klein">Version ${VERSION}</small></h2>
+      <details class="changelog"><summary>Changelog</summary>${changelogHTML()}</details>
       <p>Version 0.6 · <a href="impressum.html">ℹ️ Impressum &amp; Datenschutz</a> · Hintergrund, Marktanalyse und Fahrplan: <a href="docs/ANALYSE.md" target="_blank">docs/ANALYSE.md</a>.
       Hochgeladene Regelwerke sind urheberrechtlich geschützt. Nutze nur Bücher, die du besitzt, und nur für deine eigene Runde.</p>
     </section>`;
@@ -2162,4 +2184,5 @@ renderNav();
 window.addEventListener("hashchange", route);
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
 route();
+announceUpdate();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
