@@ -63,8 +63,9 @@ export function download(name, content, type = "text/plain") {
 export function errMsg(e) {
   const s = String(e?.message || e);
   if (/401|authentication|invalid x-api-key/i.test(s)) return "API-Schlüssel ungültig. Bitte in den Einstellungen prüfen.";
-  if (/429|rate/i.test(s)) return "Zu viele Anfragen – bitte kurz warten.";
+  if (/^429|\b429\b|rate.?limit/i.test(s)) return "Zu viele Anfragen – bitte kurz warten. Bei kostenlosen Anbietern ist eventuell das Tageslimit erreicht (Einstellungen → KI-Anbieter).";
   if (/credit|billing|balance/i.test(s)) return "Kein Guthaben auf dem API-Konto.";
+  if (/Ollama nicht erreichbar|Keine Verbindung zu /.test(s)) return s.replace(/ \(Failed to fetch\)\.?/, "");
   if (/Failed to fetch|NetworkError/i.test(s)) return "Keine Verbindung zur KI (Internet prüfen).";
   return s;
 }

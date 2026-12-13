@@ -1,8 +1,12 @@
-// Anbindung an die Claude-API (direkt aus dem Browser mit dem eigenen Schlüssel des Nutzers).
+// Anbindung an die KI: Claude-API (Standard) oder ein kostenloser/lokaler Anbieter (siehe compat.js).
+// Beides direkt aus dem Browser mit den eigenen Zugangsdaten des Nutzers.
 import Anthropic from "../vendor/anthropic-sdk.mjs";
 import { state } from "./store.js";
 import { glossaryPrompt } from "./glossary.js";
 import { record } from "./costs.js";
+import * as Compat from "./compat.js";
+
+export const usesClaude = () => (state.settings.provider || "claude") === "claude";
 
 let client, clientKey;
 function getClient() {
@@ -16,7 +20,7 @@ function getClient() {
 }
 
 export function hasKey() {
-  return !!state.settings.apiKey?.trim();
+  return usesClaude() ? !!state.settings.apiKey?.trim() : Compat.ready();
 }
 
 const BASE_SYSTEM = `Du bist „Meisterschirm", ein erfahrener Assistent für Spielleiterinnen und Spielleiter von Pen-&-Paper-Rollenspielen.
@@ -42,6 +46,12 @@ export function systemPrompt(extra = "", { glossary = true } = {}) {
  * Gibt den vollständigen Text zurück.
  */
 export async function ask({ system, messages, onText, maxTokens = 16000, effort, signal }) {
+  if (!usesClaude()) {
+    const r = await Compat.chat({ system, messages, onText, maxTokens, signal });
+    record({ model: `${Compat.cfg().preset}: ${r.model}`, usage: r.usage || { input_tokens: 0, output_tokens: 0 } }, { free: true });
+    if (r.finish === "length") return r.text + "\n\n*(Antwort wurde wegen Längenbegrenzung abgeschnitten.)*";
+    return r.text;
+  }
   const c = getClient();
   const s = state.settings;
   const model = s.model || "claude-opus-5-5";
@@ -100,6 +110,11 @@ export function parseJSON(text) {
 
 /** Kurzer Verbindungstest. */
 export async function testKey() {
+  if (!usesClaude()) {
+    const r = await Compat.chat({ system: "Du bist ein Verbindungstest.", messages: [{ role: "user", content: "Antworte nur mit: Verbindung steht." }], maxTokens: 300 });
+    record({ model: `${Compat.cfg().preset}: ${r.model}`, usage: r.usage || { input_tokens: 0, output_tokens: 0 } }, { free: true });
+    return `${r.text || "(leere Antwort)"} – Modell: ${r.model}`;
+  }
   const c = getClient();
   const msg = await c.messages.create({
     model: state.settings.model || "claude-opus-5-5",

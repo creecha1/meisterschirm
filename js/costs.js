@@ -38,9 +38,9 @@ let warned = false;
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Nach jeder Antwort aufrufen (auch bei Ablehnung oder Abbruch durch Längenlimit – abgerechnet wird trotzdem). */
-export function record(msg) {
+export function record(msg, { free = false } = {}) {
   if (!msg?.usage) return 0;
-  const usd = costOf(msg.model, msg.usage);
+  const usd = free ? 0 : costOf(msg.model, msg.usage); // Gratis-Anbieter: nur Tokens zählen
   const c = state.costs;
   c.total += usd;
   c.calls += 1;
