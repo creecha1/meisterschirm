@@ -89,6 +89,15 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Zustand in `state.oracle`; Auswahl wird über Namen verglichen (nach Neuladen neue Objekte).
     Noch offen: Ausarbeitung pro Sitzung (Vorlesetexte, Handouts, Klangszene), Anpassung nach jeder Sitzung aus dem
     Sitzungslog, PDF-Kampagnenbuch, Leiten durch die KI-Spielleitung.
+18. **Orakel: Reiter „Ausarbeitung“** (Wunsch: nach dem Plan die ganze Kampagne mit allem vorbereiten). Pro Sitzung
+    eine Anfrage (`genPrep`): Rückblick/Prolog, je Szene Vorlesetext (2. Person Plural, ohne Geheimnisse), SL-Infos,
+    Proben (Fertigkeit, Schwierigkeit mit Quelle, Erfolg/Misserfolg), NSC-Dialoge, Klang (Musik-/Atmo-IDs, unbekannte
+    werden verworfen), 0–2 Handouts (unbekannte Art → Brief), Schlusstext. Jede Sitzung kennt Ende und Schlusstext der
+    vorigen. „Ganze Kampagne ausarbeiten“ nacheinander mit Fortschritt und „Anhalten“; einzeln neu ausarbeiten.
+    Vorlesen per Sprachausgabe (de-DE), „Zeigen“ auf der Spieleransicht, Klangszene starten, Handout fertig ausgefüllt
+    im Generator öffnen, Kampagnenbuch als Druckansicht (neues Fenster, Vorlesetexte hervorgehoben, Seitenumbruch pro
+    Sitzung, „als PDF speichern“), Markdown mit Ausarbeitung. Neuer Sitzungsplan verwirft die alte Ausarbeitung.
+    Behoben: Ein Orakel-Ergebnis malte sich über eine andere Ansicht, wenn man währenddessen wegnavigiert hatte.
 17. **Impressum & Datenschutz** (`impressum.html`, verlinkt in Einstellungen und Spieleransicht; README-Abschnitt),
     Gliederung wie bei Umspannzeit. Dabei korrigiert: PeerJS nutzt Google-STUN und eigene TURN-Server
     (eu-0/us-0.turn.peerjs.com) – Inhalte gehen also nicht immer direkt, sondern notfalls verschlüsselt über PeerJS.
@@ -121,7 +130,7 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 3. ~~v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges~~ (erledigt).
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
 5. ~~v0.5: Klangkulisse~~ (erledigt, inkl. Szenen, eigener Dateien und KI-Steuerung).
-6. 🔮 Orakel: ~~erste Version~~ (erledigt); weiter: Ausarbeitung pro Sitzung, Anpassung nach jeder Sitzung, PDF-Kampagnenbuch, KI-Spielleitung leitet die Orakel-Kampagne.
+6. 🔮 Orakel: ~~erste Version, Ausarbeitung, Kampagnenbuch~~ (erledigt); weiter: Anpassung nach jeder Sitzung aus dem Sitzungslog, KI-Spielleitung leitet die Orakel-Kampagne.
 7. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
 
 ## Konzept: Klangkulisse (v0.5, umgesetzt)
