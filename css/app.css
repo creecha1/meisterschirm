@@ -787,3 +787,8 @@ fieldset.sicherheit legend { padding: 0 6px; font-weight: 600; color: var(--tint
 .live-geheim label { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--tinte); font-size: .92rem; }
 .live-geheim input { margin-top: 3px; }
 .live-geheim input:checked + span { text-decoration: line-through; color: var(--grau); }
+
+/* Vorbereitete Texte im Live-Modus */
+.live-texte { margin-top: 14px; }
+.live-texte summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lv-text-weg { padding: 0 7px; line-height: 1.4; }

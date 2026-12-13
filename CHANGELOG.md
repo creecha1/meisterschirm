@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.3 – Dezember 2026: Assistent im Live-Modus
+- Im Live-Modus direkt den Assistenten fragen – Regeln, Lage, Beschreibungen – mit Vorlesen, Zeigen, Ins Log
+- Texte aus dem Assistenten mit „Übernehmen → In den Live-Modus“ für die nächste Sitzung bereitlegen
+- Im Live-Modus unter „Vorbereitete Texte“ zum Vorlesen, einzeln entfernbar
+
 ## 1.2 – Dezember 2026: Vorbereitung in 8 Schritten
 - Je Sitzung schlanke Vorbereitung nach dem „Lazy Dungeon Master“: starker Einstieg, Szenen, 10 Geheimnisse & Hinweise, Orte, NSCs, Gegner, Belohnungen
 - Die KI füllt auf Wunsch die leeren Felder – Eigenes bleibt

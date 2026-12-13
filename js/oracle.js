@@ -273,7 +273,7 @@ hr{border:0;page-break-after:always;margin:0}.knopf{position:fixed;top:12px;righ
 }
 
 /** Text vorlesen (Sprachausgabe des Geräts). */
-function speak(text) {
+export function speak(text) {
   if (!("speechSynthesis" in window)) return toast("Dieses Gerät kann nicht vorlesen.", "warn");
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
