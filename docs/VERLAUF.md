@@ -109,6 +109,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     eigenem Scrollbereich (`.md-tabelle`); Initiative-Tabelle im Kampf wird am Handy zu Karten (Name + Knöpfe, INI/LP,
     RS/Zustände); Glossar-Einträge und Orakel-Proben gestapelt mit Beschriftung; „Senden“ wird nicht mehr abgeschnitten;
     Silbentrennung für Überschriften. Service-Worker-Cache auf v15.
+20. **Assistent am Handy als Vollbild-Chat**: Kein Überlauf mehr, aber der Assistent war am Handy trotzdem unbedienbar.
+    Die Generatoren füllten den ersten Bildschirm, der Chat steckte als Scrollkasten in der scrollenden Seite, und die
+    Eingabe lag unterhalb des Bildschirms. Jetzt (≤ 900 px): Die Generatoren sind eine wischbare Leiste oben, der
+    Verlauf füllt den Rest, die Eingabe bleibt immer sichtbar (`100dvh`). Cache auf v16.
 
 ## Offene Hindernisse
 
