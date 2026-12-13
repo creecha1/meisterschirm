@@ -493,3 +493,20 @@ label.anbieter:has(input:checked) { border-color: var(--gold); background: var(-
 .gedaechtnis-hilfe li { margin-bottom: 4px; }
 .gedaechtnis-hilfe b { color: var(--tinte); }
 .eintraege > .leer { grid-column: 1 / -1; max-width: 70ch; }
+/* Orakel: Ausarbeitung */
+.or-fortschritt { height: 8px; border-radius: 4px; background: var(--knopf2); overflow: hidden; margin: 8px 0 12px; }
+.or-fortschritt span { display: block; height: 100%; background: var(--gold); transition: width .4s; }
+.or-chip { font-size: .8rem; padding: 2px 10px; border-radius: 12px; background: var(--knopf2); color: var(--grau); }
+.or-chip.ok { background: color-mix(in srgb, var(--gruen) 22%, var(--karte)); color: var(--tinte); }
+.or-prep h3 { margin: 14px 0 6px; }
+.or-vorlesen { background: var(--zitat); border-left: 4px solid var(--gold); border-radius: 0 8px 8px 0; padding: 10px 14px; margin: 6px 0 10px; }
+.or-vorlesen p { margin: 0 0 6px; font-family: var(--serif); font-size: 1.05rem; font-style: italic; line-height: 1.55; }
+.or-vl-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
+.or-szene { border-top: 1px solid var(--linie); padding: 8px 0; }
+.or-szene summary { color: var(--tinte); margin: 0; }
+.or-tabelle { overflow-x: auto; }
+.or-dialoge { padding-left: 1.2em; }
+.or-dialoge li { margin-bottom: 4px; }
+.or-handouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.or-handout { border: 1px dashed var(--feld-rand); border-radius: 8px; padding: 10px; }
+.or-handout p { margin: 4px 0 8px; }
