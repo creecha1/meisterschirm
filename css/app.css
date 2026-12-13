@@ -653,7 +653,7 @@ label.k-weg:has(input:disabled) { opacity: .55; }
 .k-auswahl label { display: block; margin: 6px 0; color: var(--tinte); }
 .k-material ul { margin: 6px 0 10px; padding-left: 1.2em; }
 .k-material header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.herkunft { margin-left: 4px; font-size: .9rem; }
+.herkunft { margin-left: 6px; font-size: .68rem; padding: 0 6px; border: 1px solid var(--linie); border-radius: 8px; color: var(--grau); text-transform: uppercase; letter-spacing: .04em; }
 
 /* Vorschlagsleiste unter KI-Antworten */
 .vorschlag { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--karte)); }
@@ -704,3 +704,22 @@ button.k-weg { display: flex; flex-direction: column; justify-content: flex-star
 /* Zurücksetzen */
 .reset-karte { border: 2px solid color-mix(in srgb, var(--rot) 55%, transparent); }
 .reset-karte h2 { color: var(--rot); }
+
+/* Schlichte Symbole im Menü */
+.sym { width: 18px; height: 18px; display: block; }
+#nav .ico { width: 20px; display: flex; justify-content: center; opacity: .75; }
+#nav a.aktiv .ico, #nav a:hover .ico { opacity: 1; }
+.k-tisch span { font-size: inherit; color: var(--grau); }
+.k-tisch .sym { width: 22px; height: 22px; }
+.k-tisch a:hover span { color: var(--tinte); }
+.nav-version { display: block; width: 100%; margin-top: 14px; background: none; color: var(--nav-text); opacity: .55; font-size: .78rem; text-align: left; padding: 8px 12px; }
+.nav-version:hover { opacity: 1; background: none; text-decoration: underline; }
+
+/* Changelog */
+.changelog { max-height: 60vh; overflow-y: auto; }
+details.changelog { max-height: none; }
+.log-eintrag h4 { margin: 14px 0 4px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.log-eintrag h4 small { color: var(--grau); font-weight: normal; font-size: .8rem; }
+.log-v { font-family: var(--sans); font-size: .75rem; padding: 1px 8px; border: 1px solid var(--linie); border-radius: 10px; color: var(--grau); }
+.log-eintrag ul { margin: 0; padding-left: 1.2em; }
+.log-eintrag li { margin: 2px 0; }

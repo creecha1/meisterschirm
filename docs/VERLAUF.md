@@ -137,6 +137,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Ansicht klappt ihren Ordner auf. Auf der Kampagnen-Übersicht ein Schnellzugriff auf alle Spieltisch-Werkzeuge.
     Einstellungen: eigene Karte „🧨 Komplett zurücksetzen“ mit Bestätigungswort LÖSCHEN und Sicherung vorab; löscht die
     ganze IndexedDB (alle Kampagnen, Bücher, Sounds, Schlüssel), localStorage und den Offline-Speicher.
+23. **Changelog und schlichte Symbole** (Wunsch: „erwachsener“). Menü und Schnellzugriff mit einfarbigen
+    Linien-SVGs (`js/icons.js`, Strichfarbe = Textfarbe) statt bunter Emojis; Emojis auch aus Zahlen und Karten der
+    Kampagnen-Seite entfernt. Changelog in `js/changelog.js` (Version 0.9) und `CHANGELOG.md`; im Menü unten
+    „Version · Was ist neu“, in Einstellungen → Über; nach einem Update einmal ein kurzer Hinweis.
 
 ## Offene Hindernisse
 

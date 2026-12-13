@@ -1,0 +1,36 @@
+# Changelog
+
+Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
+
+## 0.9 – Dezember 2026: Kampagnen
+- Mehrere Kampagnen mit eigener Welt, Sitzungen, Spielern und Material; „Weiterspielen“ öffnet die nächste Sitzung
+- Die KI fragt, bevor etwas in die Kampagne übernommen wird
+- Recherche: online suchen mit Quellen, Direktsuche und offizielle Regelquellen
+- Menü in Ordnern, schlichte Symbole statt bunter Emojis in der ganzen App, Changelog
+- Komplett zurücksetzen mit Sicherung vorab
+- Alle Seiten für Handys angepasst, Assistent als Vollbild-Chat
+
+## 0.8 – Orakel: Ausarbeitung
+- Jede Sitzung spielfertig: Vorlesetexte, Proben, Dialoge, Handouts, Klang
+- Kampagnenbuch als Druckansicht; Impressum und Datenschutz
+
+## 0.7 – Das Orakel
+- Aus dem Regelwerk eine ganze Kampagne: Grundstimmung, Idee, Kampagnenbibel, Sitzungsplan
+
+## 0.6 – KI-Anbieter und Kosten
+- Kostenlos über OpenRouter, Groq, Ollama oder eigenen Server; Kostenzähler und Guthaben-Warnung
+
+## 0.5 – Klangkulisse
+- Musik, Atmosphären mit echtem Regen und Lagerfeuer, 21 Effekte, eigene Szenen und Dateien
+
+## 0.4 – Handouts und Glossar
+- Sechs Handout-Arten im Weltstil; Glossar pro Regelsystem
+
+## 0.3 – Spieleransicht
+- Karten, Handouts und Initiative per QR-Code auf die Geräte der Spieler; Nebel des Krieges
+
+## 0.2 – Designs und Kampf
+- Fantasy, Lovecraft und Sci-Fi; Gegner aus dem Assistenten direkt in den Kampf
+
+## 0.1 – Erste Version
+- Bibliothek mit Seitenzitat, SL-Assistent, Karten, Charakterbögen, Übersetzen, Würfel, Sitzungslog, KI-Spielleitung

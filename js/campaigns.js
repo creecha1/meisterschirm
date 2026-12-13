@@ -196,7 +196,7 @@ export function applyProposals(items, session = 0) {
   for (const it of items) {
     const hit = findEntity(it.name);
     if (hit) {
-      if (!hit.text.includes(it.text)) { hit.text += `\n\n${session ? `(S${session}) ` : "✨ "}${it.text}`; updated++; }
+      if (!hit.text.includes(it.text)) { hit.text += `\n\n${session ? `(S${session}) ` : ""}${it.text}`; updated++; }
     } else {
       state.campaign.entities.push({ id: uid(), type: it.type, name: it.name, text: it.text, src: "ki" });
       added++;

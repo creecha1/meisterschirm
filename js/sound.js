@@ -2,48 +2,48 @@
 // Alles läuft über eine Web-Audio-Kette, damit Lautstärke auch auf iPhones regelbar ist.
 
 export const MUSIC = [
-  { id: "taverne", name: "🍺 Taverne", group: "Fantasy" },
-  { id: "dorf", name: "🏡 Dorf & Reise", group: "Fantasy" },
-  { id: "mystisch", name: "✨ Mystisch", group: "Fantasy" },
-  { id: "spannung", name: "🕯️ Spannung", group: "Fantasy" },
-  { id: "kampf", name: "⚔️ Kampf", group: "Fantasy" },
-  { id: "grusel", name: "🐙 Grusel", group: "Lovecraft" },
-  { id: "finsternis", name: "🌑 Finsternis", group: "Lovecraft" },
-  { id: "scifi-erkundung", name: "🛰️ Erkundung", group: "Sci-Fi" },
-  { id: "scifi-kampf", name: "🚀 Gefecht", group: "Sci-Fi" },
+  { id: "taverne", name: "Taverne", group: "Fantasy" },
+  { id: "dorf", name: "Dorf & Reise", group: "Fantasy" },
+  { id: "mystisch", name: "Mystisch", group: "Fantasy" },
+  { id: "spannung", name: "Spannung", group: "Fantasy" },
+  { id: "kampf", name: "Kampf", group: "Fantasy" },
+  { id: "grusel", name: "Grusel", group: "Lovecraft" },
+  { id: "finsternis", name: "Finsternis", group: "Lovecraft" },
+  { id: "scifi-erkundung", name: "Erkundung", group: "Sci-Fi" },
+  { id: "scifi-kampf", name: "Gefecht", group: "Sci-Fi" },
 ];
 
 export const AMBIENCE = [
-  { id: "regen", name: "🌧️ Regen" },
-  { id: "wind", name: "🌬️ Wind" },
-  { id: "feuer", name: "🔥 Lagerfeuer" },
-  { id: "brandung", name: "🌊 Brandung" },
-  { id: "droehnen", name: "🕳️ Dröhnen" },
-  { id: "herz", name: "🫀 Herzschlag" },
-  { id: "schiff", name: "🛸 Raumschiff" },
+  { id: "regen", name: "Regen" },
+  { id: "wind", name: "Wind" },
+  { id: "feuer", name: "Lagerfeuer" },
+  { id: "brandung", name: "Brandung" },
+  { id: "droehnen", name: "Dröhnen" },
+  { id: "herz", name: "Herzschlag" },
+  { id: "schiff", name: "Raumschiff" },
 ];
 
 /** Fertige Szenen: Musik + Atmosphären auf einen Knopf. */
 export const SCENES = [
-  { name: "🍺 Abend in der Taverne", music: "taverne", ambience: ["feuer"] },
-  { name: "🌲 Reise durch den Wald", music: "dorf", ambience: ["wind"] },
-  { name: "⛈️ Gewitternacht", music: "spannung", ambience: ["regen", "wind"] },
-  { name: "⚔️ Schlacht", music: "kampf", ambience: [] },
-  { name: "🏴‍☠️ An der Küste", music: "mystisch", ambience: ["brandung", "wind"] },
-  { name: "🐙 Die Gruft", music: "grusel", ambience: ["droehnen", "herz"] },
-  { name: "🌑 Etwas lauert", music: "finsternis", ambience: ["droehnen"] },
-  { name: "🛰️ Brücke des Schiffs", music: "scifi-erkundung", ambience: ["schiff"] },
-  { name: "🚨 Roter Alarm", music: "scifi-kampf", ambience: ["schiff"] },
+  { name: "Abend in der Taverne", music: "taverne", ambience: ["feuer"] },
+  { name: "Reise durch den Wald", music: "dorf", ambience: ["wind"] },
+  { name: "Gewitternacht", music: "spannung", ambience: ["regen", "wind"] },
+  { name: "Schlacht", music: "kampf", ambience: [] },
+  { name: "‍An der Küste", music: "mystisch", ambience: ["brandung", "wind"] },
+  { name: "Die Gruft", music: "grusel", ambience: ["droehnen", "herz"] },
+  { name: "Etwas lauert", music: "finsternis", ambience: ["droehnen"] },
+  { name: "Brücke des Schiffs", music: "scifi-erkundung", ambience: ["schiff"] },
+  { name: "Roter Alarm", music: "scifi-kampf", ambience: ["schiff"] },
 ];
 
 export const EFFECTS = [
-  { id: "tuer-auf", name: "🚪 Tür auf" }, { id: "tuer-zu", name: "🚪 Tür zu" }, { id: "knarren", name: "🪵 Knarren" },
-  { id: "schritte", name: "👣 Schritte" }, { id: "schwert-ziehen", name: "🗡️ Schwert ziehen" }, { id: "schwerthieb", name: "⚔️ Hieb" },
-  { id: "muenzen", name: "🪙 Münzen" }, { id: "schloss", name: "🔒 Schloss" }, { id: "ketten", name: "⛓️ Ketten" },
-  { id: "zauber", name: "🪄 Zauber" }, { id: "feuerzauber", name: "🔥 Feuerzauber" }, { id: "gong", name: "🔔 Gong" },
-  { id: "bruellen", name: "🐉 Brüllen" }, { id: "riese", name: "👹 Riese" }, { id: "geist", name: "👻 Geist" },
-  { id: "explosion", name: "💥 Explosion" }, { id: "schuss", name: "🔫 Schuss" }, { id: "seltsam", name: "👽 Seltsam" },
-  { id: "maschine", name: "⚙️ Maschine" }, { id: "donner", name: "⛈️ Donner", synth: true }, { id: "alarm", name: "🚨 Alarm", synth: true },
+  { id: "tuer-auf", name: "Tür auf" }, { id: "tuer-zu", name: "Tür zu" }, { id: "knarren", name: "Knarren" },
+  { id: "schritte", name: "Schritte" }, { id: "schwert-ziehen", name: "Schwert ziehen" }, { id: "schwerthieb", name: "Hieb" },
+  { id: "muenzen", name: "Münzen" }, { id: "schloss", name: "Schloss" }, { id: "ketten", name: "Ketten" },
+  { id: "zauber", name: "Zauber" }, { id: "feuerzauber", name: "Feuerzauber" }, { id: "gong", name: "Gong" },
+  { id: "bruellen", name: "Brüllen" }, { id: "riese", name: "Riese" }, { id: "geist", name: "Geist" },
+  { id: "explosion", name: "Explosion" }, { id: "schuss", name: "Schuss" }, { id: "seltsam", name: "Seltsam" },
+  { id: "maschine", name: "Maschine" }, { id: "donner", name: "Donner", synth: true }, { id: "alarm", name: "Alarm", synth: true },
 ];
 
 let ctx, master, bus, meter;

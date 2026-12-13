@@ -3,6 +3,8 @@ import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } fro
 import * as Compat from "./compat.js";
 import { viewOrakel, prepSection, bindPrep, box as OracleBox } from "./oracle.js";
 import * as Camp from "./campaigns.js";
+import { icon } from "./icons.js";
+import { VERSION, CHANGELOG } from "./changelog.js";
 import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
@@ -92,22 +94,22 @@ function needKey() {
 // Navigation
 // ======================================================================
 const VIEWS = {
-  start: { title: "Kampagnen", icon: "🏰", render: viewStart },
-  assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
-  orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, oracleCtx()) },
-  bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
-  recherche: { title: "Recherche", icon: "🔎", render: viewRecherche },
-  karten: { title: "Karten", icon: "🗺️", render: viewKarten },
-  handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
-  charaktere: { title: "Charaktere", icon: "🛡️", render: viewCharaktere },
-  kampf: { title: "Würfel & Kampf", icon: "🎲", render: viewKampf },
-  klang: { title: "Klangkulisse", icon: "🎵", render: viewKlang },
-  teilen: { title: "Spieleransicht", icon: "📺", render: viewTeilen },
-  log: { title: "Sitzungslog", icon: "📜", render: viewLog },
-  uebersetzen: { title: "Übersetzen", icon: "🌐", render: viewUebersetzen },
-  glossar: { title: "Glossar", icon: "🔤", render: viewGlossar },
-  spielleitung: { title: "KI-Spielleitung", icon: "🎭", render: viewSpielleitung },
-  einstellungen: { title: "Einstellungen", icon: "⚙️", render: viewEinstellungen },
+  start: { title: "Kampagnen", icon: "start", render: viewStart },
+  assistent: { title: "SL-Assistent", icon: "assistent", render: viewAssistent },
+  orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
+  bibliothek: { title: "Bibliothek", icon: "bibliothek", render: viewBibliothek },
+  recherche: { title: "Recherche", icon: "recherche", render: viewRecherche },
+  karten: { title: "Karten", icon: "karten", render: viewKarten },
+  handouts: { title: "Handouts", icon: "handouts", render: viewHandouts },
+  charaktere: { title: "Charaktere", icon: "charaktere", render: viewCharaktere },
+  kampf: { title: "Würfel & Kampf", icon: "kampf", render: viewKampf },
+  klang: { title: "Klangkulisse", icon: "klang", render: viewKlang },
+  teilen: { title: "Spieleransicht", icon: "teilen", render: viewTeilen },
+  log: { title: "Sitzungslog", icon: "log", render: viewLog },
+  uebersetzen: { title: "Übersetzen", icon: "uebersetzen", render: viewUebersetzen },
+  glossar: { title: "Glossar", icon: "glossar", render: viewGlossar },
+  spielleitung: { title: "KI-Spielleitung", icon: "spielleitung", render: viewSpielleitung },
+  einstellungen: { title: "Einstellungen", icon: "einstellungen", render: viewEinstellungen },
 };
 
 function go(name) {
@@ -130,18 +132,19 @@ function route() {
 // Menü: Kampagnen oben, darunter zwei aufklappbare Ordner, Einstellungen unten
 const NAV = [
   "start",
-  { id: "tisch", title: "Am Spieltisch", icon: "🗂️", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "log", "spielleitung"] },
-  { id: "werkzeuge", title: "Werkzeuge", icon: "🧰", hint: "für alle Kampagnen", items: ["bibliothek", "recherche", "uebersetzen", "glossar"] },
+  { id: "tisch", title: "Am Spieltisch", icon: "tisch", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "log", "spielleitung"] },
+  { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "recherche", "uebersetzen", "glossar"] },
   "einstellungen",
 ];
-const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${VIEWS[k].icon}</span><span>${VIEWS[k].title}</span></a>`;
+const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${VIEWS[k].title}</span></a>`;
 const folderOpen = (id) => { try { return localStorage.getItem("ms-nav-" + id) === "auf"; } catch { return false; } };
 function renderNav() {
   $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + NAV.map((n) => typeof n === "string" ? navLink(n) : `
     <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
-      <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${n.icon}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
+      <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${icon(n.icon)}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
       <div class="nav-ordner-inhalt">${n.items.map((k) => navLink(k, true)).join("")}</div>
-    </div>`).join("");
+    </div>`).join("") + `<button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
+  $("#nav-neu").onclick = showChangelog;
   $$(".nav-ordner-kopf").forEach((b) => (b.onclick = () => {
     const box = b.parentElement, open = !box.classList.contains("auf");
     box.classList.toggle("auf", open); b.setAttribute("aria-expanded", open);
@@ -149,6 +152,24 @@ function renderNav() {
   }));
   updateNavCampaign();
 }
+/** Changelog als Dialog. */
+function changelogHTML(n = CHANGELOG.length) {
+  return CHANGELOG.slice(0, n).map((e) => `<section class="log-eintrag"><h4><span class="log-v">${e.v}</span>${esc(e.t)}${e.d ? ` <small>${esc(e.d)}</small>` : ""}</h4><ul>${e.p.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`).join("");
+}
+function showChangelog() {
+  const d = dialog(`<h3>Was ist neu</h3><div class="changelog">${changelogHTML()}</div>`, null, "Schließen");
+  d.querySelector("button[value=abbrechen]").remove();
+  try { localStorage.setItem("ms-version-gesehen", VERSION); } catch {}
+}
+/** Nach einem Update einmal kurz auf die Neuerungen hinweisen. */
+function announceUpdate() {
+  let seen = null; try { seen = localStorage.getItem("ms-version-gesehen"); } catch {}
+  if (seen === VERSION) return;
+  try { localStorage.setItem("ms-version-gesehen", VERSION); } catch {}
+  if (seen === null && !state.settings.apiKey && !state.campaign.entities.length && !state.log.length) return; // ganz neue Nutzer nicht mit dem Changelog begrüßen
+  toast(`Meisterschirm ${VERSION}: ${CHANGELOG[0].t}. Details unter „Was ist neu“ im Menü.`);
+}
+
 /** Den Ordner mit der aktiven Ansicht aufklappen. */
 function openNavFor(name) {
   const box = $(`#nav a[data-view="${name}"]`)?.closest(".nav-ordner");
@@ -172,7 +193,7 @@ function viewStart(main) {
   const c = state.campaign;
   const all = Camp.list();
   main.innerHTML = `
-    ${!hasKey() ? `<div class="hinweis">👋 Willkommen! Für die KI-Funktionen brauchst du einen KI-Zugang: einen Claude-API-Schlüssel (beste Qualität) oder einen kostenlosen Anbieter. <a href="#einstellungen">Jetzt einrichten →</a><br><small>Würfel, Kampf-Tracker, Karten, Bibliothekssuche und Log funktionieren auch ohne.</small></div>` : ""}
+    ${!hasKey() ? `<div class="hinweis">Willkommen! Für die KI-Funktionen brauchst du einen KI-Zugang: einen Claude-API-Schlüssel (beste Qualität) oder einen kostenlosen Anbieter. <a href="#einstellungen">Jetzt einrichten →</a><br><small>Würfel, Kampf-Tracker, Karten, Bibliothekssuche und Log funktionieren auch ohne.</small></div>` : ""}
     <div class="k-leiste" role="tablist" aria-label="Kampagnen">
       ${all.map((m) => `<button class="k-chip ${Camp.isActive(m.id) ? "an" : ""}" data-kamp="${m.id}" title="${esc(m.tone)}">
         <b>${esc(m.name)}</b><small>${m.total ? `${m.played} von ${m.total} Sitzungen` : "noch nicht gespielt"}${m.lastPlayed ? ` · ${dateDE(m.lastPlayed)}` : ""}</small></button>`).join("")}
@@ -186,7 +207,7 @@ function viewStart(main) {
     </section>`;
   $$("[data-kamp]", main).forEach((b) => (b.onclick = async () => {
     if (Camp.isActive(b.dataset.kamp)) return;
-    try { await Camp.switchTo(b.dataset.kamp); campTab = "uebersicht"; updateNavCampaign(); toast(`📚 „${state.campaign.name}“ ist jetzt aktiv.`); viewStart(main); }
+    try { await Camp.switchTo(b.dataset.kamp); campTab = "uebersicht"; updateNavCampaign(); toast(`„${state.campaign.name}“ ist jetzt aktiv.`); viewStart(main); }
     catch (e) { toast(errMsg(e), "fehler"); }
   }));
   // aktive Kampagne und aktiven Reiter in schmalen, wischbaren Leisten sichtbar machen
@@ -207,9 +228,9 @@ function newCampaignDialog(main) {
     <h3>Neue Kampagne</h3>
     <label>Name <input id="d-name" placeholder="z. B. Die Schatten von Kesselbruck"></label>
     <div class="k-wege">
-      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>✍️ Leer anlegen</b><small>Du füllst Welt, Sitzungen und Spieler selbst – die KI hilft auf Nachfrage.</small></label>
-      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>🔮 Mit dem Orakel</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte.</small></label>
-      <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>📖 Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Erst ein Gamebook in der Bibliothek laden."}</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>Leer anlegen</b><small>Du füllst Welt, Sitzungen und Spieler selbst – die KI hilft auf Nachfrage.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Erst ein Gamebook in der Bibliothek laden."}</small></label>
     </div>
     ${books.length ? `<label id="d-buch-z" hidden>Gamebook <select id="d-buch">${books.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></label>` : ""}
     <p class="klein">Die bisherige Kampagne bleibt erhalten – du kannst jederzeit oben zurückwechseln.</p>`,
@@ -220,8 +241,8 @@ function newCampaignDialog(main) {
       await Camp.create({ name, tone: book ? `nach „${book.name}“` : "", pitch: book ? `Wir spielen das Abenteuer „${book.name}“ aus der Bibliothek.` : "" });
       updateNavCampaign();
       campTab = "uebersicht";
-      if (weg === "orakel") { toast(`📚 „${name}“ angelegt – das Orakel legt los.`); go("orakel"); }
-      else { toast(`📚 „${name}“ angelegt.`); viewStart(main); }
+      if (weg === "orakel") { toast(`„${name}“ angelegt – das Orakel legt los.`); go("orakel"); }
+      else { toast(`„${name}“ angelegt.`); viewStart(main); }
     }, "Anlegen");
   d.querySelectorAll("[name=weg]").forEach((r) => (r.onchange = () => { const z = d.querySelector("#d-buch-z"); if (z) z.hidden = r.value !== "gamebook" || !r.checked; }));
 }
@@ -235,12 +256,12 @@ function editCampaignDialog(main) {
     <label>Ton, Stil, System <input id="d-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, DSA 5, wenig Magie"></label>
     <div class="zeile"><button type="button" class="zweit" id="d-export">⬇ Als Datei sichern</button>
       <label class="datei zweit">⬆ Kampagne importieren<input type="file" id="d-import" accept=".json"></label>
-      <button type="button" class="gefahr" id="d-loeschen">🗑 Löschen</button></div>`,
+      <button type="button" class="gefahr" id="d-loeschen">Löschen</button></div>`,
     () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
   $("#d-export").onclick = async () => download(`kampagne-${c.name.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.json`, JSON.stringify(await Camp.exportOne(c.id)), "application/json");
   $("#d-import").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    try { await Camp.importOne(JSON.parse(await f.text())); d.close(); updateNavCampaign(); toast(`📚 „${state.campaign.name}“ importiert und aktiv.`); viewStart(main); }
+    try { await Camp.importOne(JSON.parse(await f.text())); d.close(); updateNavCampaign(); toast(`„${state.campaign.name}“ importiert und aktiv.`); viewStart(main); }
     catch (err) { toast(errMsg(err), "fehler"); }
   };
   $("#d-loeschen").onclick = async () => {
@@ -265,23 +286,23 @@ function tabUebersicht(el, main) {
         ? `<button id="k-zur" class="or-haupt">▶ Zur Sitzung</button><button id="k-ende" class="zweit">■ Sitzung beenden</button>`
         : `<button id="k-weiter" class="or-haupt">▶ ${c.played?.length || state.log.length ? "Weiterspielen" : "Erste Sitzung starten"}</button>`}</div>
     </div>
-    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${VIEWS[k].icon}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
+    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${icon(VIEWS[k].icon)}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
     <div class="zeile">
-      <span class="stat">🌍 ${c.entities.length} in der Welt</span>
-      <span class="stat">🎬 ${c.played?.length || 0} gespielt</span>
-      <span class="stat">🛡️ ${state.characters.length} Charaktere</span>
-      <span class="stat">✉️ ${state.handouts.length} Handouts</span>
-      ${c.lastPlayed ? `<span class="stat">🕯️ zuletzt ${dateDE(c.lastPlayed)}</span>` : ""}
+      <span class="stat">${c.entities.length} in der Welt</span>
+      <span class="stat">${c.played?.length || 0} gespielt</span>
+      <span class="stat">${state.characters.length} Charaktere</span>
+      <span class="stat">${state.handouts.length} Handouts</span>
+      ${c.lastPlayed ? `<span class="stat">zuletzt ${dateDE(c.lastPlayed)}</span>` : ""}
     </div>
-    ${b ? `<div class="k-bibel"><h3>🔮 ${esc(b.titel)}</h3>
+    ${b ? `<div class="k-bibel"><h3>${esc(b.titel)}</h3>
         <p><b>Gegenspieler:</b> ${esc(b.gegenspieler?.name || "")} – ${esc(b.gegenspieler?.ziel || "")}</p>
         <details><summary>Das Geheimnis (nur SL)</summary><p>${esc(b.geheimnis || "")}</p></details>
         <div class="zeile"><a class="knopf zweit" href="#orakel">Im Orakel öffnen</a>${o.sessions?.length ? `<span class="klein">${Object.keys(o.prep || {}).length} von ${o.sessions.length} Sitzungen ausgearbeitet</span>` : ""}</div></div>`
       : `<div class="k-start"><h3>Wie soll es weitergehen?</h3>
         <div class="k-wege">
-          <a class="k-weg" href="#orakel"><b>🔮 Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
-          <a class="k-weg" href="#assistent"><b>🧙 Mit dem Assistenten</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
-          <button class="k-weg" data-tab-go="welt"><b>✍️ Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
+          <a class="k-weg" href="#orakel"><b>Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
+          <a class="k-weg" href="#assistent"><b>Mit dem Assistenten</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
+          <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
   $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); openSession = nr; campTab = "sitzungen"; toast(`▶ Sitzung ${nr} läuft. Gutes Spiel!`); viewStart(main); });
@@ -307,7 +328,7 @@ function tabSitzungen(el, main) {
           <div class="zeile">${s.status === "laeuft"
             ? `<button class="zweit" data-ende="${s.nr}">■ Sitzung beenden</button>`
             : `<button class="${s.status === "geplant" ? "or-haupt" : "zweit"}" data-start="${s.nr}">▶ ${s.status === "gespielt" ? "Erneut öffnen" : "Starten"}</button>`}
-            ${s.plan && !s.prep ? `<a href="#orakel" class="knopf zweit" data-or6>✨ Im Orakel ausarbeiten</a>` : ""}</div>
+            ${s.plan && !s.prep ? `<a href="#orakel" class="knopf zweit" data-or6>Im Orakel ausarbeiten</a>` : ""}</div>
           ${s.ziel ? `<p class="klein"><b>Ziel:</b> ${esc(s.ziel)}</p>` : ""}
           ${s.summary ? `<h3>Was in dieser Sitzung geschah</h3><div class="md">${md(s.summary)}</div>` : ""}
           ${!s.prep && prev ? `<h3>Was bisher geschah</h3>${OracleBox(prev.text)}` : ""}
@@ -364,9 +385,9 @@ function tabWelt(el) {
       <div><button id="e-neu">+ Eintrag</button></div></div>
     <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
       <ul>
-        <li><b>Die KI fragt:</b> Unter Antworten des Assistenten und nach „Sitzung beenden“ erscheint „📥 In die Kampagne übernehmen?“ – nichts landet ohne deinen Klick hier. Das Orakel trägt die Welt ein, sobald du die Kampagnenbibel annimmst.</li>
+        <li><b>Die KI fragt:</b> Unter Antworten des Assistenten und nach „Sitzung beenden“ erscheint „In die Kampagne übernehmen?“ – nichts landet ohne deinen Klick hier. Das Orakel trägt die Welt ein, sobald du die Kampagnenbibel annimmst.</li>
         <li><b>Von Hand</b> mit „+ Eintrag“: alles, was die Gruppe erlebt oder versprochen hat.</li>
-        <li><b>✍️ eigene</b> Einträge überschreibt die KI nie – sie ergänzt höchstens, wenn du zustimmst. <b>✨</b> markiert Einträge von der KI.</li>
+        <li><b>eigene</b> Einträge überschreibt die KI nie – sie ergänzt höchstens, wenn du zustimmst. <b></b> markiert Einträge von der KI.</li>
         <li><b>Typen:</b> NSC · Ort · Fraktion · offener Faden (ungelöste Rätsel, Versprechen, Spuren) · Gegenstand · Notiz.</li>
         <li><b>Geheimnisse</b> dürfen hinein (z. B. „Geheimnis (nur SL): …“) – Handouts und KI-Spielleitung verraten sie den Spielern nicht.</li>
         <li><b>Tipp:</b> Die KI liest höchstens ca. 9.000 Zeichen, die neuesten Einträge zuerst. Erledigtes löschen oder zusammenfassen hält sie scharf.</li>
@@ -381,8 +402,8 @@ function tabWelt(el) {
     $("#e-liste").innerHTML = items.length
       ? items.slice().reverse().map((e) => `
         <article class="eintrag" data-id="${e.id}">
-          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "✨" : "✍️"}</span>` : ""}
-          <span class="aktionen"><button class="mini" data-act="edit">✎</button><button class="mini" data-act="del">🗑</button></span></header>
+          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "KI" : "eigen"}</span>` : ""}
+          <span class="aktionen"><button class="mini" data-act="edit">✎</button><button class="mini" data-act="del"></button></span></header>
           <div class="md">${md(e.text)}</div>
         </article>`).join("")
       : '<p class="leer">Noch leer – die KI weiß also noch nichts über eure Kampagne. Übernimm NSCs und Orte aus dem Assistenten oder dem Orakel oder lege selbst einen Eintrag an.</p>';
@@ -403,7 +424,7 @@ function tabWelt(el) {
 function tabSpieler(el, main) {
   const others = state.campaigns.filter((m) => !Camp.isActive(m.id));
   el.innerHTML = `
-    <div class="zeile"><a class="knopf" href="#charaktere">🛡️ Charaktere bearbeiten</a>${others.length ? `<button class="zweit" id="k-kopie">⧉ Aus anderer Kampagne übernehmen</button>` : ""}</div>
+    <div class="zeile"><a class="knopf" href="#charaktere">Charaktere bearbeiten</a>${others.length ? `<button class="zweit" id="k-kopie">⧉ Aus anderer Kampagne übernehmen</button>` : ""}</div>
     ${state.characters.length ? `<div class="eintraege">${state.characters.map((ch) => { const d = ch.data || {}; return `
       <article class="eintrag"><header><b>${esc(d.name || ch.name || "Ohne Namen")}</b></header>
         <p class="klein">${esc([d.volk || d.spezies, d.klasse || d.profession || d.beruf, d.stufe ? `Stufe ${d.stufe}` : ""].filter(Boolean).join(" · ") || "–")}</p>
@@ -432,11 +453,11 @@ function tabMaterial(el) {
       <a href="${href}" class="knopf zweit">Öffnen</a></article>`;
   const prepHandouts = Object.values(state.oracle?.prep || {}).flatMap((p) => p.handouts || []);
   el.innerHTML = `<div class="eintraege">
-    ${row("✉️", "Handouts", state.handouts.length, "#handouts", state.handouts.map((h) => h.data?.titel || h.data?.kopf || HANDOUT_KINDS[h.kind]?.name || h.kind))}
-    ${prepHandouts.length ? row("📜", "Handouts aus der Ausarbeitung", prepHandouts.length, "#orakel", prepHandouts.map((h) => h.titel || h.kopf || h.art)) : ""}
-    ${row("🎵", "Klangszenen", state.scenes.length, "#klang", state.scenes.map((s) => s.name))}
-    ${row("⚔️", "Kampf", state.combat.list.length, "#kampf", state.combat.list.map((x) => x.name))}
-    ${row("🧙", "Chat mit dem Assistenten", state.chat.length, "#assistent", state.chat.filter((m) => m.role === "user").slice(-6).map((m) => m.content.slice(0, 80)))}
+    ${row("", "Handouts", state.handouts.length, "#handouts", state.handouts.map((h) => h.data?.titel || h.data?.kopf || HANDOUT_KINDS[h.kind]?.name || h.kind))}
+    ${prepHandouts.length ? row("", "Handouts aus der Ausarbeitung", prepHandouts.length, "#orakel", prepHandouts.map((h) => h.titel || h.kopf || h.art)) : ""}
+    ${row("", "Klangszenen", state.scenes.length, "#klang", state.scenes.map((s) => s.name))}
+    ${row("", "Kampf", state.combat.list.length, "#kampf", state.combat.list.map((x) => x.name))}
+    ${row("", "Chat mit dem Assistenten", state.chat.length, "#assistent", state.chat.filter((m) => m.role === "user").slice(-6).map((m) => m.content.slice(0, 80)))}
   </div>`;
 }
 
@@ -448,17 +469,17 @@ function tabNotizen(el) {
 }
 
 // ======================================================================
-// Vorschläge für die Kampagne („📥 In die Kampagne übernehmen?“)
+// Vorschläge für die Kampagne („In die Kampagne übernehmen?“)
 // ======================================================================
-const TYPE_ICON = { nsc: "🧑", ort: "📍", fraktion: "⚑", faden: "🧵", gegenstand: "💎", notiz: "📝" };
+const TYPE_ICON = { nsc: "", ort: "", fraktion: "", faden: "", gegenstand: "", notiz: "" };
 
 /** Zeigt eine Vorschlagsleiste. items: [{type,name,text}]. state: "offen" | {n} | "nein" */
 function proposalHTML(items, st) {
   if (st === "nein") return `<div class="vorschlag erledigt">✗ Nicht in die Kampagne übernommen.</div>`;
   if (st && typeof st === "object") return `<div class="vorschlag erledigt">✓ ${st.n} ${st.n === 1 ? "Eintrag" : "Einträge"} in „${esc(state.campaign.name)}“ → Welt übernommen.</div>`;
-  return `<div class="vorschlag"><div class="v-frage">📥 In die Kampagne „${esc(state.campaign.name)}“ übernehmen?</div>
+  return `<div class="vorschlag"><div class="v-frage">In die Kampagne „${esc(state.campaign.name)}“ übernehmen?</div>
     <div class="v-chips">${items.map((it, j) => { const ex = Camp.findEntity(it.name); return `
-      <label class="v-chip" title="${esc(it.text)}"><input type="checkbox" data-v="${j}" checked> ${TYPE_ICON[it.type] || "📝"} ${esc(it.name)} <small>${ex ? (ex.src === "eigen" ? "ergänzt ✍️" : "ergänzt") : ENTITY_TYPES[it.type] || "neu"}</small></label>`; }).join("")}</div>
+      <label class="v-chip" title="${esc(it.text)}"><input type="checkbox" data-v="${j}" checked> ${esc(it.name)} <small>${ex ? (ex.src === "eigen" ? "ergänzt (eigen)" : "ergänzt") : ENTITY_TYPES[it.type] || "neu"}</small></label>`; }).join("")}</div>
     <div class="zeile"><button class="mini v-ja">Übernehmen</button><button class="mini zweit v-nein">Nein</button></div></div>`;
 }
 /** Vorschlagsleiste in ein Element setzen und verdrahten. */
@@ -592,7 +613,7 @@ function bubble(m, i) {
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
-    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne – die KI berücksichtigt sie dann bei allen weiteren Antworten">🌍 Als Eintrag</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">📺 Zeigen</button></div></div>`;
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne – die KI berücksichtigt sie dann bei allen weiteren Antworten">Als Eintrag</button><button class="mini" data-act="log" data-i="${i}">Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
 }
 
 // ======================================================================
@@ -605,20 +626,20 @@ function viewBibliothek(main) {
       <p class="klein">PDF (mit Textebene), TXT, Markdown oder HTML. Die Dateien bleiben in deinem Browser. Bei Fragen schickt die App nur die passenden Abschnitte an die KI.</p>
       <div class="zeile">
         <select id="b-art"><option value="regelwerk">Regelwerk</option><option value="gamebook">Gamebook / Abenteuer</option><option value="setting">Weltbeschreibung</option><option value="sonstiges">Sonstiges</option></select>
-        <label class="datei">📂 Dateien wählen<input type="file" id="b-datei" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label>
+        <label class="datei">Dateien wählen<input type="file" id="b-datei" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label>
       </div>
       <div id="b-status" class="klein"></div>
       <div id="b-liste"></div>
     </section>
     <section class="karte">
       <h2>Durchsuchen</h2>
-      <div class="zeile"><input id="b-suche" placeholder="Stichworte, z. B. Klettern Probe Schwierigkeit"><button id="b-los">Suchen</button><button id="b-frag" class="zweit">🧙 Frag das Buch</button></div>
+      <div class="zeile"><input id="b-suche" placeholder="Stichworte, z. B. Klettern Probe Schwierigkeit"><button id="b-los">Suchen</button><button id="b-frag" class="zweit">Frag das Buch</button></div>
       <div id="b-antwort" class="md"></div>
       <div id="b-treffer"></div>
     </section>`;
   const renderDocs = () => {
     $("#b-liste").innerHTML = state.docs.length
-      ? `<table class="tabelle"><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>Abschnitte</th><th></th></tr>${state.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.kind)}</td><td>${d.pages}</td><td>${d.chunks}</td><td class="rechts"><button class="mini" data-act="sum" data-id="${d.id}">Überblick</button><button class="mini" data-act="del" data-id="${d.id}">🗑</button></td></tr>`).join("")}</table>`
+      ? `<table class="tabelle"><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>Abschnitte</th><th></th></tr>${state.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.kind)}</td><td>${d.pages}</td><td>${d.chunks}</td><td class="rechts"><button class="mini" data-act="sum" data-id="${d.id}">Überblick</button><button class="mini" data-act="del" data-id="${d.id}"></button></td></tr>`).join("")}</table>`
       : '<p class="leer">Noch keine Bücher geladen.</p>';
   };
   renderDocs();
@@ -686,7 +707,7 @@ function viewKarten(main) {
         <label>Stil <select id="m-stil">${Object.entries(STYLES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select></label>
         <label>Beschreibung (für KI-Beschriftung)
           <textarea id="m-desc" rows="4" placeholder="z. B. Raue Küstenregion im Norden, Sumpf im Süden, ein Bergzug teilt das Land, Hauptstadt am Fluss">${esc(mapState.desc)}</textarea></label>
-        <button id="m-ki">✨ Mit KI gestalten & beschriften</button>
+        <button id="m-ki">Mit KI gestalten & beschriften</button>
         <details><summary>Feineinstellungen</summary>
           <label>Titel <input id="m-title" value="${esc(mapState.title)}"></label>
           <label>Meeresspiegel <input type="range" id="m-sea" min="0" max="1" step="0.05" value="${mapState.sea}"></label>
@@ -697,10 +718,10 @@ function viewKarten(main) {
           <label><input type="checkbox" id="m-river" ${mapState.river ? "checked" : ""}> Flüsse</label>
           <label>Startwert (Seed) <input id="m-seed" value="${esc(mapState.seed)}"></label>
         </details>
-        <div class="zeile"><button id="m-neu" class="zweit">🎲 Neu würfeln</button><button id="m-png" class="zweit">⬇ PNG</button></div>
-        <button id="m-mem" class="zweit">🧠 Orte ins Gedächtnis</button>
+        <div class="zeile"><button id="m-neu" class="zweit">Neu würfeln</button><button id="m-png" class="zweit">⬇ PNG</button></div>
+        <button id="m-mem" class="zweit">Orte ins Gedächtnis</button>
         <fieldset class="nebel">
-          <legend>🌫️ Nebel des Krieges</legend>
+          <legend>Nebel des Krieges</legend>
           <label><input type="checkbox" id="n-an" ${mapState.fog ? "checked" : ""}> Nebel an</label>
           <div id="n-werkzeug" ${mapState.fog ? "" : "hidden"}>
             <div class="zeile kompakt">
@@ -712,7 +733,7 @@ function viewKarten(main) {
             <p class="klein">Mit Maus oder Finger auf der Karte malen. Du siehst die Karte durch einen Schleier, die Spieler nur das Aufgedeckte.</p>
           </div>
         </fieldset>
-        <button id="m-zeigen">📺 Den Spielern zeigen</button>
+        <button id="m-zeigen">Den Spielern zeigen</button>
       </section>
       <section class="karte leinwand">
         <div class="karten-stapel"><canvas id="m-canvas"></canvas><canvas id="m-nebel" class="nebel-ebene"></canvas></div>
@@ -780,7 +801,7 @@ function viewKarten(main) {
   $("#m-ki").onclick = async () => {
     if (needKey()) return;
     read();
-    const btn = $("#m-ki"); btn.disabled = true; btn.textContent = "✨ KI arbeitet …";
+    const btn = $("#m-ki"); btn.disabled = true; btn.textContent = "KI arbeitet …";
     try {
       const j = await askJSON({
         system: systemPrompt(memoryContext(4000)),
@@ -799,7 +820,7 @@ Die Namen sollen zur Sprache und zum Ton der Kampagne passen.`,
       viewKarten(main);
       return;
     } catch (e) { toast(errMsg(e), "fehler"); }
-    btn.disabled = false; btn.textContent = "✨ Mit KI gestalten & beschriften";
+    btn.disabled = false; btn.textContent = "Mit KI gestalten & beschriften";
   };
   draw();
   drawFogLayer();
@@ -833,13 +854,13 @@ function viewHandouts(main) {
           <textarea id="h-wunsch" rows="4" placeholder="z. B. Drohbrief an den Baron, unterschrieben mit einem Raben – deutet auf die Diebesgilde hin">${esc(hs.wish || "")}</textarea></label>
         <label>Bezug aus dem Gedächtnis <select id="h-bezug"><option value="">– keiner –</option>${state.campaign.entities.map((e) => `<option value="${e.id}">${esc(ENTITY_TYPES[e.type] || e.type)}: ${esc(e.name)}</option>`).join("")}</select></label>
         <label><input type="checkbox" id="h-spoiler" checked> Nur Spielerwissen (keine Geheimnisse verraten)</label>
-        <button id="h-ki">✨ Mit KI schreiben</button>
+        <button id="h-ki">Mit KI schreiben</button>
         <details id="h-felder"><summary>Text bearbeiten</summary>
           ${HANDOUT_FIELDS.map(([k, l]) => `<label>${l} ${k === "text" ? `<textarea data-h="${k}" rows="7"></textarea>` : `<input data-h="${k}">`}</label>`).join("")}
         </details>
-        <div class="zeile"><button id="h-alt" class="zweit">🎲 Neu altern</button><button id="h-png" class="zweit">⬇ PNG</button></div>
-        <div class="zeile"><button id="h-druck" class="zweit">🖨 Drucken</button><button id="h-mem" class="zweit">🧠 Ins Gedächtnis</button></div>
-        <div class="zeile"><button id="h-save" class="zweit">💾 Ablegen</button><button id="h-zeigen" class="zweit">📺 Zeigen</button></div>
+        <div class="zeile"><button id="h-alt" class="zweit">Neu altern</button><button id="h-png" class="zweit">⬇ PNG</button></div>
+        <div class="zeile"><button id="h-druck" class="zweit">Drucken</button><button id="h-mem" class="zweit">Ins Gedächtnis</button></div>
+        <div class="zeile"><button id="h-save" class="zweit">Ablegen</button><button id="h-zeigen" class="zweit">Zeigen</button></div>
         <div id="h-ablage"></div>
       </section>
       <section class="karte leinwand"><canvas id="h-canvas"></canvas></section>
@@ -886,7 +907,7 @@ function viewHandouts(main) {
     const k = HANDOUT_KINDS[hs.kind];
     const wish = $("#h-wunsch").value.trim() || "ein passendes Handout zur aktuellen Lage der Kampagne";
     const ref = state.campaign.entities.find((e) => e.id === $("#h-bezug").value);
-    const btn = $("#h-ki"); btn.disabled = true; btn.textContent = "✨ Schreibt …";
+    const btn = $("#h-ki"); btn.disabled = true; btn.textContent = "Schreibt …";
     try {
       const { system } = await buildSystem({ query: wish + (ref ? " " + ref.name : "") });
       const j = await askJSON({
@@ -902,7 +923,7 @@ Antworte als JSON-Objekt: {"kopf": string, "datum": string, "titel": string, "un
       for (const [f] of HANDOUT_FIELDS) if (typeof j?.[f] === "string") hs.data[f] = j[f];
       fill(); draw();
     } catch (e) { toast(errMsg(e), "fehler"); }
-    btn.disabled = false; btn.textContent = "✨ Mit KI schreiben";
+    btn.disabled = false; btn.textContent = "Mit KI schreiben";
   };
 }
 
@@ -927,7 +948,7 @@ function viewCharaktere(main) {
     <section class="karte">
       <div class="kopf"><h2>Charakterbögen</h2><div>
         <button id="ch-neu" class="zweit">+ Leerer Bogen</button>
-        <button id="ch-gen">✨ Aus Konzept erzeugen</button></div></div>
+        <button id="ch-gen">Aus Konzept erzeugen</button></div></div>
       <p class="klein">Vorlage: <b>${esc(tpl().system)}</b> · <button class="mini" id="ch-tpl">Vorlage aus Regelwerk ableiten</button> <button class="mini" id="ch-tpl-reset">Generische Vorlage</button></p>
       <div id="ch-liste" class="charliste"></div>
     </section>
@@ -982,7 +1003,7 @@ function sheet(c, relist) {
   box.className = "karte bogen";
   box.innerHTML = `
     <div class="kopf"><h2>${esc(c.data.name || "Neuer Charakter")}</h2>
-      <div><button class="zweit" id="s-druck">🖨 Drucken</button><button class="zweit" id="s-json">⬇ JSON</button><button class="zweit" id="s-del">🗑</button></div></div>
+      <div><button class="zweit" id="s-druck">Drucken</button><button class="zweit" id="s-json">⬇ JSON</button><button class="zweit" id="s-del"></button></div></div>
     <div class="klein">${esc(t.system)}</div>
     ${t.sections.map((s) => `<fieldset><legend>${esc(s.title)}</legend><div class="felder">${s.fields.map((f) => field(f, c.data[f.key])).join("")}</div></fieldset>`).join("")}
     ${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).length ? `<fieldset><legend>Weitere Angaben</legend><div class="felder">${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).map((k) => field({ key: k, label: k, type: String(c.data[k]).length > 40 ? "textarea" : "text" }, c.data[k])).join("")}</div></fieldset>` : ""}`;
@@ -1032,7 +1053,7 @@ function addFoes(foes) {
 async function chatToCombat(text, btn) {
   if (needKey()) return;
   const old = btn.textContent;
-  btn.disabled = true; btn.textContent = "⚔️ …";
+  btn.disabled = true; btn.textContent = "…";
   let foes = [];
   try {
     const j = await askJSON({
@@ -1081,8 +1102,8 @@ function viewKampf(main) {
           <input id="k-lp" type="number" placeholder="LP" class="kurz"><input id="k-rs" placeholder="RS/AC" class="kurz">
           <label class="klein"><input type="checkbox" id="k-gegner"> Gegner</label><button id="k-add">+</button>
         </div>
-        <div class="zeile"><input id="k-gegnerwunsch" placeholder="KI-Gegner: z. B. 5 Banditen und ein Anführer"><button id="k-ki" class="zweit">✨ Gegner erzeugen</button></div>
-        <div class="zeile"><button id="k-helden" class="zweit mini">+ Charaktere übernehmen</button><button id="k-sort" class="zweit mini">Sortieren</button><button id="k-iniwurf" class="zweit mini">INI für Gegner würfeln (1W20+INI)</button><button id="k-zeigen" class="zweit mini" title="Reihenfolge, Runde und Zustände – Gegner ohne LP">📺 Initiative zeigen</button></div>
+        <div class="zeile"><input id="k-gegnerwunsch" placeholder="KI-Gegner: z. B. 5 Banditen und ein Anführer"><button id="k-ki" class="zweit">Gegner erzeugen</button></div>
+        <div class="zeile"><button id="k-helden" class="zweit mini">+ Charaktere übernehmen</button><button id="k-sort" class="zweit mini">Sortieren</button><button id="k-iniwurf" class="zweit mini">INI für Gegner würfeln (1W20+INI)</button><button id="k-zeigen" class="zweit mini" title="Reihenfolge, Runde und Zustände – Gegner ohne LP">Initiative zeigen</button></div>
         <table class="tabelle kampf"><thead><tr><th></th><th>Name</th><th>INI</th><th>LP</th><th>RS</th><th>Zustände</th><th></th></tr></thead><tbody id="k-liste"></tbody></table>
         <div id="k-stat" class="md klein"></div>
       </section>
@@ -1094,7 +1115,7 @@ function viewKampf(main) {
       const hidden = $("#w-verdeckt").checked;
       $("#w-ergebnis").innerHTML = `<div class="summe">${r.total}</div><div>${esc(expr)} → ${describe(r)}${hidden ? " <em>(verdeckt)</em>" : ""}</div>`;
       $("#w-ergebnis").classList.remove("roll"); void $("#w-ergebnis").offsetWidth; $("#w-ergebnis").classList.add("roll");
-      rollHistory.unshift(`${hidden ? "🙈 " : ""}${expr} = <b>${r.total}</b> <small>${describe(r)}</small>`);
+      rollHistory.unshift(`${hidden ? "" : ""}${expr} = <b>${r.total}</b> <small>${describe(r)}</small>`);
       $("#w-verlauf").innerHTML = rollHistory.slice(0, 15).map((h) => `<li>${h}</li>`).join("");
     } catch (e) { toast(e.message, "fehler"); }
   };
@@ -1159,7 +1180,7 @@ function viewKampf(main) {
   $("#k-ki").onclick = async () => {
     if (needKey()) return;
     const wish = $("#k-gegnerwunsch").value || "eine passende Gegnergruppe für die aktuelle Szene";
-    const btn = $("#k-ki"); btn.disabled = true; btn.textContent = "✨ …";
+    const btn = $("#k-ki"); btn.disabled = true; btn.textContent = "…";
     try {
       const hits = await search(wish + " Werte Kampf Gegner Kreatur", { k: 8 });
       const j = await askJSON({
@@ -1169,7 +1190,7 @@ function viewKampf(main) {
       });
       addFoes(foeList(j)); renderList();
     } catch (e) { toast(errMsg(e), "fehler"); }
-    btn.disabled = false; btn.textContent = "✨ Gegner erzeugen";
+    btn.disabled = false; btn.textContent = "Gegner erzeugen";
   };
 }
 
@@ -1212,8 +1233,8 @@ function viewLog(main) {
     </section>
     <section class="karte">
       <div class="kopf"><h2>Zusammenfassung</h2><div>
-        <button id="l-sum">✨ „Was bisher geschah"</button>
-        <button id="l-faeden" class="zweit">✨ Fäden & NSCs für die Welt vorschlagen</button></div></div>
+        <button id="l-sum">„Was bisher geschah"</button>
+        <button id="l-faeden" class="zweit">Fäden & NSCs für die Welt vorschlagen</button></div></div>
       <div id="l-ausgabe" class="md"></div>
       <div id="l-alt"></div>
     </section>`;
@@ -1284,11 +1305,11 @@ function viewRecherche(main) {
   let sys = state.settings.researchSystem || guessSystem();
   main.innerHTML = `
     <section class="karte">
-      <h2>🔎 Recherche</h2>
+      <h2>Recherche</h2>
       <p class="klein">Regeln, Kreaturen, Zauber, Abenteuer, Hintergrundwissen – online gefunden. Was du schon in der <a href="#bibliothek">Bibliothek</a> hast, durchsucht der Assistent ohnehin.</p>
       <div class="zeile"><input id="r-q" placeholder="z. B. Ringkampf Regeln, Ignifaxius, Stabilitätsverlust, Mimik Werte" value="${esc(lastResearch?.q || "")}">
         <select id="r-sys" aria-label="Regelsystem">${Object.entries(SYSTEMS).map(([k, v]) => `<option value="${k}" ${k === sys ? "selected" : ""}>${v.name}</option>`).join("")}</select></div>
-      <div class="zeile"><button id="r-ki" class="or-haupt">✨ KI recherchiert</button>
+      <div class="zeile"><button id="r-ki" class="or-haupt">KI recherchiert</button>
         <span class="klein">${usesClaude() ? "Claude sucht im Netz, liest nach und fasst mit Quellen zusammen (je Suche ca. 0,01 $ plus Antwort)." : "Braucht Claude als KI-Anbieter – die Direktsuche unten geht immer."}</span></div>
       <div id="r-erg"></div>
     </section>
@@ -1324,12 +1345,12 @@ function viewRecherche(main) {
         <div class="md">${md(r.text)}</div>
         ${r.sources.length ? `<h4>Quellen</h4><ol class="r-quellenliste">${r.sources.slice(0, 12).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a> <small>${esc(new URL(x.url).hostname.replace(/^www\./, ""))}${x.cited ? " · zitiert" : ""}</small></li>`).join("")}</ol>` : ""}
         <div class="v-platz"></div>
-        <div class="zeile"><button class="mini" id="r-notiz">📝 In die Notizen der Kampagne</button><button class="mini" id="r-kopie">⧉ Kopieren</button>
+        <div class="zeile"><button class="mini" id="r-notiz">In die Notizen der Kampagne</button><button class="mini" id="r-kopie">⧉ Kopieren</button>
           <span class="klein">${r.searches} ${r.searches === 1 ? "Suche" : "Suchen"}</span></div>
       </div>`;
     if (r.items?.length) showProposals($(".v-platz", main), r.items, { st: r.pstate, store: (v) => (r.pstate = v) });
     const asText = () => `${r.text}\n\nQuellen:\n${r.sources.slice(0, 12).map((x) => `- ${x.title}: ${x.url}`).join("\n")}`;
-    $("#r-notiz").onclick = () => { const c = state.campaign; c.notes = `${c.notes ? c.notes + "\n\n" : ""}🔎 ${r.q}\n${asText()}`; save(); toast(`In die Notizen von „${c.name}“ übernommen.`); };
+    $("#r-notiz").onclick = () => { const c = state.campaign; c.notes = `${c.notes ? c.notes + "\n\n" : ""}${r.q}\n${asText()}`; save(); toast(`In die Notizen von „${c.name}“ übernommen.`); };
     $("#r-kopie").onclick = () => { navigator.clipboard.writeText(asText()); toast("Kopiert."); };
   };
   if (lastResearch) show(lastResearch);
@@ -1352,9 +1373,9 @@ function viewRecherche(main) {
       });
       const { clean, items } = Camp.parseProposals(r.text);
       lastResearch = { ...r, text: clean, items, pstate: null, q: q() };
-      if (location.hash === "#recherche") show(lastResearch); else toast("🔎 Recherche fertig – Ergebnis unter „Recherche“.");
+      if (location.hash === "#recherche") show(lastResearch); else toast("Recherche fertig – Ergebnis unter „Recherche“.");
     } catch (e) { $("#r-erg").innerHTML = `<p class="fehler">${esc(errMsg(e))}</p>`; }
-    if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = "✨ KI recherchiert"; }
+    if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = "KI recherchiert"; }
   };
 }
 
@@ -1368,15 +1389,15 @@ function viewUebersetzen(main) {
       <h2>Übersetzen</h2>
       <div class="zeile">
         <label>Zielsprache <select id="u-ziel">${["Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch", "Polnisch", "Niederländisch"].map((l) => `<option>${l}</option>`).join("")}</select></label>
-        <label>Quelle <select id="u-quelle"><option value="text">Eingegebener Text</option>${state.docs.map((d) => `<option value="${d.id}">📖 ${esc(d.name)} (${d.pages} S.)</option>`).join("")}</select></label>
+        <label>Quelle <select id="u-quelle"><option value="text">Eingegebener Text</option>${state.docs.map((d) => `<option value="${d.id}">${esc(d.name)} (${d.pages} S.)</option>`).join("")}</select></label>
       </div>
       <div class="zeile">
-        <label>Glossar <select id="u-glossar"><option value="">– ohne Glossar –</option>${state.glossaries.map((g) => `<option value="${g.id}">🔤 ${esc(g.name)} (${anzahl(g.entries.length, "Begriff", "Begriffe")})</option>`).join("")}</select></label>
+        <label>Glossar <select id="u-glossar"><option value="">– ohne Glossar –</option>${state.glossaries.map((g) => `<option value="${g.id}">${esc(g.name)} (${anzahl(g.entries.length, "Begriff", "Begriffe")})</option>`).join("")}</select></label>
         <a href="#glossar" class="klein">Glossare bearbeiten →</a>
       </div>
       <div id="u-textbox"><label>Text <textarea id="u-text" rows="8" placeholder="Text einfügen …"></textarea></label></div>
       <div id="u-seiten" class="zeile" hidden><label>Von Seite <input id="u-von" type="number" value="1" class="kurz"></label><label>bis <input id="u-bis" type="number" class="kurz"></label><span class="klein">Große Bücher kosten entsprechend viele API-Tokens. Für Massenübersetzung lohnt sich ein günstigeres Modell (Einstellungen).</span></div>
-      <div class="zeile"><button id="u-los">🌐 Übersetzen</button><button id="u-stop" class="zweit" hidden>Stopp</button><button id="u-dl" class="zweit">⬇ Als Markdown</button><span id="u-status" class="klein"></span></div>
+      <div class="zeile"><button id="u-los">Übersetzen</button><button id="u-stop" class="zweit" hidden>Stopp</button><button id="u-dl" class="zweit">⬇ Als Markdown</button><span id="u-status" class="klein"></span></div>
     </section>
     <section class="karte"><div id="u-ausgabe" class="md uebersetzung"></div></section>`;
   $("#u-ziel").value = state.settings.language || "Deutsch";
@@ -1452,7 +1473,7 @@ function viewGlossar(main) {
       <div class="zeile">
         <label>Aktives Glossar <select id="g-wahl">${state.glossaries.map((x) => `<option value="${x.id}">${esc(x.name)} (${x.entries.length})</option>`).join("")}</select></label>
         <button id="g-umbenennen" class="zweit">✎ Umbenennen</button>
-        <button id="g-loeschen" class="zweit">🗑 Löschen</button>
+        <button id="g-loeschen" class="zweit">Löschen</button>
       </div>` : `<p class="leer">Noch kein Glossar. Lege eins an – oder lass dir eins aus einem Regelwerk vorschlagen.</p>`}
     </section>
     ${g ? `
@@ -1467,13 +1488,13 @@ function viewGlossar(main) {
     <section class="karte">
       <h2>Begriffe sammeln</h2>
       <div class="zeile">
-        <label>Aus Buch <select id="g-buch">${state.docs.length ? state.docs.map((d) => `<option value="${d.id}">📖 ${esc(d.name)}</option>`).join("") : `<option value="">– keine Bücher in der Bibliothek –</option>`}</select></label>
+        <label>Aus Buch <select id="g-buch">${state.docs.length ? state.docs.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("") : `<option value="">– keine Bücher in der Bibliothek –</option>`}</select></label>
         <label>Zielsprache <select id="g-ziel">${["Deutsch", "Englisch", "Französisch", "Spanisch", "Italienisch"].map((l) => `<option>${l}</option>`).join("")}</select></label>
-        <button id="g-ki">✨ Begriffe vorschlagen</button>
+        <button id="g-ki">Begriffe vorschlagen</button>
       </div>
       <p class="klein">Die KI liest Stichproben aus dem Buch und schlägt Fachbegriffe (Attribute, Proben, Zustände, Ausrüstung, Eigennamen) mit Übersetzung vor. Du wählst aus, was übernommen wird.</p>
       <div class="zeile">
-        <button id="g-einfuegen" class="zweit">📋 Liste einfügen</button>
+        <button id="g-einfuegen" class="zweit">Liste einfügen</button>
         <label class="datei zweit">⬆ CSV importieren<input type="file" id="g-import" accept=".csv,.txt,.tsv"></label>
         <button id="g-export" class="zweit">⬇ CSV exportieren</button>
       </div>
@@ -1541,7 +1562,7 @@ async function suggestGlossary(g, docId, target, btn) {
   if (!docId) return toast("Erst ein Buch in der Bibliothek laden.", "warn");
   if (needKey()) return;
   const doc = state.docs.find((d) => d.id === docId);
-  btn.disabled = true; btn.textContent = "✨ Lese Buch …";
+  btn.disabled = true; btn.textContent = "Lese Buch …";
   let list = [];
   try {
     const parts = await docText(docId);
@@ -1550,7 +1571,7 @@ async function suggestGlossary(g, docId, target, btn) {
     let sample = "";
     for (let i = 0; i < parts.length && sample.length < budget; i += step) sample += `\n[S. ${parts[i].page}] ${parts[i].text.slice(0, 1500)}`;
     const known = g.entries.slice(0, 300).map((e) => e.orig).join(", ");
-    btn.textContent = "✨ Denkt nach …";
+    btn.textContent = "Denkt nach …";
     const j = await askJSON({
       system: systemPrompt("", { glossary: false }),
       effort: "low",
@@ -1566,7 +1587,7 @@ ${sample}`,
     });
     list = (Array.isArray(j) ? j : j.begriffe || j.entries || []).filter((e) => e?.orig && e?.ueb);
   } catch (e) { toast(errMsg(e), "fehler"); }
-  btn.disabled = false; btn.textContent = "✨ Begriffe vorschlagen";
+  btn.disabled = false; btn.textContent = "Begriffe vorschlagen";
   if (!list.length) return toast("Keine neuen Begriffe gefunden.", "warn");
   dialog(`<h3>${list.length} Vorschläge für „${esc(g.name)}“</h3>
     <p class="klein"><button type="button" class="mini" id="d-alle">alle</button> <button type="button" class="mini" id="d-keine">keine</button></p>
@@ -1587,7 +1608,7 @@ ${sample}`,
 // ======================================================================
 function viewSpielleitung(main) {
   main.innerHTML = `
-    <div class="hinweis">🎭 <b>Beta:</b> Die KI leitet eine Szene. Sie fordert Würfe an – ihr würfelt mit den Buttons. Ereignisse können ins Sitzungslog übernommen werden, damit eine menschliche SL später weitermachen kann.</div>
+    <div class="hinweis"><b>Beta:</b> Die KI leitet eine Szene. Sie fordert Würfe an – ihr würfelt mit den Buttons. Ereignisse können ins Sitzungslog übernommen werden, damit eine menschliche SL später weitermachen kann.</div>
     <div class="chat-layout">
       <section class="karte schnell">
         <h3>Einstellungen</h3>
@@ -1595,9 +1616,9 @@ function viewSpielleitung(main) {
         <label>Szene / Startpunkt <textarea id="g-start" rows="3" placeholder="z. B. Die Gruppe kommt bei Regen in Kesselbruck an. Kinder sind verschwunden.">${esc(state.campaign.pitch)}</textarea></label>
         <div class="klein">Spielende: ${state.characters.length ? state.characters.map((c) => esc(c.data.name || "?")).join(", ") : "keine Charaktere angelegt (Charaktere-Seite)"}</div>
         <label class="klein"><input type="checkbox" id="g-auto"> Würfe automatisch würfeln</label>
-        <label class="klein"><input type="checkbox" id="g-klang" ${state.gmKlang ? "checked" : ""}> 🎵 KI steuert die Klangkulisse</label>
+        <label class="klein"><input type="checkbox" id="g-klang" ${state.gmKlang ? "checked" : ""}> KI steuert die Klangkulisse</label>
         <button id="g-neu">▶ Neue Szene starten</button>
-        <button id="g-log" class="zweit">📜 Ereignisse ins Log</button>
+        <button id="g-log" class="zweit">Ereignisse ins Log</button>
         <button id="g-leer" class="zweit">Verlauf leeren</button>
       </section>
       <section class="karte chat">
@@ -1651,7 +1672,7 @@ function viewSpielleitung(main) {
   };
   const rollLine = (m) => {
     const [, who, what, expr, dc] = m.map((s) => (s || "").trim());
-    try { const r = roll(expr); return `🎲 ${who} würfelt ${what}: ${expr} = ${r.total}${dc ? ` (Schwierigkeit ${dc})` : ""}`; } catch { return `🎲 ${who} – ${what}: Würfelausdruck „${expr}" unverständlich`; }
+    try { const r = roll(expr); return `${who} würfelt ${what}: ${expr} = ${r.total}${dc ? ` (Schwierigkeit ${dc})` : ""}`; } catch { return `${who} – ${what}: Würfelausdruck „${expr}" unverständlich`; }
   };
   $("#g-klang").onchange = (e) => { state.gmKlang = e.target.checked; save(); if (!e.target.checked) Sound.stopAll(); };
   // Ton im Klick freischalten, damit die spätere KI-Antwort abspielen darf
@@ -1703,10 +1724,10 @@ function soundChip(kind, raw) {
   const ids = raw.split(/[,;]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
   const name = (list, id) => list.find((x) => x.id === id)?.name || id;
   const k = kind.toUpperCase();
-  const label = k === "STIMMUNG" ? (ids[0] === "stille" ? "🔇 Musik aus" : name(Sound.MUSIC, ids[0]))
-    : k === "ATMO" ? (ids.includes("keine") ? "🔇 Atmosphäre aus" : ids.map((id) => name(Sound.AMBIENCE, id)).join(" + "))
+  const label = k === "STIMMUNG" ? (ids[0] === "stille" ? "Musik aus" : name(Sound.MUSIC, ids[0]))
+    : k === "ATMO" ? (ids.includes("keine") ? "Atmosphäre aus" : ids.map((id) => name(Sound.AMBIENCE, id)).join(" + "))
     : ids.map((id) => name(Sound.EFFECTS, id)).join(", ");
-  return `<span class="klang-chip" title="Klangkulisse">🎵 ${esc(label)}</span>`;
+  return `<span class="klang-chip" title="Klangkulisse">${esc(label)}</span>`;
 }
 
 function gmFormat(text) {
@@ -1719,7 +1740,7 @@ function gmFormat(text) {
   chips.forEach((c, i) => { html = html.replace(`§§KLANG${i}§§`, c); });
   reqs.forEach((m, i) => {
     const [, who, what, expr, dc] = m.map((s) => (s || "").trim());
-    html = html.replace(`§§WURF${i}§§`, `<button class="wurfknopf" data-m="${encodeURIComponent(JSON.stringify(m))}">🎲 ${esc(who)}: ${esc(what)} (${esc(expr)}${dc ? `, SG ${esc(dc)}` : ""})</button>`);
+    html = html.replace(`§§WURF${i}§§`, `<button class="wurfknopf" data-m="${encodeURIComponent(JSON.stringify(m))}">${esc(who)}: ${esc(what)} (${esc(expr)}${dc ? `, SG ${esc(dc)}` : ""})</button>`);
   });
   return html;
 }
@@ -1750,7 +1771,7 @@ function viewEinstellungen(main) {
         <option value="claude-fable-5-2">Claude Fable 5.2 – stärkstes Modell, teuer</option>
       </select></label>
       <label>Denktiefe <select id="s-effort"><option value="low">niedrig – schnell</option><option value="medium">mittel</option><option value="high">hoch – gründlich</option></select></label>
-      <p class="klein">💡 Am günstigsten: <b>Haiku 5.5</b> – ein ganzer Abend KI-Spielleitung kostet damit grob 0,50 $.</p>
+      <p class="klein">Am günstigsten: <b>Haiku 5.5</b> – ein ganzer Abend KI-Spielleitung kostet damit grob 0,50 $.</p>
     </section>
     <section class="karte" id="s-compat" ${usesClaude() ? "hidden" : ""}>
       <h2>Kostenloser / lokaler Anbieter</h2>
@@ -1794,14 +1815,15 @@ function viewEinstellungen(main) {
       <p class="klein">Einzelne Kampagnen sicherst und löschst du auf der Seite <a href="#start">Kampagnen</a> unter „✎ Bearbeiten“.</p>
     </section>
     <section class="karte reset-karte">
-      <h2>🧨 Komplett zurücksetzen</h2>
+      <h2>Komplett zurücksetzen</h2>
       <p>Löscht <b>alles auf diesem Gerät</b>: alle Kampagnen, die Bücher der Bibliothek, Charaktere, eigene Sounds, Glossare, Einstellungen, API-Schlüssel und den Kostenzähler. Danach startet Meisterschirm wie beim ersten Öffnen.</p>
       <p class="klein">Nicht betroffen: andere Geräte und dein Guthaben bei Anthropic.</p>
       <label class="klein"><input type="checkbox" id="s-reset-sich" checked> Vorher eine Sicherung herunterladen (alle Kampagnen, ohne Bücher und Schlüssel)</label>
-      <button id="s-reset" class="gefahr">🧨 Alles zurücksetzen</button>
+      <button id="s-reset" class="gefahr">Alles zurücksetzen</button>
     </section>
     <section class="karte klein">
-      <h2>Über Meisterschirm</h2>
+      <h2>Über Meisterschirm <small class="klein">Version ${VERSION}</small></h2>
+      <details class="changelog"><summary>Changelog</summary>${changelogHTML()}</details>
       <p>Version 0.6 · <a href="impressum.html">ℹ️ Impressum &amp; Datenschutz</a> · Hintergrund, Marktanalyse und Fahrplan: <a href="docs/ANALYSE.md" target="_blank">docs/ANALYSE.md</a>.
       Hochgeladene Regelwerke sind urheberrechtlich geschützt. Nutze nur Bücher, die du besitzt, und nur für deine eigene Runde.</p>
     </section>`;
@@ -1859,17 +1881,17 @@ function viewEinstellungen(main) {
       $("#c-modelle").innerHTML = list.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}${m.ctx ? ` (${Math.round(m.ctx / 1000)}k)` : ""}</option>`).join("");
       $("#c-modell-liste").textContent = list.length ? `${list.length} Modelle gefunden – ins Feld „Modell“ tippen oder auswählen.${Compat.cfg().preset === "openrouter" ? " Tipp: große Modelle (70B und mehr) liefern bessere Ergebnisse." : ""}` : "Keine passenden Modelle gefunden.";
       if (!$("#c-model").value && list[0]) { $("#c-model").value = list[0].id; cc.models[Compat.cfg().preset] = list[0].id; save(); }
-    } catch (e) { $("#c-modell-liste").textContent = "❌ " + errMsg(e); }
+    } catch (e) { $("#c-modell-liste").textContent = "" + errMsg(e); }
   };
   $("#c-test").onclick = async () => {
     cc.keys[Compat.cfg().preset] = $("#c-key").value.trim(); cc.baseUrls[Compat.cfg().preset] = $("#c-url").value.trim(); cc.models[Compat.cfg().preset] = $("#c-model").value.trim(); save();
     $("#c-testerg").textContent = "Teste …";
-    try { $("#c-testerg").textContent = "✅ " + (await testKey()); } catch (e) { $("#c-testerg").textContent = "❌ " + errMsg(e); }
+    try { $("#c-testerg").textContent = "" + (await testKey()); } catch (e) { $("#c-testerg").textContent = "" + errMsg(e); }
   };
   $("#s-test").onclick = async () => {
     s.apiKey = $("#s-key").value.trim(); save();
     $("#s-testerg").textContent = "Teste …";
-    try { $("#s-testerg").textContent = "✅ " + (await testKey()); } catch (e) { $("#s-testerg").textContent = "❌ " + errMsg(e); }
+    try { $("#s-testerg").textContent = "" + (await testKey()); } catch (e) { $("#s-testerg").textContent = "" + errMsg(e); }
   };
   const exportData = async (full) => {
     const data = JSON.parse(JSON.stringify(state));
@@ -1898,7 +1920,7 @@ function viewEinstellungen(main) {
     } catch (err) { toast(errMsg(err), "fehler"); }
   };
   $("#s-reset").onclick = () => {
-    const d = dialog(`<h3>🧨 Wirklich alles löschen?</h3>
+    const d = dialog(`<h3>Wirklich alles löschen?</h3>
       <p>Das lässt sich nicht rückgängig machen${$("#s-reset-sich").checked ? " – die Sicherung wird vorher heruntergeladen" : ""}.</p>
       <label>Zur Bestätigung <b>LÖSCHEN</b> eintippen <input id="d-wort" autocomplete="off"></label>`, async () => {
       if ($("#d-wort").value.trim().toUpperCase() !== "LÖSCHEN") return toast("Nicht zurückgesetzt – Bestätigungswort fehlte.", "warn");
@@ -1940,7 +1962,7 @@ function viewKlang(main) {
   const groups = [...new Set(Sound.MUSIC.map((m) => m.group))];
   const ownMusic = state.customSounds.filter((c) => c.type === "musik");
   const ownFx = state.customSounds.filter((c) => c.type === "fx");
-  const slider = (k) => `<label class="klein regler">🔊 <input type="range" min="0" max="1" step="0.05" data-vol="${k}" value="${Sound.getVolume(k)}"></label>`;
+  const slider = (k) => `<label class="klein regler"><input type="range" min="0" max="1" step="0.05" data-vol="${k}" value="${Sound.getVolume(k)}"></label>`;
   main.innerHTML = `
     <section class="karte">
       <div class="kopf"><h2>Szenen</h2><button id="k-szene-neu" class="zweit mini">+ Aktuelle Szene speichern</button></div>
@@ -1950,7 +1972,7 @@ function viewKlang(main) {
     <section class="karte">
       <div class="kopf"><h2>Musik</h2>${slider("musik")}</div>
       ${groups.map((g) => `<div class="klang-gruppe"><span class="klein">${g}</span><div class="knoepfe">${Sound.MUSIC.filter((m) => m.group === g).map((m) => `<button class="klang" data-musik="${m.id}">${m.name}</button>`).join("")}</div></div>`).join("")}
-      ${ownMusic.length ? `<div class="klang-gruppe"><span class="klein">Eigene</span><div class="knoepfe">${ownMusic.map((c) => `<button class="klang" data-eigen="${c.id}" data-musik="eigen:${c.id}">🎼 ${esc(c.name)}</button>`).join("")}</div></div>` : ""}
+      ${ownMusic.length ? `<div class="klang-gruppe"><span class="klein">Eigene</span><div class="knoepfe">${ownMusic.map((c) => `<button class="klang" data-eigen="${c.id}" data-musik="eigen:${c.id}">${esc(c.name)}</button>`).join("")}</div></div>` : ""}
       <p class="klein">Ein Tipp startet, ein zweiter Tipp stoppt. Beim Wechsel wird übergeblendet.</p>
     </section>
     <section class="karte">
@@ -1960,7 +1982,7 @@ function viewKlang(main) {
     </section>
     <section class="karte">
       <div class="kopf"><h2>Effekte</h2>${slider("fx")}</div>
-      <div class="knoepfe effekte">${Sound.EFFECTS.map((e, i) => `<button class="klang" data-fx="${e.id}">${i < 9 ? `<kbd>${i + 1}</kbd> ` : ""}${e.name}</button>`).join("")}${ownFx.map((c) => `<button class="klang" data-eigen="${c.id}">🎧 ${esc(c.name)}</button>`).join("")}</div>
+      <div class="knoepfe effekte">${Sound.EFFECTS.map((e, i) => `<button class="klang" data-fx="${e.id}">${i < 9 ? `<kbd>${i + 1}</kbd> ` : ""}${e.name}</button>`).join("")}${ownFx.map((c) => `<button class="klang" data-eigen="${c.id}">${esc(c.name)}</button>`).join("")}</div>
       <p class="klein">Tasten 1–9 spielen die ersten neun Effekte. Musik wird dabei kurz leiser.</p>
     </section>
     <section class="karte">
@@ -1970,7 +1992,7 @@ function viewKlang(main) {
         <select id="k-typ" class="kurz-auto"><option value="musik">als Musik (Schleife)</option><option value="fx">als Effekt (einmal)</option></select>
         <label class="datei">⬆ Dateien wählen<input type="file" id="k-datei" accept="audio/*" multiple></label>
       </div>
-      ${state.customSounds.length ? `<ul class="ablage">${state.customSounds.map((c) => `<li data-id="${c.id}"><span class="klein">${c.type === "musik" ? "🎼" : "🎧"}</span> <span class="ablage-name">${esc(c.name)}</span><button class="mini" data-act="del" title="Löschen">✕</button></li>`).join("")}</ul>` : ""}
+      ${state.customSounds.length ? `<ul class="ablage">${state.customSounds.map((c) => `<li data-id="${c.id}"><span class="klein">${c.type === "musik" ? "Musik" : "Effekt"}</span> <span class="ablage-name">${esc(c.name)}</span><button class="mini" data-act="del" title="Löschen">✕</button></li>`).join("")}</ul>` : ""}
       ${state.scenes.length ? `<h3>Eigene Szenen</h3><ul class="ablage">${state.scenes.map((sc, i) => `<li data-szene-i="${i}"><span class="ablage-name">${esc(sc.name)}</span><button class="mini" data-act="szene-del" title="Löschen">✕</button></li>`).join("")}</ul>` : ""}
     </section>
     <section class="karte klein">
@@ -2011,7 +2033,7 @@ function viewKlang(main) {
     if (!s.playing) return toast("Erst Musik und/oder Atmosphäre einschalten, dann speichern.", "warn");
     const name = prompt("Name der Szene:", "Meine Szene");
     if (!name?.trim()) return;
-    state.scenes.push({ name: "⭐ " + name.trim(), music: s.music, ambience: s.ambience }); save(); route();
+    state.scenes.push({ name: "" + name.trim(), music: s.music, ambience: s.ambience }); save(); route();
   };
   $("#k-datei").onchange = async (e) => {
     const files = [...e.target.files]; if (!files.length) return;
@@ -2036,7 +2058,7 @@ Sound.onChange((s) => {
   if (location.hash === "#klang") klangMark?.(s);
 });
 Sound.setErrorHandler((e) => {
-  if (e?.name === "NotAllowedError") toast("Der Browser hat den Ton blockiert – einmal auf 🎵 Klangkulisse tippen und dort starten.", "warn");
+  if (e?.name === "NotAllowedError") toast("Der Browser hat den Ton blockiert – einmal auf Klangkulisse tippen und dort starten.", "warn");
   else toast("Klang konnte nicht abgespielt werden: " + errMsg(e), "fehler");
 });
 
@@ -2048,7 +2070,7 @@ async function shareScene(scene, label = "") {
   const wasActive = Share.status().active;
   if (!wasActive) await Share.start();
   Share.show(scene);
-  toast(wasActive ? `📺 ${label || "Gezeigt"} – die Spieler sehen es jetzt.` : `📺 Spieleransicht gestartet. Spieler verbinden sich über „📺 Spieleransicht“ (Link/QR-Code).`);
+  toast(wasActive ? `${label || "Gezeigt"} – die Spieler sehen es jetzt.` : `Spieleransicht gestartet. Spieler verbinden sich über „Spieleransicht“ (Link/QR-Code).`);
 }
 
 const SCENE_NAMES = { leer: "Leerer Bildschirm", bild: "Bild/Handout", karte: "Karte", text: "Text", initiative: "Initiative" };
@@ -2077,10 +2099,10 @@ function viewTeilen(main) {
   if (!st.active) {
     main.innerHTML = `
       <section class="karte">
-        <h2>📺 Spieleransicht</h2>
+        <h2>Spieleransicht</h2>
         <p>Zeig den Spielern Karten (mit Nebel des Krieges), Handouts, Vorlesetexte und die Initiative-Reihenfolge – auf ihren Handys, einem Tablet in der Tischmitte oder einem zweiten Bildschirm.</p>
         <ul class="klein">
-          <li>Die Spieler sehen <b>nur, was du mit „📺 Zeigen“ freigibst</b> – nie Gedächtnis, Notizen oder Gegnerwerte.</li>
+          <li>Die Spieler sehen <b>nur, was du mit „Zeigen“ freigibst</b> – nie Gedächtnis, Notizen oder Gegnerwerte.</li>
           <li>Andere Geräte verbinden sich verschlüsselt per WebRTC. Für den Verbindungsaufbau wird der kostenlose PeerJS-Server benutzt; die Inhalte gehen direkt von Gerät zu Gerät oder – wenn das im Netzwerk nicht klappt – verschlüsselt über einen Weiterleitungsserver von PeerJS. <a href="impressum.html">Datenschutz</a></li>
           <li>Ein zweites Fenster im selben Browser (z. B. für den Beamer) funktioniert auch ohne Internet.</li>
         </ul>
@@ -2090,30 +2112,30 @@ function viewTeilen(main) {
     return;
   }
   const qr = qrcode(0, "M"); qr.addData(st.link); qr.make();
-  const netText = { online: "🟢 bereit für andere Geräte", verbinde: "🟡 verbinde mit dem Verbindungsserver …", offline: "🔴 andere Geräte gerade nicht möglich (kein Internet?) – Fenster auf diesem Gerät gehen trotzdem", aus: "" }[st.net] || st.net;
+  const netText = { online: "bereit für andere Geräte", verbinde: "verbinde mit dem Verbindungsserver …", offline: "andere Geräte gerade nicht möglich (kein Internet?) – Fenster auf diesem Gerät gehen trotzdem", aus: "" }[st.net] || st.net;
   main.innerHTML = `
     <div class="teilen-layout">
       <section class="karte">
-        <div class="kopf"><h2>📺 Spieleransicht läuft</h2><button id="t-stop" class="zweit">■ Beenden</button></div>
+        <div class="kopf"><h2>Spieleransicht läuft</h2><button id="t-stop" class="zweit">■ Beenden</button></div>
         <div class="qr">${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
         <p class="klein">Spieler scannen den Code oder öffnen den Link:</p>
         <div class="zeile"><input id="t-link" value="${esc(st.link)}" readonly><button id="t-kopie" class="zweit">⧉ Kopieren</button></div>
-        <div class="zeile"><button id="t-fenster" class="zweit">🪟 Fenster auf diesem Gerät öffnen</button><button id="t-neu" class="zweit mini">Neuer Code</button></div>
+        <div class="zeile"><button id="t-fenster" class="zweit">Fenster auf diesem Gerät öffnen</button><button id="t-neu" class="zweit mini">Neuer Code</button></div>
         <p class="klein" id="t-status"></p>
       </section>
       <section class="karte">
         <h2>Gerade sichtbar</h2>
         <p id="t-szene" class="stat"></p>
-        <div class="zeile"><button id="t-leer" class="zweit">⬛ Bildschirm leeren</button><button id="t-ini" class="zweit">⚔️ Initiative zeigen</button></div>
+        <div class="zeile"><button id="t-leer" class="zweit">⬛ Bildschirm leeren</button><button id="t-ini" class="zweit">Initiative zeigen</button></div>
         <label>Text zeigen (z. B. Vorlesetext, Rätsel, Brief)
           <textarea id="t-text" rows="5" placeholder="**Überschrift** und Text – Markdown geht."></textarea></label>
-        <button id="t-text-los">📺 Text zeigen</button>
-        <p class="klein">Karten, Handouts und Antworten des Assistenten zeigst du direkt dort mit „📺 Zeigen“.</p>
+        <button id="t-text-los">Text zeigen</button>
+        <p class="klein">Karten, Handouts und Antworten des Assistenten zeigst du direkt dort mit „Zeigen“.</p>
       </section>
     </div>`;
   const upd = (s = Share.status()) => {
     if (!$("#t-status")) return;
-    $("#t-status").textContent = `${netText && s.net === st.net ? netText : ({ online: "🟢 bereit für andere Geräte", verbinde: "🟡 verbinde …", offline: "🔴 andere Geräte gerade nicht möglich" }[s.net] || "")} · ${s.players} Gerät${s.players === 1 ? "" : "e"} verbunden`;
+    $("#t-status").textContent = `${netText && s.net === st.net ? netText : ({ online: "bereit für andere Geräte", verbinde: "verbinde …", offline: "andere Geräte gerade nicht möglich" }[s.net] || "")} · ${s.players} Gerät${s.players === 1 ? "" : "e"} verbunden`;
     const sc = s.scene;
     $("#t-szene").textContent = `${SCENE_NAMES[sc.kind] || sc.kind}${sc.title ? `: ${sc.title}` : ""}`;
   };
@@ -2162,4 +2184,5 @@ renderNav();
 window.addEventListener("hashchange", route);
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
 route();
+announceUpdate();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
