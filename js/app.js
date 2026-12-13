@@ -95,6 +95,7 @@ function needKey() {
 // ======================================================================
 const VIEWS = {
   start: { title: "Kampagnen", icon: "start", render: viewStart },
+  live: { title: "Live-Modus", icon: "live", render: viewLive },
   assistent: { title: "SL-Assistent", icon: "assistent", render: viewAssistent },
   orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
   bibliothek: { title: "Bibliothek", icon: "bibliothek", render: viewBibliothek },
@@ -105,7 +106,7 @@ const VIEWS = {
   kampf: { title: "Würfel & Kampf", icon: "kampf", render: viewKampf },
   klang: { title: "Klangkulisse", icon: "klang", render: viewKlang },
   teilen: { title: "Spieleransicht", icon: "teilen", render: viewTeilen },
-  log: { title: "Sitzungslog", icon: "log", render: viewLog },
+  log: { title: "Kampagnen", icon: "log", render: (m) => { campTab = "sitzungen"; viewStart(m); } }, // alte Links: Log steckt jetzt in „Sitzungen“
   uebersetzen: { title: "Übersetzen", icon: "uebersetzen", render: viewUebersetzen },
   glossar: { title: "Glossar", icon: "glossar", render: viewGlossar },
   spielleitung: { title: "KI-Spielleitung", icon: "spielleitung", render: viewSpielleitung },
@@ -119,32 +120,45 @@ function go(name) {
 function route() {
   const name = location.hash.slice(1) || "start";
   const v = VIEWS[name] || VIEWS.start;
-  $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === name));
-  openNavFor(name);
+  const top = PARENT[name] || name;
+  $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === top));
+  openNavFor(top);
   $("#titel").textContent = v.title;
   const main = $("#inhalt");
   main.innerHTML = "";
   main.scrollTop = 0;
-  v.render(main);
+  const tabs = SUBTABS[top];
+  if (tabs) {
+    main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}</nav><div id="seite"></div>`;
+    v.render($("#seite"));
+  } else v.render(main);
   document.body.classList.remove("nav-offen");
 }
 
 // Menü: Kampagnen oben, darunter zwei aufklappbare Ordner, Einstellungen unten
 const NAV = [
   "start",
-  { id: "tisch", title: "Am Spieltisch", icon: "tisch", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "log", "spielleitung"] },
-  { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "recherche", "uebersetzen", "glossar"] },
+  { id: "tisch", title: "Am Spieltisch", icon: "tisch", hint: "gehört zur aktiven Kampagne", items: ["live", "assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "spielleitung"] },
+  { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "uebersetzen"] },
   "einstellungen",
 ];
-const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${VIEWS[k].title}</span></a>`;
+// Einsteiger sehen nur das Nötigste, flach ohne Ordner
+const NAV_EINFACH = ["start", "live", "assistent", "orakel", "kampf", "charaktere", "bibliothek", "einstellungen"];
+const profi = () => state.settings.modus !== "einsteiger";
+const NAV_LABEL = { bibliothek: "Nachschlagen", uebersetzen: "Übersetzen & Glossar" };
+// Unterseiten: welche Seite im Menü markiert wird, und Reiter oben auf der Seite
+const PARENT = { recherche: "bibliothek", glossar: "uebersetzen", log: "start" };
+const SUBTABS = { bibliothek: [["bibliothek", "Bibliothek"], ["recherche", "Recherche"]], uebersetzen: [["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]] };
+const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${NAV_LABEL[k] || VIEWS[k].title}</span></a>`;
 const folderOpen = (id) => { try { return localStorage.getItem("ms-nav-" + id) === "auf"; } catch { return false; } };
 function renderNav() {
-  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + NAV.map((n) => typeof n === "string" ? navLink(n) : `
+  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + (!profi() ? NAV_EINFACH.map((k) => navLink(k)).join("") : NAV.map((n) => typeof n === "string" ? navLink(n) : `
     <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
       <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${icon(n.icon)}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
       <div class="nav-ordner-inhalt">${n.items.map((k) => navLink(k, true)).join("")}</div>
-    </div>`).join("") + `<button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
+    </div>`).join("")) + `<button class="nav-modus" id="nav-modus">${profi() ? "Weniger zeigen (Einsteiger)" : "Alle Funktionen zeigen"}</button><button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
   $("#nav-neu").onclick = showChangelog;
+  $("#nav-modus").onclick = () => { state.settings.modus = profi() ? "einsteiger" : "profi"; save(); renderNav(); route(); toast(profi() ? "Alle Funktionen sichtbar." : "Einsteiger-Ansicht: nur das Wichtigste. Alles andere jederzeit über „Alle Funktionen zeigen“."); };
   $$(".nav-ordner-kopf").forEach((b) => (b.onclick = () => {
     const box = b.parentElement, open = !box.classList.contains("auf");
     box.classList.toggle("auf", open); b.setAttribute("aria-expanded", open);
@@ -254,10 +268,15 @@ function editCampaignDialog(main) {
     <label>Name <input id="d-name" value="${esc(c.name)}"></label>
     <label>Prämisse / Worum geht es? <textarea id="d-pitch" rows="3" placeholder="z. B. Ein Dorf am Rand des Finsterwalds wird von verschwundenen Kindern heimgesucht …">${esc(c.pitch)}</textarea></label>
     <label>Ton, Stil, System <input id="d-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, DSA 5, wenig Magie"></label>
+    <fieldset class="sicherheit"><legend>Absprachen der Gruppe (Lines &amp; Veils)</legend>
+      <p class="klein">Gilt für jede KI-Antwort in dieser Kampagne – Assistent, Orakel, Handouts, KI-Spielleitung. Am besten in der Session Zero gemeinsam festlegen.</p>
+      <label>Lines – kommt nie vor <input id="d-lines" value="${esc(c.safety?.lines || "")}" placeholder="z. B. Gewalt gegen Kinder, Spinnen"></label>
+      <label>Veils – nur angedeutet, nie ausgespielt <input id="d-veils" value="${esc(c.safety?.veils || "")}" placeholder="z. B. Folter, Romantik im Detail"></label>
+    </fieldset>
     <div class="zeile"><button type="button" class="zweit" id="d-export">⬇ Als Datei sichern</button>
       <label class="datei zweit">⬆ Kampagne importieren<input type="file" id="d-import" accept=".json"></label>
       <button type="button" class="gefahr" id="d-loeschen">Löschen</button></div>`,
-    () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
+    () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; c.safety = { lines: $("#d-lines").value.trim(), veils: $("#d-veils").value.trim() }; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
   $("#d-export").onclick = async () => download(`kampagne-${c.name.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.json`, JSON.stringify(await Camp.exportOne(c.id)), "application/json");
   $("#d-import").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -276,6 +295,7 @@ function tabUebersicht(el, main) {
   const nr = Camp.nextSession(), s = Camp.sessions().find((x) => x.nr === nr);
   const running = c.current === nr && c.current;
   el.innerHTML = `
+    ${c.safety?.lines || c.safety?.veils ? `<p class="k-grenzen klein"><b>Absprachen:</b> ${c.safety.lines ? `nie: ${esc(c.safety.lines)}` : ""}${c.safety.lines && c.safety.veils ? " · " : ""}${c.safety.veils ? `nur angedeutet: ${esc(c.safety.veils)}` : ""}</p>` : `<p class="klein k-grenzen">Noch keine Absprachen zu Grenzen (Lines &amp; Veils) – unter „✎ Bearbeiten“ festlegen.</p>`}
     <p class="k-praemisse">${c.pitch ? esc(c.pitch) : `<span class="klein">Noch keine Prämisse – unter „✎ Bearbeiten“ eintragen, dann kennt die KI den Rahmen.</span>`}</p>
     <div class="k-weiter ${running ? "laeuft" : ""}">
       <div><small>${running ? "Läuft gerade" : "Als Nächstes"}</small>
@@ -286,7 +306,7 @@ function tabUebersicht(el, main) {
         ? `<button id="k-zur" class="or-haupt">▶ Zur Sitzung</button><button id="k-ende" class="zweit">■ Sitzung beenden</button>`
         : `<button id="k-weiter" class="or-haupt">▶ ${c.played?.length || state.log.length ? "Weiterspielen" : "Erste Sitzung starten"}</button>`}</div>
     </div>
-    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${icon(VIEWS[k].icon)}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
+    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.filter((k) => profi() || NAV_EINFACH.includes(k)).map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${icon(VIEWS[k].icon)}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
     <div class="zeile">
       <span class="stat">${c.entities.length} in der Welt</span>
       <span class="stat">${c.played?.length || 0} gespielt</span>
@@ -305,8 +325,8 @@ function tabUebersicht(el, main) {
           <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
-  $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); openSession = nr; campTab = "sitzungen"; toast(`▶ Sitzung ${nr} läuft. Gutes Spiel!`); viewStart(main); });
-  $("#k-zur")?.addEventListener("click", () => { openSession = nr; campTab = "sitzungen"; viewStart(main); });
+  $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); go("live"); });
+  $("#k-zur")?.addEventListener("click", () => go("live"));
   $("#k-ende")?.addEventListener("click", () => finishSession(nr, main));
 }
 
@@ -314,7 +334,9 @@ function tabUebersicht(el, main) {
 function tabSitzungen(el, main) {
   const c = state.campaign, o = state.oracle;
   const list = Camp.sessions();
-  if (!openSession) openSession = c.current || Camp.nextSession();
+  // Ohne Plan und Log gibt es trotzdem Sitzung 1 – so kann man sofort mitschreiben
+  if (!list.length) list.push({ nr: 1, titel: "", ziel: "", plan: null, prep: null, log: [], summary: "", status: "geplant" });
+  if (!openSession || !list.some((x) => x.nr === openSession)) openSession = c.current || Camp.nextSession();
   const STATUS = { geplant: "geplant", laeuft: "▶ läuft", gespielt: "✓ gespielt" };
   el.innerHTML = `
     <div class="zeile"><button id="k-s-neu" class="zweit">＋ Sitzung anlegen</button>${o?.sessions?.length ? "" : `<a href="#orakel" class="klein">Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
@@ -330,12 +352,14 @@ function tabSitzungen(el, main) {
             : `<button class="${s.status === "geplant" ? "or-haupt" : "zweit"}" data-start="${s.nr}">▶ ${s.status === "gespielt" ? "Erneut öffnen" : "Starten"}</button>`}
             ${s.plan && !s.prep ? `<a href="#orakel" class="knopf zweit" data-or6>Im Orakel ausarbeiten</a>` : ""}</div>
           ${s.ziel ? `<p class="klein"><b>Ziel:</b> ${esc(s.ziel)}</p>` : ""}
+          ${s.status !== "gespielt" ? prep8Editor(s.nr) : ""}
           ${s.summary ? `<h3>Was in dieser Sitzung geschah</h3><div class="md">${md(s.summary)}</div>` : ""}
           ${!s.prep && prev ? `<h3>Was bisher geschah</h3>${OracleBox(prev.text)}` : ""}
           ${s.prep ? prepSection(o, s.plan, { kompakt: true }) : s.plan ? `<ul>${(s.plan.szenen || []).map((x) => `<li><b>${esc(x.titel)}</b> – ${esc(x.beschreibung || "")}</li>`).join("")}</ul>` : ""}
           <h3>Log</h3>
           <ul class="logliste">${s.log.map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span><div class="md">${md(l.text)}</div></li>`).join("") || '<li class="leer">Noch keine Einträge.</li>'}</ul>
           <div class="zeile"><input data-log="${s.nr}" placeholder="Was ist passiert? (Enter speichert)"><button class="zweit" data-log-add="${s.nr}">+</button></div>
+          ${s.log.some((l) => l.text !== "*Sitzung begonnen*") ? `<div class="zeile"><button class="zweit mini" data-sum="${s.nr}">${s.summary ? "Zusammenfassung neu schreiben" : "„Was bisher geschah“ schreiben"}</button><button class="zweit mini" data-welt="${s.nr}">Neues für die Welt vorschlagen</button></div><div class="md" data-ausgabe="${s.nr}"></div>` : ""}
         </div>
       </details>`; }).join("") : `<p class="leer">Noch keine Sitzungen. Lege eine an oder lass das Orakel einen Plan schreiben.</p>`}`;
   $("#k-s-neu").onclick = () => {
@@ -351,6 +375,18 @@ function tabSitzungen(el, main) {
   const addLog = (nr) => { const i = $(`[data-log="${nr}"]`, el); const t = i.value.trim(); if (!t) return; state.log.push({ id: uid(), session: nr, text: t, ts: Date.now() }); save(); openSession = nr; viewStart(main); };
   $$("[data-log]", el).forEach((i) => i.addEventListener("keydown", (e) => e.key === "Enter" && addLog(Number(i.dataset.log))));
   $$("[data-log-add]", el).forEach((b) => (b.onclick = () => addLog(Number(b.dataset.logAdd))));
+  $$("[data-sum]", el).forEach((b) => (b.onclick = async () => {
+    if (needKey()) return; const nr = Number(b.dataset.sum); b.disabled = true;
+    try { await summarizeSession(nr, $(`[data-ausgabe="${nr}"]`, el)); openSession = nr; viewStart(main); } catch { b.disabled = false; }
+  }));
+  $$("[data-welt]", el).forEach((b) => (b.onclick = async () => {
+    if (needKey()) return; const nr = Number(b.dataset.welt), out = $(`[data-ausgabe="${nr}"]`, el); b.disabled = true;
+    out.innerHTML = '<p class="denkt">Die KI liest das Log …</p>';
+    try { const items = await extractWorld(nr); if (items.length) showProposals(out, items, { session: nr }); else out.innerHTML = '<p class="klein">Nichts Neues für die Welt gefunden.</p>'; }
+    catch (e) { out.innerHTML = ""; toast(errMsg(e), "fehler"); }
+    b.disabled = false;
+  }));
+  bindPrep8(el, (nr) => { openSession = nr; viewStart(main); setTimeout(() => { const d = $(`details.k-sitzung[data-nr="${nr}"] .k-prep8`); if (d) d.open = true; }, 0); });
   if (o) bindPrep(el, o, oracleCtx());
   else $$("[data-sprich], [data-zeig]", el).length && bindPrep(el, { prep: {}, sessions: [] }, oracleCtx());
   $(`details.k-sitzung[open]`, el)?.scrollIntoView({ block: "nearest" });
@@ -613,7 +649,7 @@ function bubble(m, i) {
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
-    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne – die KI berücksichtigt sie dann bei allen weiteren Antworten">Als Eintrag</button><button class="mini" data-act="log" data-i="${i}">Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
+    <div class="aktionen"><details class="mehr"><summary class="mini">Übernehmen ▾</summary><div class="mehr-menue"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne">In die Welt</button><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button></div></details><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
 }
 
 // ======================================================================
@@ -1270,6 +1306,159 @@ function viewLog(main) {
       if (!items.length) $("#l-ausgabe").innerHTML = '<p class="klein">Keine neuen Einträge gefunden.</p>';
       else showProposals($("#l-ausgabe"), items, { session });
     } catch (e) { $("#l-ausgabe").innerHTML = ""; toast(errMsg(e), "fehler"); }
+    btn.disabled = false;
+  };
+}
+
+
+// ---------- Vorbereitung nach den 8 Schritten des „Lazy Dungeon Master“ (Mike Shea) ----------
+const PREP8 = [
+  ["start", "Starker Einstieg", "Womit beginnt die Sitzung? Etwas passiert sofort – z. B. ein Überfall, ein Hilferuf, ein Fund."],
+  ["szenen", "Mögliche Szenen", "3–5 Stichpunkte, eine pro Zeile – kein fester Ablauf, nur Möglichkeiten."],
+  ["geheimnisse", "Geheimnisse & Hinweise", "Bis zu 10, eins pro Zeile. Nicht an Orte gebunden – sie tauchen auf, wo es passt. Am Tisch abhaken."],
+  ["orte", "Besondere Orte", "Je Zeile ein Ort mit 2–3 starken Details."],
+  ["nscs", "Wichtige NSCs", "Je Zeile: Name – was er will – eine Eigenheit."],
+  ["monster", "Gegner", "Was könnte kämpfen? Mit Werten oder Fundstelle im Buch."],
+  ["belohnung", "Belohnungen", "Schätze, Gegenstände, Gefallen."],
+];
+const p8 = (nr) => (state.campaign.prep8 ||= {})[nr] || null;
+const p8lines = (t) => String(t || "").split("\n").map((x) => x.replace(/^\s*[-•*\d.)]+\s*/, "").trim()).filter(Boolean);
+function prep8Editor(nr) {
+  const d = p8(nr) || {};
+  const secrets = (d.geheimnisse || []).map((g) => g.t).join("\n");
+  return `<details class="k-prep8" ${p8(nr) ? "" : ""}><summary>Vorbereitung in 8 Schritten${p8(nr) ? " · angelegt" : ""}</summary>
+    <p class="klein">Schlanke Vorbereitung nach Mike Shea („Return of the Lazy Dungeon Master“): etwa 30 Minuten pro Sitzung, nur was am Tisch wirklich hilft. Alles ist optional.</p>
+    <div class="zeile"><button class="zweit mini" data-p8ki="${nr}">Von der KI vorschlagen lassen</button><span class="klein">Füllt leere Felder, nutzt Kampagne, Rückblick und Orakel-Plan.</span></div>
+    ${PREP8.map(([k, t, h]) => `<label>${t}<textarea rows="${k === "geheimnisse" ? 6 : k === "start" ? 2 : 3}" data-p8="${nr}:${k}" placeholder="${esc(h)}">${esc(k === "geheimnisse" ? secrets : d[k] || "")}</textarea></label>`).join("")}
+  </details>`;
+}
+function bindPrep8(root, rerender) {
+  $$("[data-p8]", root).forEach((ta) => ta.addEventListener("input", () => {
+    const [nr, k] = ta.dataset.p8.split(":"); const all = (state.campaign.prep8 ||= {}); const d = (all[nr] ||= {});
+    if (k === "geheimnisse") { const old = d.geheimnisse || []; d.geheimnisse = p8lines(ta.value).slice(0, 12).map((t) => ({ t, ok: !!old.find((g) => g.t === t)?.ok })); }
+    else d[k] = ta.value;
+    save();
+  }));
+  $$("[data-p8ki]", root).forEach((b) => (b.onclick = async () => {
+    if (needKey()) return;
+    const nr = Number(b.dataset.p8ki), plan = state.oracle?.sessions?.find((x) => x.nr === nr), prev = state.summaries.find((x) => x.session === nr - 1);
+    b.disabled = true; b.textContent = "Die KI bereitet vor …";
+    try {
+      const j = await askJSON({
+        system: systemPrompt(memoryContext(6000)),
+        prompt: `Bereite Sitzung ${nr} nach den 8 Schritten des „Lazy Dungeon Master“ vor – knapp, am Tisch nutzbar, passend zu Kampagne und Gruppe.
+${prev ? `WAS ZULETZT GESCHAH (Sitzung ${nr - 1}): ${prev.text.slice(0, 1500)}\n` : ""}${plan ? `PLAN AUS DEM ORAKEL: ${JSON.stringify(plan).slice(0, 2500)}\n` : ""}
+JSON: {"start": "starker Einstieg, 1–2 Sätze, sofort Handlung", "szenen": ["3–5 mögliche Szenen"], "geheimnisse": ["genau 10 Geheimnisse und Hinweise, je 1 Satz, nicht an Orte gebunden, die die Spieler entdecken können"], "orte": ["2–4 Orte mit je 2–3 starken Details"], "nscs": ["2–4 NSCs: Name – Ziel – Eigenheit"], "monster": ["passende Gegner, mit Werten oder Fundstelle, wenn Regeln vorliegen"], "belohnung": ["2–3 Belohnungen"]}`,
+      });
+      const all = (state.campaign.prep8 ||= {}); const d = (all[nr] ||= {});
+      const txt = (v) => (Array.isArray(v) ? v.join("\n") : String(v || ""));
+      for (const [k] of PREP8) {
+        if (k === "geheimnisse") { if (!d.geheimnisse?.length) d.geheimnisse = (j.geheimnisse || []).slice(0, 10).map((t) => ({ t: String(t), ok: false })); }
+        else if (!String(d[k] || "").trim()) d[k] = txt(j[k]);
+      }
+      save(); toast(`Sitzung ${nr} vorbereitet.`); rerender(nr);
+    } catch (e) { toast(errMsg(e), "fehler"); b.disabled = false; b.textContent = "Von der KI vorschlagen lassen"; }
+  }));
+}
+
+// ======================================================================
+// Ansicht: Live-Modus – der eigentliche Meisterschirm während der Sitzung
+// ======================================================================
+let liveHelp = ""; // letzte „Ich hänge fest“-Antwort (bleibt beim Wechsel erhalten)
+function viewLive(main) {
+  const c = state.campaign, o = state.oracle;
+  const nr = c.current || Camp.nextSession();
+  const running = c.current === nr;
+  const s = Camp.sessions().find((x) => x.nr === nr) || { nr, titel: "", plan: null, prep: null, log: [] };
+  const scenes = s.prep?.szenen || s.plan?.szenen || [];
+  c.liveScene = c.liveScene?.nr === nr ? c.liveScene : { nr, i: 0 };
+  const i = Math.min(c.liveScene.i, Math.max(0, scenes.length - 1));
+  const sc = scenes[i];
+  const cb = state.combat;
+  const nscs = c.entities.filter((e) => e.type === "nsc");
+  const pp = p8(nr);
+  main.innerHTML = `
+    <div class="live-kopf">
+      <div><small>${running ? "Läuft" : "Als Nächstes"} · ${esc(c.name)}</small><h2>Sitzung ${nr}${s.titel ? `: ${esc(s.titel)}` : ""}</h2></div>
+      <div class="zeile">${running ? `<button id="lv-ende" class="zweit">■ Sitzung beenden</button>` : `<button id="lv-start" class="or-haupt">▶ Sitzung starten</button>`}</div>
+    </div>
+    <div class="live-raster">
+      <section class="karte live-szene">
+        ${scenes.length ? `<div class="kopf"><h3>Szene ${i + 1} von ${scenes.length}: ${esc(sc.titel)}</h3>
+          <div class="zeile"><button class="zweit mini" id="lv-zurueck" ${i ? "" : "disabled"}>◀</button><button class="zweit mini" id="lv-vor" ${i < scenes.length - 1 ? "" : "disabled"}>▶</button></div></div>` : `<h3>Szene</h3>`}
+        ${i === 0 && s.prep?.rueckblick ? `<details class="or-szene"><summary>Rückblick zum Vorlesen</summary>${OracleBox(s.prep.rueckblick)}</details>` : ""}
+        ${pp?.start && i === 0 ? `<div class="live-start"><small>Starker Einstieg</small><p>${esc(pp.start)}</p></div>` : ""}
+        ${sc?.vorlesetext ? OracleBox(sc.vorlesetext) : sc?.beschreibung ? `<p>${esc(sc.beschreibung)}</p>` : pp?.szenen ? `<h4>Mögliche Szenen</h4><ul>${p8lines(pp.szenen).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : pp?.start ? "" : `<p class="klein">Keine Vorbereitung für diese Sitzung. Kein Problem: „Ich hänge fest“ hilft beim Improvisieren, und alles, was passiert, gehört rechts ins Log. Für das nächste Mal: in der Kampagne unter „Sitzungen“ → „Vorbereitung in 8 Schritten“.</p>`}
+        ${pp && (pp.orte || pp.nscs || pp.monster || pp.belohnung) ? `<details class="or-szene"><summary>Orte, NSCs, Gegner, Belohnungen</summary>${[["Orte", pp.orte], ["NSCs", pp.nscs], ["Gegner", pp.monster], ["Belohnungen", pp.belohnung]].filter(([, v]) => String(v || "").trim()).map(([t, v]) => `<h4>${t}</h4><ul>${p8lines(v).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}</details>` : ""}
+        ${sc?.sl_info ? `<p><b>Für dich:</b> ${esc(sc.sl_info)}</p>` : ""}
+        ${sc?.proben?.length ? `<ul class="live-proben">${sc.proben.map((r) => `<li><b>${esc(r.was)}</b> – ${esc(r.probe)}, ${esc(r.schwierigkeit)}<br><small>Erfolg: ${esc(r.erfolg)} · Misserfolg: ${esc(r.misserfolg)}</small></li>`).join("")}</ul>` : ""}
+        ${sc?.dialoge?.length ? `<ul class="or-dialoge">${sc.dialoge.map((d) => `<li><b>${esc(d.name)}:</b> „${esc(String(d.zitat).replace(/^[„"]|[“"]$/g, ""))}“</li>`).join("")}</ul>` : ""}
+        <div class="zeile">${sc?.klang?.musik || sc?.klang?.atmo?.length ? `<button class="zweit mini" data-klang="${nr}:${i}">Stimmung starten</button>` : ""}
+          ${i === scenes.length - 1 && s.prep?.abschluss ? `<details class="or-szene"><summary>Schlusstext</summary>${OracleBox(s.prep.abschluss)}</details>` : ""}</div>
+        <div class="live-hilfe">
+          <button id="lv-fest" class="or-haupt">Ich hänge fest</button>
+          <input id="lv-lage" placeholder="Optional: Was ist gerade los? z. B. „Die Gruppe will den Baron bestechen“">
+          <div id="lv-hilfe" class="md">${liveHelp ? md(liveHelp) : ""}</div>
+        </div>
+      </section>
+      <aside class="live-seite">
+        <section class="karte">
+          <h3>Log</h3>
+          <div class="zeile"><input id="lv-log" placeholder="Was ist passiert? (Enter)"><button id="lv-log-ok" class="zweit">+</button></div>
+          <ul class="logliste live-log">${s.log.slice(-6).reverse().map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span><div>${md(l.text)}</div></li>`).join("") || '<li class="leer">Noch nichts notiert.</li>'}</ul>
+        </section>
+        <section class="karte">
+          <div class="kopf"><h3>Würfel</h3></div>
+          <div class="zeile live-wuerfel">${["1W20", "2W6", "1W100", "1W6"].map((w) => `<button class="zweit mini" data-wurf="${w}">${w}</button>`).join("")}<input id="lv-wurf" placeholder="z. B. 3W8+2" class="kurz"></div>
+          <div id="lv-ergebnis" class="live-ergebnis"></div>
+        </section>
+        <section class="karte">
+          <div class="kopf"><h3>Initiative ${cb.list.length ? `· Runde ${cb.round}` : ""}</h3>${cb.list.length ? `<button id="lv-zug" class="mini">Nächster Zug</button>` : ""}</div>
+          ${cb.list.length ? `<ol class="live-ini">${cb.list.map((x, k) => `<li class="${k === cb.turn ? "dran" : ""} ${x.gegner ? "gegner" : ""}"><span>${esc(x.name)}</span><small>${esc(x.ini ?? "")} · LP ${esc(x.lp ?? "")}${x.max ? `/${esc(x.max)}` : ""}</small></li>`).join("")}</ol>` : `<p class="klein">Kein Kampf. <a href="#kampf">Kampf vorbereiten</a></p>`}
+        </section>
+        ${pp?.geheimnisse?.length ? `<section class="karte"><div class="kopf"><h3>Geheimnisse &amp; Hinweise</h3><small class="klein">${pp.geheimnisse.filter((g) => g.ok).length}/${pp.geheimnisse.length} aufgedeckt</small></div>
+          <ul class="live-geheim">${pp.geheimnisse.map((g, k) => `<li><label><input type="checkbox" data-geheim="${k}" ${g.ok ? "checked" : ""}> <span>${esc(g.t)}</span></label></li>`).join("")}</ul></section>` : ""}
+        ${nscs.length ? `<section class="karte"><h3>NSCs</h3>${nscs.slice(-12).reverse().map((e) => `<details class="live-nsc"><summary>${esc(e.name)}</summary><div class="md">${md(e.text)}</div></details>`).join("")}</section>` : ""}
+      </aside>
+    </div>`;
+  const re = () => viewLive(main);
+  if (o) bindPrep(main, o, oracleCtx());
+  $$("[data-geheim]", main).forEach((cbx) => (cbx.onchange = () => {
+    const g = pp.geheimnisse[Number(cbx.dataset.geheim)]; g.ok = cbx.checked;
+    if (g.ok) { if (!running) Camp.startSession(nr); state.log.push({ id: uid(), session: nr, text: `Aufgedeckt: ${g.t}`, ts: Date.now() }); }
+    save(); re();
+  }));
+  $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); re(); });
+  $("#lv-ende")?.addEventListener("click", () => { history.replaceState(null, "", "#start"); $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === "start")); finishSession(nr, main); });
+  $("#lv-zurueck")?.addEventListener("click", () => { c.liveScene.i = i - 1; save(); re(); });
+  $("#lv-vor")?.addEventListener("click", () => { c.liveScene.i = i + 1; save(); re(); });
+  const addLog = () => { const t = $("#lv-log").value.trim(); if (!t) return; if (!running) Camp.startSession(nr); state.log.push({ id: uid(), session: nr, text: t, ts: Date.now() }); save(); re(); $("#lv-log").focus(); };
+  $("#lv-log").addEventListener("keydown", (e) => e.key === "Enter" && addLog());
+  $("#lv-log-ok").onclick = addLog;
+  const wurf = (expr) => { try { const r = roll(expr); $("#lv-ergebnis").innerHTML = `<b>${r.total}</b> <span class="klein">${esc(expr)}: ${describe(r)}</span>`; } catch (e) { $("#lv-ergebnis").textContent = errMsg(e); } };
+  $$("[data-wurf]", main).forEach((b) => (b.onclick = () => wurf(b.dataset.wurf)));
+  $("#lv-wurf").addEventListener("keydown", (e) => e.key === "Enter" && wurf(e.target.value));
+  $("#lv-zug")?.addEventListener("click", () => { cb.turn++; if (cb.turn >= cb.list.length) { cb.turn = 0; cb.round++; } save(); shareInitiativeIfShown(); re(); });
+  $("#lv-fest").onclick = async (ev) => {
+    if (needKey()) return;
+    const btn = ev.currentTarget; btn.disabled = true;
+    const recent = state.log.filter((l) => l.session === nr).slice(-8).map((l) => "- " + l.text).join("\n");
+    const faeden = c.entities.filter((e) => e.type === "faden").slice(-8).map((e) => `- ${e.name}: ${e.text.slice(0, 200)}`).join("\n");
+    const offen = (pp?.geheimnisse || []).filter((g) => !g.ok).map((g) => "- " + g.t).join("\n");
+    try {
+      liveHelp = await streamInto($("#lv-hilfe"), {
+        system: systemPrompt(memoryContext(4000)),
+        effort: "low",
+        maxTokens: 2000,
+        messages: [{ role: "user", content: `Ich leite gerade live und hänge fest. Gib mir SOFORT nutzbare Hilfe, kurz, keine Einleitung.
+SZENE: ${sc ? `${sc.titel}. ${sc.sl_info || sc.beschreibung || ""}` : "keine vorbereitete Szene"}
+${$("#lv-lage").value.trim() ? `LAGE: ${$("#lv-lage").value.trim()}\n` : ""}${recent ? `ZULETZT PASSIERT:\n${recent}\n` : ""}${faeden ? `OFFENE FÄDEN:\n${faeden}\n` : ""}${offen ? `NOCH NICHT AUFGEDECKTE GEHEIMNISSE (nur SL):\n${offen}\n` : ""}
+Antworte genau so:
+**Drei Wege, wie es jetzt weitergeht** – je 1–2 Sätze, einer davon bringt einen offenen Faden oder ein Geheimnis ins Spiel.
+**Ein Satz zum Vorlesen**, falls niemand etwas tut.
+**Ein Name** für eine spontane Figur, mit einer Eigenheit.` }],
+      });
+    } catch {}
     btn.disabled = false;
   };
 }
@@ -2169,6 +2358,7 @@ function applyDesign(name) {
 await loadState();
 migrateGlossary();
 Camp.ensureCampaigns();
+if (!state.settings.modus) { state.settings.modus = state.settings.apiKey || state.campaign.entities.length || state.log.length || state.docs.length ? "profi" : "einsteiger"; save(); }
 applyDesign(state.settings.design || document.documentElement.dataset.theme);
 $("#ton-aus").onclick = () => Sound.stopAll();
 let costsView = null;
@@ -2185,4 +2375,5 @@ window.addEventListener("hashchange", route);
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
 route();
 announceUpdate();
+Share.onXCard(() => toast("X-Card: Jemand am Tisch möchte die aktuelle Szene nicht weiterspielen. Bitte überspringen oder ändern – ohne nachzufragen, wer.", "warn", 12000));
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

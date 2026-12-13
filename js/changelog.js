@@ -1,6 +1,22 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "0.9";
+export const VERSION = "1.2";
 export const CHANGELOG = [
+  { v: "1.2", d: "Dezember 2026", t: "Vorbereitung in 8 Schritten", p: [
+    "Je Sitzung schlanke Vorbereitung nach dem „Lazy Dungeon Master“: starker Einstieg, Szenen, 10 Geheimnisse & Hinweise, Orte, NSCs, Gegner, Belohnungen",
+    "Die KI füllt auf Wunsch die leeren Felder – Eigenes bleibt",
+    "Im Live-Modus: Einstieg, Szenen und Geheimnisse zum Abhaken; Aufgedecktes landet im Log",
+    "„Ich hänge fest“ bringt noch nicht aufgedeckte Geheimnisse ins Spiel" ] },
+  { v: "1.1", d: "Dezember 2026", t: "Live-Modus", p: [
+    "Ein Bildschirm für die laufende Sitzung: Szene mit Vorlesetext, Proben und Dialogen, Szenen blättern",
+    "Daneben Schnell-Log, Würfel, Initiative mit „Nächster Zug“ und die NSCs der Kampagne",
+    "„Ich hänge fest“: drei Wege, wie es weitergeht, ein Satz zum Vorlesen und ein spontaner Name",
+    "„Weiterspielen“ öffnet direkt den Live-Modus" ] },
+  { v: "1.0", d: "Dezember 2026", t: "Einfacher und sicherer", p: [
+    "Einsteiger-Ansicht mit nur dem Nötigsten, alles andere über „Alle Funktionen zeigen“",
+    "Sitzungslog in „Sitzungen“ der Kampagne aufgegangen; Bibliothek und Recherche sowie Übersetzen und Glossar je auf einer Seite",
+    "Unter KI-Antworten ein Knopf „Übernehmen“ statt vieler einzelner",
+    "Absprachen der Gruppe (Lines & Veils) pro Kampagne – gelten für jede KI-Antwort",
+    "X-Card auf der Spieleransicht: Spieler stoppen eine Szene anonym" ] },
   { v: "0.9", d: "Dezember 2026", t: "Kampagnen", p: [
     "Mehrere Kampagnen mit eigener Welt, Sitzungen, Spielern und Material; „Weiterspielen“ öffnet die nächste Sitzung",
     "Die KI fragt, bevor etwas in die Kampagne übernommen wird",

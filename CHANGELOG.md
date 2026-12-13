@@ -2,6 +2,25 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.2 – Dezember 2026: Vorbereitung in 8 Schritten
+- Je Sitzung schlanke Vorbereitung nach dem „Lazy Dungeon Master“: starker Einstieg, Szenen, 10 Geheimnisse & Hinweise, Orte, NSCs, Gegner, Belohnungen
+- Die KI füllt auf Wunsch die leeren Felder – Eigenes bleibt
+- Im Live-Modus: Einstieg, Szenen und Geheimnisse zum Abhaken; Aufgedecktes landet im Log
+- „Ich hänge fest“ bringt noch nicht aufgedeckte Geheimnisse ins Spiel
+
+## 1.1 – Dezember 2026: Live-Modus
+- Ein Bildschirm für die laufende Sitzung: Szene mit Vorlesetext, Proben und Dialogen, Szenen blättern
+- Daneben Schnell-Log, Würfel, Initiative mit „Nächster Zug“ und die NSCs der Kampagne
+- „Ich hänge fest“: drei Wege, wie es weitergeht, ein Satz zum Vorlesen und ein spontaner Name
+- „Weiterspielen“ öffnet direkt den Live-Modus
+
+## 1.0 – Dezember 2026: Einfacher und sicherer
+- Einsteiger-Ansicht mit nur dem Nötigsten, alles andere über „Alle Funktionen zeigen“
+- Sitzungslog in „Sitzungen“ der Kampagne aufgegangen; Bibliothek + Recherche und Übersetzen + Glossar je auf einer Seite
+- Unter KI-Antworten ein Knopf „Übernehmen“ statt vieler einzelner
+- Absprachen der Gruppe (Lines & Veils) pro Kampagne – gelten für jede KI-Antwort
+- X-Card auf der Spieleransicht: Spieler stoppen eine Szene anonym
+
 ## 0.9 – Dezember 2026: Kampagnen
 - Mehrere Kampagnen mit eigener Welt, Sitzungen, Spielern und Material; „Weiterspielen“ öffnet die nächste Sitzung
 - Die KI fragt, bevor etwas in die Kampagne übernommen wird

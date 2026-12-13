@@ -45,6 +45,7 @@ function connectPeer(attempt = 0) {
   p.on("open", () => { net = "online"; lastError = ""; notify(); });
   p.on("connection", (c) => {
     c.on("open", () => { conns.add(c); c.send(latest); notify(); });
+    c.on("data", (d) => { if (d?.t === "xcard") xListeners.forEach((fn) => fn()); });
     c.on("close", () => { conns.delete(c); notify(); });
     c.on("error", () => { conns.delete(c); notify(); });
   });
@@ -66,13 +67,17 @@ function connectPeer(attempt = 0) {
   });
 }
 
+const xListeners = new Set();
+/** X-Card: ein Spieler möchte die aktuelle Szene anonym stoppen. */
+export const onXCard = (fn) => xListeners.add(fn);
+
 export async function start() {
   if (code) return status();
   code = state.shareCode || randomCode();
   state.shareCode = code; save();
   latest.design = design();
   bc = new BroadcastChannel(PREFIX + code);
-  bc.onmessage = (e) => { if (e.data?.t === "hallo") bc.postMessage(latest); };
+  bc.onmessage = (e) => { if (e.data?.t === "hallo") bc.postMessage(latest); if (e.data?.t === "xcard") xListeners.forEach((fn) => fn()); };
   notify();
   try { await loadPeerJs(); connectPeer(); } catch (e) { net = "offline"; lastError = e.message; notify(); }
   return status();

@@ -141,6 +141,23 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Linien-SVGs (`js/icons.js`, Strichfarbe = Textfarbe) statt bunter Emojis; Emojis auch aus Zahlen und Karten der
     Kampagnen-Seite entfernt. Changelog in `js/changelog.js` (Version 0.9) und `CHANGELOG.md`; im Menü unten
     „Version · Was ist neu“, in Einstellungen → Über; nach einem Update einmal ein kurzer Hinweis.
+24. **Profi-Analyse umgesetzt, Teil 1: Vereinfachen und Sicherheit (Version 1.0).** Einsteiger-Ansicht (neue
+    Nutzer: 7 Menüpunkte flach; wer schon Daten hat, bleibt bei „Alle Funktionen“; Umschalter unten im Menü).
+    Sitzungslog-Seite entfällt (`#log` öffnet „Sitzungen“; dort je Sitzung Zusammenfassung und Welt-Vorschläge,
+    Sitzung 1 auch ohne Plan). „Nachschlagen“ = Bibliothek + Recherche, „Übersetzen & Glossar“ als Reiter
+    (`SUBTABS`/`PARENT` in app.js). Unter KI-Antworten ein Menü „Übernehmen ▾“. Lines & Veils je Kampagne
+    (`campaign.safety`), gehen in `systemPrompt` und damit in jede KI-Anfrage. X-Card: Knopf „X“ auf der
+    Spieleransicht schickt anonym `{t:"xcard"}` (PeerJS oder BroadcastChannel), die SL bekommt 12 s einen Hinweis.
+    Offen aus der Analyse: Live-Modus mit „Ich hänge fest“, Lazy-DM-Vorbereitung mit Geheimnissen, Geräte-Übertragung,
+    Spieler-Wiki, Uhren/Fronten, Spickzettel, Sparmodus.
+25. **Live-Modus (1.1).** Ansicht `#live` (erster Punkt unter „Am Spieltisch“, auch für Einsteiger): aktuelle Sitzung
+    mit Szenen zum Blättern (`campaign.liveScene`), Vorlesetexten, Proben, Dialogen, Klang, Rückblick und Schluss;
+    rechts Schnell-Log, Würfel, Mini-Initiative, NSCs. „Ich hänge fest“ (effort low, 2000 Tokens) bekommt Szene, Lage,
+    letzte Logeinträge und offene Fäden. „Weiterspielen“ und „Zur Sitzung“ auf der Übersicht führen hierher.
+26. **Vorbereitung in 8 Schritten (1.2)** nach Mike Shea („Return of the Lazy Dungeon Master“), als schlanke Alternative
+    oder Ergänzung zum Orakel: je Sitzung in „Sitzungen“ aufklappbar (`campaign.prep8[nr]`), KI füllt nur leere Felder.
+    Live-Modus zeigt Einstieg, Szenen, Orte/NSCs/Gegner/Belohnungen und Geheimnisse zum Abhaken („Aufgedeckt: …“ ins Log);
+    „Ich hänge fest“ bekommt die offenen Geheimnisse.
 
 ## Offene Hindernisse
 

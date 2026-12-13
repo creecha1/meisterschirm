@@ -43,13 +43,13 @@ export function md(src) {
   return html;
 }
 
-export function toast(msg, kind = "info") {
+export function toast(msg, kind = "info", ms = 3500) {
   const el = document.createElement("div");
   el.className = `toast ${kind}`;
   el.textContent = msg;
   document.body.appendChild(el);
-  setTimeout(() => el.classList.add("weg"), 3500);
-  setTimeout(() => el.remove(), 4200);
+  setTimeout(() => el.classList.add("weg"), ms);
+  setTimeout(() => el.remove(), ms + 700);
 }
 
 export function download(name, content, type = "text/plain") {

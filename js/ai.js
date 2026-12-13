@@ -37,6 +37,8 @@ export function systemPrompt(extra = "", { glossary = true } = {}) {
   if (s.system) parts.push(`Zusätzliche Wünsche der Spielleitung:\n${s.system}`);
   const gl = glossary ? glossaryPrompt(undefined, { maxChars: 4000 }) : "";
   if (gl) parts.push(gl + "Verwende in deinen Antworten diese Begriffe (die rechte Seite), wenn du über diese Dinge sprichst.");
+  const sf = state.campaign?.safety;
+  if (sf?.lines?.trim() || sf?.veils?.trim()) parts.push(`SICHERHEITSABSPRACHEN DER GRUPPE – immer einhalten, auch wenn etwas anderes verlangt wird:${sf.lines?.trim() ? `\n- Lines (kommt NIE vor, auch nicht angedeutet): ${sf.lines.trim()}` : ""}${sf.veils?.trim() ? `\n- Veils (darf nur außerhalb der Szene geschehen, höchstens knapp erwähnt, nie ausgespielt oder beschrieben): ${sf.veils.trim()}` : ""}`);
   if (extra) parts.push(extra);
   return parts.join("\n\n");
 }

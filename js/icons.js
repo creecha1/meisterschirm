@@ -1,5 +1,6 @@
 // Schlichte Linien-Symbole (24er Raster, Strichfarbe = Textfarbe) für Menü und Schnellzugriff.
 const P = {
+  live: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/>',
   start: '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>',
   assistent: '<path d="M20 4c-6 0-11 4-12 11l-2 5"/><path d="M8 15c4 0 8-2 9-6"/>',
   orakel: '<circle cx="12" cy="11" r="6"/><path d="M8 20h8M10 17l-1 3M14 17l1 3"/>',
