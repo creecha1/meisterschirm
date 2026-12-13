@@ -6,7 +6,7 @@ Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.j
 - Mehrere Kampagnen mit eigener Welt, Sitzungen, Spielern und Material; „Weiterspielen“ öffnet die nächste Sitzung
 - Die KI fragt, bevor etwas in die Kampagne übernommen wird
 - Recherche: online suchen mit Quellen, Direktsuche und offizielle Regelquellen
-- Menü in Ordnern mit schlichten Symbolen, Changelog
+- Menü in Ordnern, schlichte Symbole statt bunter Emojis in der ganzen App, Changelog
 - Komplett zurücksetzen mit Sicherung vorab
 - Alle Seiten für Handys angepasst, Assistent als Vollbild-Chat
 

@@ -653,7 +653,7 @@ label.k-weg:has(input:disabled) { opacity: .55; }
 .k-auswahl label { display: block; margin: 6px 0; color: var(--tinte); }
 .k-material ul { margin: 6px 0 10px; padding-left: 1.2em; }
 .k-material header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.herkunft { margin-left: 4px; font-size: .9rem; }
+.herkunft { margin-left: 6px; font-size: .68rem; padding: 0 6px; border: 1px solid var(--linie); border-radius: 8px; color: var(--grau); text-transform: uppercase; letter-spacing: .04em; }
 
 /* Vorschlagsleiste unter KI-Antworten */
 .vorschlag { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--karte)); }

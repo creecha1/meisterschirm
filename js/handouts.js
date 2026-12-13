@@ -13,27 +13,27 @@ const TERM = "ui-monospace, 'SFMono-Regular', Consolas, 'Courier New', monospace
  */
 export const KINDS = {
   brief: {
-    name: "✉️ Brief / Schriftrolle", w: 900,
+    name: "Brief / Schriftrolle", w: 900,
     hint: "Ein handgeschriebener Brief. kopf: leer oder Ort; datum: Datum im Weltstil; titel: Anrede (z. B. „Werter Herr Baron,“); text: Brieftext; unterschrift: Name des Absenders; fusszeile: optional ein Nachsatz (P.S.).",
   },
   steckbrief: {
-    name: "🎯 Steckbrief", w: 820,
+    name: "Steckbrief", w: 820,
     hint: "Ein Steckbrief/Fahndungsplakat. kopf: „GESUCHT“ oder passend (z. B. „TOT ODER LEBENDIG“); titel: Name der gesuchten Person; untertitel: Vergehen in wenigen Worten; text: Beschreibung (Aussehen, Kennzeichen, zuletzt gesehen), 3–5 kurze Zeilen; fusszeile: Belohnung; unterschrift: ausstellende Obrigkeit.",
   },
   zeitung: {
-    name: "📰 Zeitung / Flugblatt", w: 1000,
+    name: "Zeitung / Flugblatt", w: 1000,
     hint: "Ein Zeitungsartikel. kopf: Name der Zeitung; datum: Ausgabe und Datum; titel: Schlagzeile; untertitel: Unterzeile; text: Artikel in 3–5 Absätzen; unterschrift: Kürzel des Reporters; fusszeile: eine kurze Randnotiz oder Anzeige.",
   },
   telegramm: {
-    name: "📠 Telegramm (1920er)", w: 900,
+    name: "Telegramm (1920er)", w: 900,
     hint: "Ein Telegramm der 1920er. kopf: Absendeort und Amt; datum: Datum und Uhrzeit; titel: Empfänger; text: knapper Telegrammstil in GROSSBUCHSTABEN, Sätze enden mit STOP; unterschrift: Absender; fusszeile: Telegrammnummer und Wortzahl.",
   },
   tagebuch: {
-    name: "📓 Tagebuchseite", w: 860,
+    name: "Tagebuchseite", w: 860,
     hint: "Eine Tagebuchseite. datum: Datum des Eintrags; titel: leer oder kurze Überschrift; text: persönlicher, gehetzter oder verstörter Eintrag in der Ich-Form; unterschrift: Initialen oder leer; fusszeile: leer oder hastig gekritzelter Satz am Rand.",
   },
   terminal: {
-    name: "🖥️ Terminal / Datapad", w: 1000,
+    name: "Terminal / Datapad", w: 1000,
     hint: "Ein Computer-/Datapad-Ausdruck in der Zukunft. kopf: Systemname und Zugriffsstufe; datum: Zeitstempel; titel: Betreff/Dateiname; untertitel: Absender → Empfänger; text: Nachricht oder Logbuch, sachlich, ggf. mit [ZENSIERT]-Stellen; unterschrift: Kennung; fusszeile: Statuszeile (z. B. Verschlüsselung, Prüfsumme).",
   },
 };

@@ -31,7 +31,7 @@ function render() {
   } else if (scene.kind === "text") {
     main.innerHTML = `${title}<article class="karte sp-text md">${md(scene.text || "")}</article>`;
   } else if (scene.kind === "initiative") {
-    main.innerHTML = `<h2 class="sp-titel">⚔️ Initiative · Runde ${esc(scene.round)}</h2>
+    main.innerHTML = `<h2 class="sp-titel">Initiative · Runde ${esc(scene.round)}</h2>
       <ol class="sp-ini">${scene.list.map((x) => `<li class="${x.current ? "dran" : ""} ${x.gegner ? "gegner" : ""} ${x.status === "kampfunfähig" ? "tot" : ""}">
         <span class="sp-ini-name">${x.current ? "▶ " : ""}${esc(x.name)}</span>
         <span class="sp-ini-info">${x.gegner ? esc(x.status) : x.lp !== "" && x.lp != null ? `LP ${esc(x.lp)}${x.max ? ` / ${esc(x.max)}` : ""}` : ""}${x.zustand ? ` · ${esc(x.zustand)}` : ""}</span></li>`).join("")}</ol>`;
