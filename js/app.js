@@ -85,7 +85,7 @@ function needKey() {
 const VIEWS = {
   start: { title: "Kampagne", icon: "🏰", render: viewStart },
   assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
-  orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, { addFoes, needKey, go }) },
+  orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, { addFoes, needKey, go, openHandout, shareText: (t) => shareScene({ kind: "text", text: t }, "Vorlesetext") }) },
   bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
   karten: { title: "Karten", icon: "🗺️", render: viewKarten },
   handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
@@ -507,6 +507,11 @@ Die Namen sollen zur Sprache und zum Ton der Kampagne passen.`,
 const HANDOUT_FIELDS = [["kopf", "Kopf (Zeitung, Absender, System)"], ["datum", "Datum"], ["titel", "Titel / Anrede / Name"], ["untertitel", "Untertitel"], ["text", "Text"], ["unterschrift", "Unterschrift"], ["fusszeile", "Fußzeile / Nachsatz / Belohnung"]];
 const HANDOUT_DEFAULT = { lovecraft: "telegramm", scifi: "terminal" };
 let handoutState = null;
+/** Öffnet den Handout-Generator mit fertigem Inhalt (z. B. aus dem Orakel). */
+function openHandout(kind, data) {
+  handoutState = { kind: HANDOUT_KINDS[kind] ? kind : "brief", seed: String(Math.floor(Math.random() * 99999)), wish: "", data: { ...HANDOUT_EMPTY, ...Object.fromEntries(HANDOUT_FIELDS.map(([f]) => [f, String(data?.[f] ?? "")])) } };
+  go("handouts");
+}
 
 function viewHandouts(main) {
   if (!handoutState) handoutState = {
