@@ -673,3 +673,34 @@ label.k-weg:has(input:disabled) { opacity: .55; }
   .k-sitzung-inhalt { padding: 6px 10px 12px; }
 }
 button.k-weg { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; }
+
+/* Menü-Ordner */
+.nav-ordner { margin: 4px 0; }
+.nav-ordner-kopf { width: 100%; display: flex; gap: 10px; align-items: center; background: none; color: var(--nav-text); padding: 10px 12px; border-radius: 8px; text-align: left; font-weight: 600; }
+.nav-ordner-kopf:hover { background: rgba(255,255,255,.07); }
+.nav-ordner-kopf .pfeil { margin-left: auto; transition: transform .15s; opacity: .7; }
+.nav-ordner.auf .pfeil { transform: rotate(90deg); }
+.nav-ordner-inhalt { display: none; margin: 0 0 6px 14px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.15); }
+.nav-ordner.auf .nav-ordner-inhalt { display: block; }
+#nav a.unter { padding: 7px 10px; font-size: .94rem; }
+
+/* Schnellzugriff „Am Spieltisch“ auf der Kampagnen-Übersicht */
+.k-tisch { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 4px 0 12px; }
+.k-tisch a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; background: var(--feld); border: 1px solid var(--linie); color: var(--tinte); text-decoration: none; text-align: center; }
+.k-tisch a:hover { background: var(--flaeche); }
+.k-tisch span { font-size: 1.3rem; }
+.k-tisch small { font-size: .74rem; color: var(--grau); line-height: 1.2; }
+
+/* Recherche */
+.r-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.r-links a { font-size: .9rem; padding: 7px 12px; }
+.r-gruppe { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--linie); }
+.r-gruppe b { min-width: 9em; }
+.r-ergebnis { margin-top: 12px; padding: 12px 16px; border-radius: 12px; background: var(--flaeche); border: 1px solid var(--linie); }
+.r-quellenliste { padding-left: 1.4em; margin: 4px 0 8px; }
+.r-quellenliste li { margin: 3px 0; overflow-wrap: anywhere; }
+.r-quellenliste small { color: var(--grau); }
+
+/* Zurücksetzen */
+.reset-karte { border: 2px solid color-mix(in srgb, var(--rot) 55%, transparent); }
+.reset-karte h2 { color: var(--rot); }

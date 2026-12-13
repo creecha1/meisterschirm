@@ -129,6 +129,14 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Das Log und „Sitzung beenden“ schlagen ebenfalls nur vor. Vorhandenes wird nur ergänzt, eigene Einträge nie
     überschrieben. Das Orakel fragt einmal nach der Bibel („Als neue Kampagne anlegen“ oder „In … übernehmen“, bei
     leerer Kampagne nur „anlegen“); danach landen Plan und Ausarbeitung automatisch dort.
+22. **Recherche, Menü-Ordner, Komplett zurücksetzen.** Neue Ansicht „🔎 Recherche“: KI-Recherche über das
+    serverseitige Werkzeug `web_search_20260318` (max. 5 Suchen, `pause_turn` wird fortgesetzt, Quellen aus
+    Zitaten und Suchergebnissen, Suchkosten 0,01 $ im Kostenzähler, nur mit Claude), Direktsuche-Links und offizielle
+    Regelquellen je System. Menü: Kampagnen oben, Ordner „Am Spieltisch“ (alles, was zur Kampagne gehört) und
+    „Werkzeuge“ (Bibliothek, Recherche, Übersetzen, Glossar), Einstellungen unten; Ordner merken sich auf/zu, die aktive
+    Ansicht klappt ihren Ordner auf. Auf der Kampagnen-Übersicht ein Schnellzugriff auf alle Spieltisch-Werkzeuge.
+    Einstellungen: eigene Karte „🧨 Komplett zurücksetzen“ mit Bestätigungswort LÖSCHEN und Sicherung vorab; löscht die
+    ganze IndexedDB (alle Kampagnen, Bücher, Sounds, Schlüssel), localStorage und den Offline-Speicher.
 
 ## Offene Hindernisse
 

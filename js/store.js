@@ -96,10 +96,22 @@ export async function loadState() {
   return state;
 }
 
-let saveTimer;
+let saveTimer, wiped = false;
 export function save() {
+  if (wiped) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => kv.set("state", state), 250);
+}
+
+/** Komplett zurücksetzen: ganze Datenbank, lokale Einstellungen und Offline-Speicher dieses Geräts löschen. */
+export async function wipeAll() {
+  wiped = true;
+  clearTimeout(saveTimer);
+  try { (await db()).close(); } catch {}
+  dbPromise = null;
+  await new Promise((res) => { const r = indexedDB.deleteDatabase(DB_NAME); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+  try { localStorage.clear(); sessionStorage.clear(); } catch {}
+  try { if (self.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
 }
 
 /** Sofort speichern (z. B. vor einem Kampagnenwechsel). */

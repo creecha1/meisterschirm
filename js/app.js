@@ -1,5 +1,5 @@
-import { state, loadState, save, uid, replaceState, chunks, defaultState, kv } from "./store.js";
-import { ask, askJSON, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
+import { state, loadState, save, uid, replaceState, chunks, defaultState, kv, wipeAll } from "./store.js";
+import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
 import * as Compat from "./compat.js";
 import { viewOrakel, prepSection, bindPrep, box as OracleBox } from "./oracle.js";
 import * as Camp from "./campaigns.js";
@@ -96,6 +96,7 @@ const VIEWS = {
   assistent: { title: "SL-Assistent", icon: "🧙", render: viewAssistent },
   orakel: { title: "Orakel", icon: "🔮", render: (m) => viewOrakel(m, oracleCtx()) },
   bibliothek: { title: "Bibliothek", icon: "📚", render: viewBibliothek },
+  recherche: { title: "Recherche", icon: "🔎", render: viewRecherche },
   karten: { title: "Karten", icon: "🗺️", render: viewKarten },
   handouts: { title: "Handouts", icon: "✉️", render: viewHandouts },
   charaktere: { title: "Charaktere", icon: "🛡️", render: viewCharaktere },
@@ -117,6 +118,7 @@ function route() {
   const name = location.hash.slice(1) || "start";
   const v = VIEWS[name] || VIEWS.start;
   $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === name));
+  openNavFor(name);
   $("#titel").textContent = v.title;
   const main = $("#inhalt");
   main.innerHTML = "";
@@ -125,11 +127,32 @@ function route() {
   document.body.classList.remove("nav-offen");
 }
 
+// Menü: Kampagnen oben, darunter zwei aufklappbare Ordner, Einstellungen unten
+const NAV = [
+  "start",
+  { id: "tisch", title: "Am Spieltisch", icon: "🗂️", hint: "gehört zur aktiven Kampagne", items: ["assistent", "orakel", "kampf", "charaktere", "handouts", "karten", "klang", "teilen", "log", "spielleitung"] },
+  { id: "werkzeuge", title: "Werkzeuge", icon: "🧰", hint: "für alle Kampagnen", items: ["bibliothek", "recherche", "uebersetzen", "glossar"] },
+  "einstellungen",
+];
+const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${VIEWS[k].icon}</span><span>${VIEWS[k].title}</span></a>`;
+const folderOpen = (id) => { try { return localStorage.getItem("ms-nav-" + id) === "auf"; } catch { return false; } };
 function renderNav() {
-  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + Object.entries(VIEWS)
-    .map(([k, v]) => `<a href="#${k}" data-view="${k}"><span class="ico">${v.icon}</span><span>${v.title}</span></a>`)
-    .join("");
+  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + NAV.map((n) => typeof n === "string" ? navLink(n) : `
+    <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
+      <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${n.icon}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
+      <div class="nav-ordner-inhalt">${n.items.map((k) => navLink(k, true)).join("")}</div>
+    </div>`).join("");
+  $$(".nav-ordner-kopf").forEach((b) => (b.onclick = () => {
+    const box = b.parentElement, open = !box.classList.contains("auf");
+    box.classList.toggle("auf", open); b.setAttribute("aria-expanded", open);
+    try { localStorage.setItem("ms-nav-" + box.dataset.ordner, open ? "auf" : "zu"); } catch {}
+  }));
   updateNavCampaign();
+}
+/** Den Ordner mit der aktiven Ansicht aufklappen. */
+function openNavFor(name) {
+  const box = $(`#nav a[data-view="${name}"]`)?.closest(".nav-ordner");
+  if (box && !box.classList.contains("auf")) { box.classList.add("auf"); $(".nav-ordner-kopf", box).setAttribute("aria-expanded", "true"); }
 }
 function updateNavCampaign() {
   const el = $("#nav-kampagne");
@@ -242,6 +265,7 @@ function tabUebersicht(el, main) {
         ? `<button id="k-zur" class="or-haupt">▶ Zur Sitzung</button><button id="k-ende" class="zweit">■ Sitzung beenden</button>`
         : `<button id="k-weiter" class="or-haupt">▶ ${c.played?.length || state.log.length ? "Weiterspielen" : "Erste Sitzung starten"}</button>`}</div>
     </div>
+    <nav class="k-tisch" aria-label="Am Spieltisch">${NAV[1].items.map((k) => `<a href="#${k}" title="${VIEWS[k].title}"><span>${VIEWS[k].icon}</span><small>${VIEWS[k].title.replace("Würfel & Kampf", "Kampf").replace("Spieleransicht", "Spieler-TV").replace("KI-Spielleitung", "KI-SL")}</small></a>`).join("")}</nav>
     <div class="zeile">
       <span class="stat">🌍 ${c.entities.length} in der Welt</span>
       <span class="stat">🎬 ${c.played?.length || 0} gespielt</span>
@@ -1230,6 +1254,111 @@ function viewLog(main) {
 }
 
 // ======================================================================
+// Ansicht: Recherche – online suchen (KI mit Websuche oder direkt bei Suchmaschinen und Regelseiten)
+// ======================================================================
+const SYSTEMS = {
+  alle: { name: "Allgemein", q: "", sites: [], links: [] },
+  dnd5e: { name: "D&D 5e", q: "D&D 5e", sites: ["dndbeyond.com", "open5e.com", "roll20.net"], links: [["D&D Beyond – freie Grundregeln (SRD)", "https://www.dndbeyond.com/srd"], ["Open5e – SRD durchsuchbar", "https://open5e.com"]] },
+  pf2: { name: "Pathfinder 2e", q: "Pathfinder 2e", sites: ["2e.aonprd.com", "paizo.com"], links: [["Archives of Nethys – offizielle Regeldatenbank", "https://2e.aonprd.com"], ["Paizo", "https://paizo.com"]] },
+  dsa: { name: "Das Schwarze Auge", q: "DSA 5", sites: ["ulisses-regelwiki.de", "de.wiki-aventurica.de"], links: [["Ulisses Regel-Wiki – offizielle DSA-Regeln", "https://ulisses-regelwiki.de"], ["Wiki Aventurica – Spielwelt", "https://de.wiki-aventurica.de"]] },
+  coc: { name: "Call of Cthulhu", q: "Call of Cthulhu 7. Edition", sites: ["chaosium.com", "pegasus.de"], links: [["Chaosium (Verlag)", "https://www.chaosium.com"], ["Pegasus Spiele (deutsche Ausgabe)", "https://www.pegasus.de"]] },
+  shadowrun: { name: "Shadowrun", q: "Shadowrun 6", sites: ["pegasus.de", "shadowhelix.de"], links: [["Pegasus Spiele (deutsche Ausgabe)", "https://www.pegasus.de"], ["Shadowhelix – Fan-Wiki", "https://shadowhelix.de"]] },
+  savage: { name: "Savage Worlds", q: "Savage Worlds", sites: ["peginc.com"], links: [["Pinnacle Entertainment (Verlag)", "https://peginc.com"]] },
+};
+const guessSystem = () => {
+  const t = `${state.campaign.tone} ${state.campaign.pitch} ${state.docs.map((d) => d.name).join(" ")}`;
+  return /pathfinder/i.test(t) ? "pf2" : /\bDSA\b|schwarze auge|aventuri/i.test(t) ? "dsa" : /cthulhu/i.test(t) ? "coc" : /shadowrun/i.test(t) ? "shadowrun" : /savage/i.test(t) ? "savage" : /5e|D&D|dnd|dungeons/i.test(t) ? "dnd5e" : "alle";
+};
+const ENGINES = [
+  ["Google", (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`],
+  ["DuckDuckGo", (q) => `https://duckduckgo.com/?q=${encodeURIComponent(q)}`],
+  ["Reddit", (q) => `https://www.reddit.com/search/?q=${encodeURIComponent(q)}`],
+  ["YouTube", (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`],
+  ["Wikipedia", (q) => `https://de.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`],
+  ["Bilder (Inspiration)", (q) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`],
+  ["DriveThruRPG (kaufen)", (q) => `https://www.google.com/search?q=${encodeURIComponent(q + " site:drivethrurpg.com")}`],
+];
+let lastResearch = null; // letztes KI-Ergebnis, bleibt beim Hin- und Herwechseln erhalten
+
+function viewRecherche(main) {
+  let sys = state.settings.researchSystem || guessSystem();
+  main.innerHTML = `
+    <section class="karte">
+      <h2>🔎 Recherche</h2>
+      <p class="klein">Regeln, Kreaturen, Zauber, Abenteuer, Hintergrundwissen – online gefunden. Was du schon in der <a href="#bibliothek">Bibliothek</a> hast, durchsucht der Assistent ohnehin.</p>
+      <div class="zeile"><input id="r-q" placeholder="z. B. Ringkampf Regeln, Ignifaxius, Stabilitätsverlust, Mimik Werte" value="${esc(lastResearch?.q || "")}">
+        <select id="r-sys" aria-label="Regelsystem">${Object.entries(SYSTEMS).map(([k, v]) => `<option value="${k}" ${k === sys ? "selected" : ""}>${v.name}</option>`).join("")}</select></div>
+      <div class="zeile"><button id="r-ki" class="or-haupt">✨ KI recherchiert</button>
+        <span class="klein">${usesClaude() ? "Claude sucht im Netz, liest nach und fasst mit Quellen zusammen (je Suche ca. 0,01 $ plus Antwort)." : "Braucht Claude als KI-Anbieter – die Direktsuche unten geht immer."}</span></div>
+      <div id="r-erg"></div>
+    </section>
+    <section class="karte">
+      <h3>Direkt suchen <small class="klein">– öffnet einen neuen Tab, kostenlos</small></h3>
+      <div id="r-links" class="r-links"></div>
+    </section>
+    <section class="karte">
+      <h3>Offizielle und freie Regelquellen</h3>
+      <div id="r-quellen"></div>
+      <p class="klein">Ein gekauftes oder kostenloses Regelwerk als PDF? In der <a href="#bibliothek">Bibliothek</a> laden – dann zitiert der Assistent daraus mit Seitenzahl.</p>
+    </section>`;
+  const q = () => $("#r-q").value.trim();
+  const full = () => [q(), SYSTEMS[sys].q].filter(Boolean).join(" ");
+  const links = () => {
+    const s = SYSTEMS[sys];
+    const all = [...ENGINES.map(([n, f]) => [n, f(full())]),
+      ...(s.sites.length ? [[`Nur ${s.name}-Seiten`, `https://www.google.com/search?q=${encodeURIComponent(q() + " " + s.sites.map((x) => "site:" + x).join(" OR "))}`]] : [])];
+    $("#r-links").innerHTML = q()
+      ? all.map(([n, u]) => `<a class="knopf zweit" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")
+      : '<p class="klein">Suchbegriff oben eingeben – dann erscheinen hier die Knöpfe.</p>';
+    const groups = sys === "alle" ? Object.entries(SYSTEMS).filter(([k]) => k !== "alle") : [[sys, s]];
+    $("#r-quellen").innerHTML = groups.map(([, g]) => `<div class="r-gruppe"><b>${esc(g.name)}</b>${g.links.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>`).join("");
+  };
+  links();
+  $("#r-q").addEventListener("input", links);
+  $("#r-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#r-ki").click(); });
+  $("#r-sys").onchange = (e) => { sys = e.target.value; state.settings.researchSystem = sys; save(); links(); };
+
+  const show = (r) => {
+    $("#r-erg").innerHTML = `
+      <div class="r-ergebnis">
+        <div class="md">${md(r.text)}</div>
+        ${r.sources.length ? `<h4>Quellen</h4><ol class="r-quellenliste">${r.sources.slice(0, 12).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a> <small>${esc(new URL(x.url).hostname.replace(/^www\./, ""))}${x.cited ? " · zitiert" : ""}</small></li>`).join("")}</ol>` : ""}
+        <div class="v-platz"></div>
+        <div class="zeile"><button class="mini" id="r-notiz">📝 In die Notizen der Kampagne</button><button class="mini" id="r-kopie">⧉ Kopieren</button>
+          <span class="klein">${r.searches} ${r.searches === 1 ? "Suche" : "Suchen"}</span></div>
+      </div>`;
+    if (r.items?.length) showProposals($(".v-platz", main), r.items, { st: r.pstate, store: (v) => (r.pstate = v) });
+    const asText = () => `${r.text}\n\nQuellen:\n${r.sources.slice(0, 12).map((x) => `- ${x.title}: ${x.url}`).join("\n")}`;
+    $("#r-notiz").onclick = () => { const c = state.campaign; c.notes = `${c.notes ? c.notes + "\n\n" : ""}🔎 ${r.q}\n${asText()}`; save(); toast(`In die Notizen von „${c.name}“ übernommen.`); };
+    $("#r-kopie").onclick = () => { navigator.clipboard.writeText(asText()); toast("Kopiert."); };
+  };
+  if (lastResearch) show(lastResearch);
+
+  $("#r-ki").onclick = async (ev) => {
+    if (!q()) return toast("Bitte erst einen Suchbegriff eingeben.", "warn");
+    if (needKey()) return;
+    const btn = ev.currentTarget; btn.disabled = true; btn.innerHTML = '<span class="or-kugel"></span> Sucht im Netz …';
+    $("#r-erg").innerHTML = '<div class="r-ergebnis"><div class="md"><p class="denkt">Sucht und liest …</p></div></div>';
+    const out = $("#r-erg .md");
+    let live = "";
+    try {
+      const r = await research({
+        system: systemPrompt(memoryContext(3000) + "\n\n" + PROPOSE),
+        prompt: `Recherchiere online für die Spielleitung: ${q()}${sys !== "alle" ? `\nRegelsystem: ${SYSTEMS[sys].name}` : ""}
+- Bevorzuge offizielle Quellen (Verlage, SRD, offizielle Regel-Wikis). Kennzeichne Inoffizielles (Foren, Homebrew, Fan-Wikis) als solches und weise auf Widersprüche oder Editionsunterschiede hin.
+- Antworte knapp und am Spieltisch verwendbar: Regeltext in eigenen Worten, Werte, Schwierigkeiten, Seitenangaben, wenn die Quelle sie nennt.
+- Verlinke keine Raubkopien oder illegalen Downloads.`,
+        onText: (t) => { live += t; out.innerHTML = md(hideBlock(live)); },
+      });
+      const { clean, items } = Camp.parseProposals(r.text);
+      lastResearch = { ...r, text: clean, items, pstate: null, q: q() };
+      if (location.hash === "#recherche") show(lastResearch); else toast("🔎 Recherche fertig – Ergebnis unter „Recherche“.");
+    } catch (e) { $("#r-erg").innerHTML = `<p class="fehler">${esc(errMsg(e))}</p>`; }
+    if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = "✨ KI recherchiert"; }
+  };
+}
+
+// ======================================================================
 // Ansicht: Übersetzen
 // ======================================================================
 let translateAbort = null;
@@ -1658,11 +1787,18 @@ function viewEinstellungen(main) {
       <h2>Daten</h2>
       <p class="klein">Alles liegt lokal im Browser (IndexedDB). Sichere regelmäßig per Export, z. B. vor dem Löschen der Browserdaten oder um auf ein anderes Gerät umzuziehen.</p>
       <div class="zeile">
-        <button id="s-export" class="zweit">⬇ Kampagne exportieren</button>
+        <button id="s-export" class="zweit">⬇ Sicherung (ohne Bücher)</button>
         <button id="s-export-voll" class="zweit">⬇ Alles inkl. Bücher</button>
         <label class="datei zweit">⬆ Importieren<input type="file" id="s-import" accept=".json"></label>
-        <button id="s-reset" class="gefahr">Alles löschen</button>
       </div>
+      <p class="klein">Einzelne Kampagnen sicherst und löschst du auf der Seite <a href="#start">Kampagnen</a> unter „✎ Bearbeiten“.</p>
+    </section>
+    <section class="karte reset-karte">
+      <h2>🧨 Komplett zurücksetzen</h2>
+      <p>Löscht <b>alles auf diesem Gerät</b>: alle Kampagnen, die Bücher der Bibliothek, Charaktere, eigene Sounds, Glossare, Einstellungen, API-Schlüssel und den Kostenzähler. Danach startet Meisterschirm wie beim ersten Öffnen.</p>
+      <p class="klein">Nicht betroffen: andere Geräte und dein Guthaben bei Anthropic.</p>
+      <label class="klein"><input type="checkbox" id="s-reset-sich" checked> Vorher eine Sicherung herunterladen (alle Kampagnen, ohne Bücher und Schlüssel)</label>
+      <button id="s-reset" class="gefahr">🧨 Alles zurücksetzen</button>
     </section>
     <section class="karte klein">
       <h2>Über Meisterschirm</h2>
@@ -1761,9 +1897,17 @@ function viewEinstellungen(main) {
       toast("Import erfolgreich."); location.reload();
     } catch (err) { toast(errMsg(err), "fehler"); }
   };
-  $("#s-reset").onclick = async () => {
-    if (!confirm("Wirklich ALLE Daten (alle Kampagnen, Bücher, Charaktere) löschen?")) return;
-    await chunks.clear(); await Camp.clearAll(); await replaceState(defaultState()); location.reload();
+  $("#s-reset").onclick = () => {
+    const d = dialog(`<h3>🧨 Wirklich alles löschen?</h3>
+      <p>Das lässt sich nicht rückgängig machen${$("#s-reset-sich").checked ? " – die Sicherung wird vorher heruntergeladen" : ""}.</p>
+      <label>Zur Bestätigung <b>LÖSCHEN</b> eintippen <input id="d-wort" autocomplete="off"></label>`, async () => {
+      if ($("#d-wort").value.trim().toUpperCase() !== "LÖSCHEN") return toast("Nicht zurückgesetzt – Bestätigungswort fehlte.", "warn");
+      if ($("#s-reset-sich").checked) { await exportData(false); await new Promise((r) => setTimeout(r, 600)); }
+      Sound.stopAll();
+      await wipeAll();
+      location.replace(location.pathname + "#start"); location.reload();
+    }, "Endgültig löschen");
+    d.querySelector("button[value=ok]").classList.add("gefahr");
   };
 }
 
