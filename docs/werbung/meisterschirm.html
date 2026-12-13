@@ -42,7 +42,7 @@ h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clam
 .feat b{display:block;font-weight:600;font-size:16px;color:var(--ink)}
 .feat span{display:block;font-size:14px;line-height:1.45;color:var(--soft)}
 .feat b .beta{display:inline-block;font-size:12px;line-height:1.5;font-weight:600;color:var(--brass);border:1px solid var(--line);border-radius:99px;padding:0 8px;margin-left:8px;vertical-align:2px}
-.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:clamp(40px,5vw,64px)}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:clamp(40px,5vw,64px)}
 .stat{padding:22px 10px 20px;text-align:left;border-left:1px solid var(--hair)}
 .stat:first-child{border-left:0;padding-left:0}
 .stat b{display:block;font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(42px,4.6vw,60px);line-height:1;color:var(--brass2)}
@@ -62,7 +62,7 @@ h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clam
 .orb{width:64px;height:64px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff 0 5%,#f3dfae 14%,#c9a55c 46%,#4a3a17 100%);box-shadow:0 0 30px rgba(230,201,138,.4)}
 .or-intro h2{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(32px,3.2vw,42px);line-height:1;margin:0 0 6px;color:var(--brass2)}
 .or-intro p{margin:0;color:var(--soft);font-size:15px}
-.orsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.orsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}
 .orsteps li{position:relative;padding:28px 12px 0 0}
 .orsteps li::before{content:"";position:absolute;left:0;top:0;width:13px;height:13px;border-radius:50%;border:2px solid var(--brass);background:var(--bg)}
 .orsteps li::after{content:"";position:absolute;left:17px;right:4px;top:7px;height:1px;background:var(--line)}
@@ -93,13 +93,14 @@ h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clam
   <div class="screen" id="screen"></div>
 
   <div class="orakel">
-    <div class="or-intro"><div class="orb" aria-hidden="true"></div><div><h2>Das Orakel</h2><p>Aus deinem Regelwerk wird eine ganze Kampagne – vom One-Shot bis zum Epos. Du entscheidest bei jedem Schritt, das Orakel schreibt.</p></div></div>
+    <div class="or-intro"><div class="orb" aria-hidden="true"></div><div><h2>Das Orakel</h2><p>Aus deinem Regelwerk wird eine ganze Kampagne – vom One-Shot bis zum Epos. Du entscheidest bei jedem Schritt, das Orakel schreibt – bis zum spielfertigen Skript.</p></div></div>
     <ol class="orsteps">
       <li><b>Session Zero</b><span>Länge, Gruppe, Tabus</span></li>
       <li><b>Grundstimmung</b><span>Fünf Stile passend zum System, mischbar</span></li>
       <li><b>Idee</b><span>Drei Entwürfe zur Wahl</span></li>
       <li><b>Kampagnenbibel</b><span>Geheimnis, Gegenspieler, Zeitleiste</span></li>
       <li><b>Sitzungsplan</b><span>Szenen, Hinweise, Begegnungen aus dem Buch</span></li>
+      <li><b>Ausarbeitung</b><span>Vorlesetexte, Proben, Handouts, Kampagnenbuch</span></li>
     </ol>
   </div>
 
@@ -110,8 +111,8 @@ h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clam
   <div class="prin">
     <div>
       <h3>Deine Daten bleiben bei dir</h3>
-      <p>Kampagne, Bücher und Charaktere liegen nur in deinem Browser. Sichern und umziehen per Export.</p>
-      <ul><li>Regelwerke durchsuchen <em>lokal</em></li><li>Spieler sehen nur Freigegebenes <em>Spoiler-Schutz</em></li></ul>
+      <p>Kampagnen, Bücher und Charaktere liegen nur in deinem Browser. Sichern, umziehen, komplett löschen – je ein Knopf.</p>
+      <ul><li>Die KI fragt, bevor sie etwas einträgt <em>du entscheidest</em></li><li>Spieler sehen nur Freigegebenes <em>Spoiler-Schutz</em></li></ul>
     </div>
     <div>
       <h3>Mit Claude oder kostenlos</h3>
@@ -157,15 +158,15 @@ const I = {
 };
 const WINGS = [
   { cls: "l", t: "Vorbereiten", s: "Bevor die Würfel rollen", f: [
-    ["book", "Bibliothek", "Regelwerke und Abenteuer als PDF laden, durchsuchen, mit Seitenzitat befragen"],
+    ["memory", "Kampagnen", "Beliebig viele, jede mit Welt, Sitzungen, Spielern und Material – ▶ Weiterspielen"],
+    ["book", "Bibliothek & Recherche", "Regelwerke laden, übersetzen, mit Seitenzitat befragen – oder online recherchieren, mit Quellen"],
     ["map", "Karten", "Welt, Insel, Region, Stadt, Dungeon, Battlemap – fünf Stile, von der KI beschriftet"],
     ["shield", "Charaktere", "Bogen aus dem Regelwerk ableiten, aus einem Konzept erzeugen, drucken"],
-    ["globe", "Übersetzen & Glossar", "Ganze Bücher seitenweise, mit festen Begriffen pro Regelsystem"],
   ]},
   { cls: "m", t: "Leiten", s: "Mitten in der Sitzung", f: [
-    ["quill", "SL-Assistent", "Regelfragen und Ideen; neun Schnell-Generatoren von NSC bis Wendung"],
+    ["quill", "SL-Assistent", "Regelfragen und Ideen, neun Generatoren – fragt, was in die Kampagne soll"],
     ["die", "Würfel & Kampf", "Freie Würfelnotation, Initiative mit LP und Zuständen, Gegner per Klick"],
-    ["memory", "Gedächtnis & Sitzungslog", "NSCs, Orte, offene Fäden; „Was bisher geschah“ auf Knopfdruck"],
+    ["globe", "Sitzungen & Log", "Vorlesetexte am Tisch, Log mitschreiben, beenden – „Was bisher geschah“ entsteht von selbst"],
     ["mask", "KI-Spielleitung", "Leitet eine Szene, fordert Würfe an, schreibt ins Log", true],
   ]},
   { cls: "r", t: "Verzaubern", s: "Was die Spieler erleben", f: [
@@ -176,7 +177,7 @@ const WINGS = [
   ]},
 ];
 document.getElementById("screen").innerHTML = WINGS.map((w) => `<div class="wing ${w.cls}"><h2>${esc(w.t)}</h2><p class="sub">${esc(w.s)}</p>${w.f.map(([ic, n, d, beta]) => `<div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true">${I[ic]}</svg><div><b>${esc(n)}${beta ? '<span class="beta">Beta</span>' : ""}</b><span>${esc(d)}</span></div></div>`).join("")}</div>`).join("");
-const STATS = [["9", "Schnell-Generatoren"], ["6", "Kartenarten in 5 Stilen"], ["6", "Handout-Arten"], ["9", "Klang-Szenen, 21 Effekte"], ["3", "KI-Anbieter, zwei davon gratis"]];
+const STATS = [["9", "Schnell-Generatoren"], ["6", "Kartenarten in 5 Stilen"], ["6", "Handout-Arten"], ["9", "Klang-Szenen, 21 Effekte"], ["∞", "Kampagnen, jede für sich"], ["3", "KI-Anbieter, zwei davon gratis"]];
 document.getElementById("stats").innerHTML = STATS.map(([n, t]) => `<div class="stat"><b>${esc(n)}</b><span>${esc(t)}</span></div>`).join("");
 }
 </script>
