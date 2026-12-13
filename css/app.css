@@ -378,9 +378,17 @@ button.klang.szene { background: var(--flaeche2); }
 
 /* Kosten */
 .leiste h1 { flex: 1; }
-.kosten { font-size: .85rem; color: var(--leiste-text); text-decoration: none; padding: 4px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,.18); white-space: nowrap; }
-.kosten:hover { background: rgba(255,255,255,.08); }
-.kosten.knapp, .stat.knapp { background: var(--rot); color: #fff; border-color: var(--rot); }
+.stat.knapp { background: var(--rot); color: #fff; border-color: var(--rot); }
 .kosten-zahlen { gap: 8px; }
 @media (max-width: 900px) { .marke { flex: 1; } }
-@media (max-width: 420px) { .kosten { font-size: .75rem; padding: 3px 6px; } }
+
+/* Kopfleiste: Name darf nie unter den Design-Umschalter laufen */
+.marke { min-width: 0; }
+.marke img { flex: none; }
+.marke-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.design-wahl { flex: none; }
+@media (max-width: 480px) {
+  .design-wahl { max-width: 118px; font-size: .8rem; padding: 4px 4px; }
+  :root[data-theme="scifi"] .marke { letter-spacing: 0; font-size: .92rem; }
+  :root[data-theme="lovecraft"] .marke { letter-spacing: 0; }
+}

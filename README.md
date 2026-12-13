@@ -35,8 +35,7 @@ Offline nutzbar (außer den KI-Funktionen) und als App installierbar (PWA).
 
 Modell: Standard ist Claude Opus 5.5. Für große Übersetzungen ist Sonnet 5.5 oder Haiku 5.5 deutlich günstiger (Einstellungen).
 
-**Kosten im Blick:** Die App zählt mit, was jede KI-Antwort kostet (nach Tokens und Preisliste), und zeigt die Kosten der Sitzung
-oben in der Kopfleiste. Unter **Einstellungen → Kosten & Guthaben** stehen Tag, Monat, Gesamt und eine Aufstellung pro Modell.
+**Kosten im Blick:** Die App zählt mit, was jede KI-Antwort kostet (nach Tokens und Preisliste), Unter **Einstellungen → Kosten & Guthaben** stehen Sitzung, Tag, Monat, Gesamt und eine Aufstellung pro Modell.
 Den Kontostand kann die API nicht abfragen: Trag nach dem Aufladen den Stand aus der Console ein, dann zeigt die App das
 geschätzte Restguthaben und warnt, wenn es knapp wird. „Guthaben aufladen ↗“ öffnet die Abrechnung in der Console.
 

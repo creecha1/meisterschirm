@@ -56,7 +56,8 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     die Naht auch dann sauber, wenn ein MP3-Decoder Stille am Anfang einfügt. Naht rechnerisch und im Browser geprüft.
 13. **Kostenzähler & Guthaben** (`js/costs.js`). Jede Antwort wird über `usage` und eine Preisliste abgerechnet
     (Preis des Modells, das tatsächlich geantwortet hat – wichtig beim serverseitigen Ersatzmodell; Haiku-Langprompt-Tarif,
-    Cache-Lesen). Anzeige in der Kopfleiste und unter Einstellungen. **Grenze der API:** Kontostand abfragen und Geld aufladen
+    Cache-Lesen). Anzeige nur unter Einstellungen (in der Kopfleiste überlappte sie den Namen), bei knappem Guthaben ein kurzer Hinweis.
+    Kopfleiste: Der Name läuft nie mehr unter den Design-Umschalter (gekürzt mit „…“ statt überdeckt), geprüft 320–1280 px in allen Designs. **Grenze der API:** Kontostand abfragen und Geld aufladen
     geht nicht per API, nur in der Console. Daher: Nutzer trägt Kontostand ein, App zieht ab (Schätzung), Warnung unter
     einer Grenze, Knopf zur Abrechnungsseite. Preisliste muss bei Preisänderungen in `js/costs.js` angepasst werden.
 
