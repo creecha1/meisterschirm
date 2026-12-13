@@ -1,7 +1,7 @@
 import { state, loadState, save, uid, replaceState, chunks, defaultState, kv, wipeAll } from "./store.js";
 import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
 import * as Compat from "./compat.js";
-import { viewOrakel, prepSection, bindPrep, box as OracleBox } from "./oracle.js";
+import { viewOrakel, prepSection, bindPrep, box as OracleBox, speak as speakText } from "./oracle.js";
 import * as Camp from "./campaigns.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
@@ -640,6 +640,7 @@ function viewAssistent(main) {
     if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
     if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
     if (b.dataset.act === "kampf") chatToCombat(m.content, b);
+    if (b.dataset.act === "live") { const nr = addLiveText(m.content); toast(`Liegt in Sitzung ${nr} im Live-Modus bereit.`); }
     if (b.dataset.act === "zeigen") shareScene({ kind: "text", text: m.content }, "Text");
   });
 }
@@ -649,7 +650,7 @@ function bubble(m, i) {
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
-    <div class="aktionen"><details class="mehr"><summary class="mini">Übernehmen ▾</summary><div class="mehr-menue"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne">In die Welt</button><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button></div></details><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
+    <div class="aktionen"><details class="mehr"><summary class="mini">Übernehmen ▾</summary><div class="mehr-menue"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne">In die Welt</button><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button><button class="mini" data-act="live" data-i="${i}" title="Liegt in der nächsten Sitzung im Live-Modus zum Vorlesen bereit">In den Live-Modus (Vorlesetext)</button></div></details><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
 }
 
 // ======================================================================
@@ -1364,7 +1365,17 @@ JSON: {"start": "starker Einstieg, 1–2 Sätze, sofort Handlung", "szenen": ["3
 // ======================================================================
 // Ansicht: Live-Modus – der eigentliche Meisterschirm während der Sitzung
 // ======================================================================
-let liveHelp = ""; // letzte „Ich hänge fest“-Antwort (bleibt beim Wechsel erhalten)
+let liveHelp = ""; // letzte Antwort im Live-Modus („Ich hänge fest“ oder Frage an den Assistenten)
+/** Markdown grob in Vorlesetext verwandeln (ohne Sternchen, Rauten, Listenzeichen). */
+const plain = (t) => String(t || "").replace(/^#+\s*/gm, "").replace(/\*\*?([^*]+)\*\*?/g, "$1").replace(/^\s*[-*]\s+/gm, "– ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim();
+/** Text für die laufende bzw. nächste Sitzung zum Vorlesen ablegen. Gibt die Sitzungsnummer zurück. */
+function addLiveText(text, nr = state.campaign.current || Camp.nextSession()) {
+  const all = (state.campaign.liveTexts ||= {});
+  const first = String(text).match(/\*\*([^*]{2,60})\*\*/)?.[1] || String(text).split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 60) || "Text";
+  (all[nr] ||= []).push({ id: uid(), titel: first, text: plain(text) });
+  save();
+  return nr;
+}
 function viewLive(main) {
   const c = state.campaign, o = state.oracle;
   const nr = c.current || Camp.nextSession();
@@ -1377,6 +1388,7 @@ function viewLive(main) {
   const cb = state.combat;
   const nscs = c.entities.filter((e) => e.type === "nsc");
   const pp = p8(nr);
+  const texts = c.liveTexts?.[nr] || [];
   main.innerHTML = `
     <div class="live-kopf">
       <div><small>${running ? "Läuft" : "Als Nächstes"} · ${esc(c.name)}</small><h2>Sitzung ${nr}${s.titel ? `: ${esc(s.titel)}` : ""}</h2></div>
@@ -1395,10 +1407,12 @@ function viewLive(main) {
         ${sc?.dialoge?.length ? `<ul class="or-dialoge">${sc.dialoge.map((d) => `<li><b>${esc(d.name)}:</b> „${esc(String(d.zitat).replace(/^[„"]|[“"]$/g, ""))}“</li>`).join("")}</ul>` : ""}
         <div class="zeile">${sc?.klang?.musik || sc?.klang?.atmo?.length ? `<button class="zweit mini" data-klang="${nr}:${i}">Stimmung starten</button>` : ""}
           ${i === scenes.length - 1 && s.prep?.abschluss ? `<details class="or-szene"><summary>Schlusstext</summary>${OracleBox(s.prep.abschluss)}</details>` : ""}</div>
+        ${texts.length ? `<div class="live-texte"><h4>Vorbereitete Texte</h4>${texts.map((t, k) => `<details class="or-szene" ${k === 0 ? "open" : ""}><summary>${esc(t.titel)}<button class="mini zweit lv-text-weg" data-text-weg="${t.id}" title="Entfernen">✕</button></summary>${OracleBox(t.text)}</details>`).join("")}</div>` : ""}
         <div class="live-hilfe">
-          <button id="lv-fest" class="or-haupt">Ich hänge fest</button>
-          <input id="lv-lage" placeholder="Optional: Was ist gerade los? z. B. „Die Gruppe will den Baron bestechen“">
+          <div class="zeile"><button id="lv-fest" class="or-haupt">Ich hänge fest</button><span class="klein">oder frag den Assistenten:</span></div>
+          <div class="eingabe"><textarea id="lv-frage" rows="2" placeholder="Regelfrage, Lage oder Wunsch – z. B. „Wie funktioniert Ringen?“, „Die Gruppe will den Baron bestechen“, „Beschreibe die Taverne zum Vorlesen“"></textarea><button id="lv-fragen">Fragen</button></div>
           <div id="lv-hilfe" class="md">${liveHelp ? md(liveHelp) : ""}</div>
+          <div class="zeile" id="lv-hilfe-knoepfe" ${liveHelp ? "" : "hidden"}><button class="mini" id="lv-vorlesen">Vorlesen</button><button class="mini" id="lv-zeigen">Zeigen</button><button class="mini" id="lv-ablegen">Als Vorlesetext ablegen</button><button class="mini" id="lv-zumlog">Ins Log</button></div>
         </div>
       </section>
       <aside class="live-seite">
@@ -1439,6 +1453,27 @@ function viewLive(main) {
   $$("[data-wurf]", main).forEach((b) => (b.onclick = () => wurf(b.dataset.wurf)));
   $("#lv-wurf").addEventListener("keydown", (e) => e.key === "Enter" && wurf(e.target.value));
   $("#lv-zug")?.addEventListener("click", () => { cb.turn++; if (cb.turn >= cb.list.length) { cb.turn = 0; cb.round++; } save(); shareInitiativeIfShown(); re(); });
+  $$("[data-text-weg]", main).forEach((b) => (b.onclick = (e) => { e.preventDefault(); c.liveTexts[nr] = texts.filter((t) => t.id !== b.dataset.textWeg); save(); re(); }));
+  const showHelpButtons = () => { $("#lv-hilfe-knoepfe").hidden = !liveHelp; };
+  $("#lv-vorlesen").onclick = () => speakText(plain(liveHelp));
+  $("#lv-zeigen").onclick = () => shareScene({ kind: "text", text: plain(liveHelp) }, "Text");
+  $("#lv-ablegen").onclick = () => { addLiveText(liveHelp, nr); re(); };
+  $("#lv-zumlog").onclick = () => { if (!running) Camp.startSession(nr); state.log.push({ id: uid(), session: nr, text: plain(liveHelp).slice(0, 2000), ts: Date.now() }); save(); re(); };
+  const ask = async () => {
+    const q = $("#lv-frage").value.trim(); if (!q || needKey()) return;
+    const btn = $("#lv-fragen"); btn.disabled = true;
+    const lage = sc ? `AKTUELLE SZENE im Live-Spiel: ${sc.titel}. ${sc.sl_info || sc.beschreibung || ""}` : "";
+    try {
+      const { system } = await buildSystem({ query: q, useLib: true, useMem: true, extra: `Die Spielleitung leitet gerade live (Sitzung ${nr}). Antworte kurz und sofort nutzbar. Texte zum Vorlesen in der zweiten Person Plural, ohne Geheimnisse.\n${lage}` });
+      state.chat.push({ role: "user", content: q });
+      liveHelp = await streamInto($("#lv-hilfe"), { system, messages: state.chat.slice(-10).map((m) => ({ role: m.role, content: m.content })), effort: "low", maxTokens: 3000 });
+      state.chat.push({ role: "assistant", content: liveHelp }); save();
+      $("#lv-frage").value = ""; showHelpButtons();
+    } catch { state.chat.pop(); }
+    btn.disabled = false;
+  };
+  $("#lv-fragen").onclick = ask;
+  $("#lv-frage").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
   $("#lv-fest").onclick = async (ev) => {
     if (needKey()) return;
     const btn = ev.currentTarget; btn.disabled = true;
@@ -1452,14 +1487,14 @@ function viewLive(main) {
         maxTokens: 2000,
         messages: [{ role: "user", content: `Ich leite gerade live und hänge fest. Gib mir SOFORT nutzbare Hilfe, kurz, keine Einleitung.
 SZENE: ${sc ? `${sc.titel}. ${sc.sl_info || sc.beschreibung || ""}` : "keine vorbereitete Szene"}
-${$("#lv-lage").value.trim() ? `LAGE: ${$("#lv-lage").value.trim()}\n` : ""}${recent ? `ZULETZT PASSIERT:\n${recent}\n` : ""}${faeden ? `OFFENE FÄDEN:\n${faeden}\n` : ""}${offen ? `NOCH NICHT AUFGEDECKTE GEHEIMNISSE (nur SL):\n${offen}\n` : ""}
+${$("#lv-frage").value.trim() ? `LAGE: ${$("#lv-frage").value.trim()}\n` : ""}${recent ? `ZULETZT PASSIERT:\n${recent}\n` : ""}${faeden ? `OFFENE FÄDEN:\n${faeden}\n` : ""}${offen ? `NOCH NICHT AUFGEDECKTE GEHEIMNISSE (nur SL):\n${offen}\n` : ""}
 Antworte genau so:
 **Drei Wege, wie es jetzt weitergeht** – je 1–2 Sätze, einer davon bringt einen offenen Faden oder ein Geheimnis ins Spiel.
 **Ein Satz zum Vorlesen**, falls niemand etwas tut.
 **Ein Name** für eine spontane Figur, mit einer Eigenheit.` }],
       });
     } catch {}
-    btn.disabled = false;
+    btn.disabled = false; showHelpButtons();
   };
 }
 

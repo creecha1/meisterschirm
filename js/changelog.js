@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.2";
+export const VERSION = "1.3";
 export const CHANGELOG = [
+  { v: "1.3", d: "Dezember 2026", t: "Assistent im Live-Modus", p: [
+    "Im Live-Modus direkt den Assistenten fragen – Regeln, Lage, Beschreibungen – mit Vorlesen, Zeigen, Ins Log",
+    "Texte aus dem Assistenten mit „Übernehmen → In den Live-Modus“ für die nächste Sitzung bereitlegen",
+    "Im Live-Modus unter „Vorbereitete Texte“ zum Vorlesen, einzeln entfernbar" ] },
   { v: "1.2", d: "Dezember 2026", t: "Vorbereitung in 8 Schritten", p: [
     "Je Sitzung schlanke Vorbereitung nach dem „Lazy Dungeon Master“: starker Einstieg, Szenen, 10 Geheimnisse & Hinweise, Orte, NSCs, Gegner, Belohnungen",
     "Die KI füllt auf Wunsch die leeren Felder – Eigenes bleibt",

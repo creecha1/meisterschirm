@@ -158,6 +158,10 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     oder Ergänzung zum Orakel: je Sitzung in „Sitzungen“ aufklappbar (`campaign.prep8[nr]`), KI füllt nur leere Felder.
     Live-Modus zeigt Einstieg, Szenen, Orte/NSCs/Gegner/Belohnungen und Geheimnisse zum Abhaken („Aufgedeckt: …“ ins Log);
     „Ich hänge fest“ bekommt die offenen Geheimnisse.
+27. **Assistent im Live-Modus (1.3)** (Wunsch: am Tisch alles auf einer Seite, auch die vorbereiteten Texte).
+    Fragefeld im Live-Modus (Bibliothek + Gedächtnis + aktuelle Szene, effort low, landet auch im Chatverlauf), Knöpfe
+    Vorlesen/Zeigen/Als Vorlesetext ablegen/Ins Log. Neues Ziel unter Assistenten-Antworten „In den Live-Modus“:
+    `campaign.liveTexts[nr]` für die laufende bzw. nächste Sitzung, Markdown wird zu Vorlesetext geglättet.
 
 ## Offene Hindernisse
 
