@@ -2,6 +2,9 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.6 – Dezember 2026: Datengröße
+- Einstellungen → Daten zeigt, wie viel Platz Kampagnen, Bücher und Sounds im Browser belegen – und wie groß die Sicherungen werden
+
 ## 1.5 – Dezember 2026: Vorbereiten und Spielen
 - Kampagnen → Sitzungen ist die Werkbank: Vorlesetexte bearbeiten, ordnen, erzeugen; „Mit KI ausarbeiten“ direkt an der Sitzung; Hinweis „spielbereit“
 - Live-Modus: Kampagne und Sitzung oben wählen, großes Start/Stop mit Uhr
