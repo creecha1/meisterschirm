@@ -173,6 +173,14 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Abschlusskarte mit Zusammenfassung und Welt-Vorschlägen (ohne KI: eigenes Textfeld), danach ist die nächste Sitzung
     gewählt. „Vorlesen“ beginnt mit „Was bisher geschah“ aus der letzten Zusammenfassung. Ab 1100 px zwei Spalten
     (Vorlesen links, Nachschlagen/Kampagne rechts). Kopfleiste zeigt am Handy den Seitentitel statt des Schriftzugs.
+30. **Datengröße (1.6)** in Einstellungen → Daten (Aufstellung, Größe der Sicherungen, `navigator.storage.estimate`).
+31. **Werkzeuge am Tisch (1.7).** Werkzeugleiste im Live-Modus (Würfel, Kampf, Klang, Zeigen, Spieler); jedes öffnet eine
+    Schublade (`#lv-panel`, fest am rechten Rand, am Handy als Blatt von unten), immer nur eine, bleibt beim Neuzeichnen
+    offen, schließt beim Verlassen. Echte Pop-up-Fenster bewusst verworfen: Pop-up-Blocker, auf Tablet/Handy nicht
+    nutzbar, Fenster verschwinden hinter dem Hauptfenster; ein zweites Fenster lohnt nur für die Spieleransicht.
+32. **Menü: Vorbereiten und Spielen (1.8).** Großer Knopf „Spielen“ (`playButton()`, zeigt nächste/laufende Sitzung),
+    Ordner „Vorbereiten“ (standardmäßig offen), „Tisch-Extras“ (Kampf, Spieleransicht, KI-Spielleitung), „Werkzeuge“.
+    Assistent heißt „Ideen & Fragen“. Symbolreihe auf der Kampagnen-Übersicht entfernt. Einsteiger: Spielen + 6 Punkte.
 
 ## Offene Hindernisse
 
