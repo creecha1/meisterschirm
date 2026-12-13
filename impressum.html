@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Meisterschirm – Impressum & Datenschutz</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("ms-design") || "fantasy"; } catch (e) {}</script>
+</head>
+<body class="spieler">
+  <header class="leiste">
+    <a href="./" class="marke"><img src="icon.svg" alt="" width="28" height="28"> <span class="marke-text">Meisterschirm</span></a>
+    <a href="./" class="sp-status" style="color:inherit">← zur App</a>
+  </header>
+  <main id="sp-inhalt">
+    <article class="karte impressum">
+      <h2>Impressum</h2>
+      <h3>Ersteller</h3>
+      <p><b>Florian Nachtigal</b><br><span class="klein">Privates, nicht-kommerzielles Projekt</span></p>
+      <h3>Kontakt</h3>
+      <p>Über die <a href="https://github.com/creecha1/meisterschirm/issues" target="_blank" rel="noopener">Issues auf GitHub</a>.</p>
+
+      <h2>Datenschutz</h2>
+      <p>Kampagne, Bücher, Charaktere, Notizen und Einstellungen bleiben <b>nur auf deinem Gerät</b> (im Speicher des Browsers). Es gibt keinen eigenen Server, kein Konto und kein Tracking. Daten verlassen das Gerät nur in diesen Fällen:</p>
+      <ul>
+        <li><b>Auslieferung:</b> Die App liegt auf GitHub Pages. Dabei verarbeitet GitHub technisch bedingt Verbindungsdaten wie die IP-Adresse.</li>
+        <li><b>KI-Funktionen</b> (nur wenn du sie nutzt): Deine Frage, die dazu nötigen Auszüge aus deinen Büchern und dem Kampagnengedächtnis gehen direkt an den KI-Anbieter, den du in den Einstellungen gewählt hast – Anthropic (Claude), OpenRouter, Groq, deinen eigenen Ollama-Rechner oder einen eigenen Server. Dort gelten deren Datenschutzbestimmungen; manche kostenlose Anbieter speichern oder nutzen Eingaben. Dein API-Schlüssel bleibt im Browser und kommt nicht in den Export.</li>
+        <li><b>Spieleransicht</b> (nur wenn du sie startest): Für den Verbindungsaufbau zu anderen Geräten wird der PeerJS-Server (0.peerjs.com) und ein STUN-Server von Google benutzt; dabei werden IP-Adressen verarbeitet. Die Inhalte gehen verschlüsselt (WebRTC) direkt von Gerät zu Gerät oder, wenn das im Netzwerk nicht klappt, verschlüsselt über einen Weiterleitungsserver von PeerJS. Ein Fenster im selben Browser braucht keinen Server.</li>
+      </ul>
+      <p>Links zu anderen Seiten (z. B. zur Anthropic Console) öffnen deren Angebote; dort gelten deren Bestimmungen.</p>
+
+      <h2>Hinweise</h2>
+      <p>Meisterschirm steht mit keinem KI-Anbieter und keinem Verlag in Verbindung. Namen von Rollenspielsystemen und Anbietern gehören ihren Inhabern. Lade nur Bücher, die du besitzt, und nutze sie nur für deine eigene Runde.</p>
+      <p>KI-Antworten können falsch sein – im Zweifel gilt das Regelwerk. Nutzung auf eigene Verantwortung, ohne Gewähr.</p>
+      <h3>Verwendete Werke</h3>
+      <p class="klein">Musik: Kevin MacLeod (incompetech.com), CC BY 4.0 – „Master of the Feast“, „Thatched Villagers“, „Mystic Force“, „Crusade“, „Five Armies“, „Gathering Darkness“, „Lightless Dawn“, „Ice Flow“, „Space Fighter Loop“. Effekte und Atmosphären: CC0 von OpenGameArt.org (Kenney, artisticdude, rubberduck, pagdev, kresiek-the-furry). Bibliotheken: Anthropic SDK (MIT), pdf.js (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT). Details im <a href="https://github.com/creecha1/meisterschirm" target="_blank" rel="noopener">Quellcode</a>.</p>
+      <p class="klein">Version 0.6</p>
+    </article>
+  </main>
+</body>
+</html>

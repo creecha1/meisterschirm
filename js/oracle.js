@@ -1,0 +1,333 @@
+// 🔮 Das Orakel: arbeitet aus einem Regelwerk eine ganze Kampagne aus – in Stufen.
+// 1 Session Zero (Grundlage, Länge, Gruppe, Feinschliff) → 2 fünf Grundstimmungen → 3 drei Kampagnenideen
+// → 4 Kampagnenbibel → 5 Sitzungsplan. Ergebnisse gehen auf Wunsch ins Gedächtnis und in den Kampf.
+import { state, save, uid } from "./store.js";
+import { askJSON, systemPrompt, usesClaude } from "./ai.js";
+import { search, formatExcerpts, docText } from "./library.js";
+import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
+import * as Costs from "./costs.js";
+
+export const LENGTHS = {
+  oneshot: { name: "One-Shot", sub: "1 Sitzung", n: 1 },
+  kurz: { name: "Kurzkampagne", sub: "3–4 Sitzungen", n: 4 },
+  kampagne: { name: "Kampagne", sub: "6–10 Sitzungen", n: 8 },
+  epos: { name: "Epos", sub: "15+ Sitzungen", n: 15 },
+};
+const STEPS = ["Session Zero", "Grundstimmung", "Idee", "Kampagnenbibel", "Sitzungsplan"];
+
+function fresh() {
+  return {
+    step: 1,
+    setup: { rulebook: state.docs.find((d) => d.kind === "regelwerk")?.id || "", extra: [], length: "kurz", sessions: 4, players: 4, level: "Anfänger, Stufe 1", hours: 4, kampf: 50, erkundung: 50, sozial: 50, freiheit: 50, taboos: "" },
+    styles: [], style: null, mix: null, ratio: 70, concepts: [], concept: null, bible: null, sessions: [],
+  };
+}
+const O = () => (state.oracle ||= fresh());
+const docName = (id) => state.docs.find((d) => d.id === id)?.name || "";
+const same = (a, b) => !!a && !!b && (a.name ?? a.titel) === (b.name ?? b.titel); // nach Neuladen sind es neue Objekte
+const lvl = (v, a, b, c) => (v < 34 ? a : v > 66 ? c : b);
+
+// ---------- Kontext für die KI ----------
+function setupText(o) {
+  const s = o.setup;
+  const style = o.style ? `Grundstimmung: ${o.style.name}${o.mix ? ` (${o.ratio} %) gemischt mit ${o.mix.name} (${100 - o.ratio} %)` : ""}.` : "";
+  return `KAMPAGNEN-RAHMEN
+Regelwerk: ${docName(s.rulebook) || "keins geladen – generisches System, das klar sagen"}${s.extra.length ? `; weitere Bücher: ${s.extra.map(docName).join(", ")}` : ""}.
+Länge: ${s.sessions} Sitzung(en) à ca. ${s.hours} Stunden. Gruppe: ${s.players} Spieler, ${s.level}.
+Gewichtung: Kampf ${lvl(s.kampf, "wenig", "mittel", "viel")}, Erkundung ${lvl(s.erkundung, "wenig", "mittel", "viel")}, soziale Szenen ${lvl(s.sozial, "wenig", "mittel", "viel")}.
+Struktur: ${lvl(s.freiheit, "klarer roter Faden", "Mischung aus rotem Faden und Freiheit", "offene Welt/Sandbox mit Fraktionen, die eigenständig handeln")}.
+${s.taboos.trim() ? `TABUS (dürfen nicht vorkommen): ${s.taboos.trim()}` : ""}
+${style}`.trim();
+}
+
+async function bookContext(o, query, k = 8) {
+  const ids = [o.setup.rulebook, ...o.setup.extra].filter(Boolean);
+  return ids.length ? formatExcerpts(await search(query, { k, docIds: ids })) : "";
+}
+async function bookIntro(id) {
+  if (!id) return "";
+  const parts = await docText(id);
+  return `ANFANG DES REGELWERKS „${docName(id)}“ (zur Einschätzung von Genre und Welt):\n` + parts.slice(0, 12).map((c) => `[S. ${c.page}] ${c.text}`).join("\n").slice(0, 7000);
+}
+const sys = (extra) => systemPrompt(extra, { glossary: true }) + `
+
+DU BIST JETZT „DAS ORAKEL“: eine erfahrene Spielleitung und Kampagnenautorin. Du entwirfst spielbare Kampagnen, die genau zum Regelwerk passen.
+- Nutze Regeln, Kreaturen und Begriffe aus den Auszügen und nenne die Quelle als [Buch S. X]. Was du selbst erfindest, kennzeichne mit „(eigene Erfindung)“.
+- Hinweise nach der Drei-Hinweis-Regel: jede wichtige Erkenntnis ist auf mindestens drei Wegen erreichbar.
+- Schreibe auf Deutsch, konkret und sofort spielbar, ohne Floskeln. Halte die Tabus strikt ein.`;
+
+// ---------- Kostenschätzung ----------
+function requestsLeft(o) {
+  const batches = Math.ceil(o.setup.sessions / (usesClaude() ? 4 : 3));
+  return { styles: 1, concepts: 1, bible: 1, plan: batches };
+}
+function estimate(nRequests) {
+  if (!usesClaude()) return `${nRequests} Anfragen beim kostenlosen Anbieter (Tageslimit beachten)`;
+  const usd = nRequests * Costs.costOf(state.settings.model || "claude-opus-5-5", { input_tokens: 9000, output_tokens: 6000 });
+  return `${nRequests} KI-Anfragen, geschätzt ${Costs.usd(usd * 0.6)}–${Costs.usd(usd * 1.4)}`;
+}
+
+// ---------- Generieren ----------
+async function genStyles(o) {
+  const intro = await bookIntro(o.setup.rulebook);
+  const j = await askJSON({
+    system: sys(intro),
+    prompt: `${setupText(o)}
+
+Schlage genau 5 deutlich verschiedene Grundstimmungen für diese Kampagne vor, die zu GENRE und WELT dieses Regelwerks passen (z. B. Horror, Humor, Krimi, Heldenepos, Intrige – aber angepasst an das System; bei Cthulhu etwa kosmischer Horror, Pulp, Krimi der 1920er …).
+JSON-Array mit 5 Objekten: [{"name": "kurzer Name", "pitch": "2 Sätze, wie sich die Kampagne anfühlt", "kostprobe": "1–2 Sätze Vorlesetext genau in diesem Ton"}]`,
+  });
+  const list = (Array.isArray(j) ? j : j.stile || j.styles || []).filter((x) => x?.name).slice(0, 5);
+  if (list.length < 3) throw new Error("Das Orakel schwieg (zu wenige Stile). Bitte erneut befragen.");
+  o.styles = list; o.style = null; o.mix = null;
+}
+
+async function genConcepts(o) {
+  const ex = await bookContext(o, `${o.style.name} Setting Welt Abenteuer Hintergrund Gegner`);
+  const j = await askJSON({
+    system: sys(ex),
+    prompt: `${setupText(o)}
+
+Entwirf 3 deutlich verschiedene Kampagnenideen in dieser Grundstimmung.
+JSON-Array: [{"titel": string, "logline": "1 Satz", "aufhaenger": "wie die Helden hineingezogen werden", "gegenspieler": "wer und was er will", "besonderheit": "was diese Kampagne besonders macht"}]`,
+  });
+  const list = (Array.isArray(j) ? j : j.ideen || j.konzepte || []).filter((x) => x?.titel).slice(0, 3);
+  if (!list.length) throw new Error("Das Orakel schwieg (keine Ideen). Bitte erneut befragen.");
+  o.concepts = list; o.concept = null;
+}
+
+async function genBible(o) {
+  const c = o.concept;
+  const ex = await bookContext(o, `${c.titel} ${c.gegenspieler} ${c.besonderheit} Fraktionen Orte Kreaturen`, 10);
+  const j = await askJSON({
+    system: sys(ex),
+    prompt: `${setupText(o)}
+GEWÄHLTE IDEE: ${JSON.stringify(c)}
+
+Schreibe die KAMPAGNENBIBEL (nur für die Spielleitung, Geheimnisse ausdrücklich erwünscht).
+JSON-Objekt:
+{"titel": string, "praemisse": "3–4 Sätze", "geheimnis": "die Wahrheit hinter allem", "themen": [2–4 Themen],
+ "gegenspieler": {"name": string, "ziel": string, "plan": "wie er vorgeht", "zeitleiste": [{"wann": "z. B. Sitzung 2 / nach 1 Woche", "ereignis": "was passiert, wenn die Helden nichts tun"}] (4–6 Einträge)},
+ "fraktionen": [{"name": string, "ziel": string, "haltung": "zu den Helden"}] (2–4),
+ "orte": [{"name": string, "beschreibung": "2 Sätze"}] (4–8),
+ "nscs": [{"name": string, "rolle": string, "beschreibung": "Aussehen und Art in 1–2 Sätzen", "geheimnis": string}] (5–10),
+ "einstieg": "wie die erste Szene beginnt",
+ "finale": "mögliche Höhepunkte und Ausgänge"}`,
+  });
+  if (!j?.titel) throw new Error("Die Kampagnenbibel kam unvollständig zurück. Bitte erneut versuchen.");
+  o.bible = j; o.sessions = [];
+}
+
+async function genSessions(o, onProgress) {
+  const b = o.bible, n = o.setup.sessions, size = usesClaude() ? 4 : 3;
+  const compactBible = JSON.stringify({ titel: b.titel, praemisse: b.praemisse, geheimnis: b.geheimnis, gegenspieler: b.gegenspieler, fraktionen: b.fraktionen?.map((f) => f.name), orte: b.orte?.map((x) => x.name), nscs: b.nscs?.map((x) => `${x.name} (${x.rolle})`), einstieg: b.einstieg, finale: b.finale });
+  o.sessions = [];
+  for (let a = 1; a <= n; a += size) {
+    const z = Math.min(n, a + size - 1);
+    onProgress?.(`Sitzung ${a}${z > a ? `–${z}` : ""} von ${n} …`);
+    const ex = await bookContext(o, `${b.gegenspieler?.name || ""} ${b.orte?.slice(0, 3).map((x) => x.name).join(" ")} Kreatur Gegner Werte Kampf`, 10);
+    const before = o.sessions.map((s) => `Sitzung ${s.nr}: ${s.titel} – endet mit: ${s.cliffhanger}`).join("\n");
+    const j = await askJSON({
+      system: sys(ex),
+      prompt: `${setupText(o)}
+KAMPAGNENBIBEL: ${compactBible}
+${before ? `BISHER GEPLANT:\n${before}\n` : ""}
+Plane ${n === 1 ? "den One-Shot als eine Sitzung mit 5–7 Szenen" : `die Sitzungen ${a} bis ${z} von insgesamt ${n}`}. Der Spannungsbogen führt zum Finale in Sitzung ${n}. Begegnungen passend zu ${o.setup.players} Spielern (${o.setup.level}), Werte nach dem Regelwerk.
+JSON-Array, ein Objekt pro Sitzung:
+[{"nr": Zahl, "titel": string, "ziel": "was die Helden erreichen sollen",
+  "szenen": [{"titel": string, "art": "kampf"|"sozial"|"erkundung"|"raetsel", "beschreibung": "2–3 Sätze, was passiert und was die SL wissen muss"}] (3–5),
+  "hinweise": ["Hinweis → wohin er führt"] (2–4),
+  "begegnungen": [{"name": string, "anzahl": Zahl, "lp": Zahl, "rs": string, "iniBonus": Zahl, "werte": "kompakter Statblock mit Angriffen und Quelle [Buch S. X] oder (eigene Erfindung)"}] (0–3),
+  "belohnung": string, "cliffhanger": string}]`,
+    });
+    const list = (Array.isArray(j) ? j : j.sitzungen || []).filter((s) => s?.titel);
+    if (!list.length) throw new Error(`Sitzungen ${a}–${z} kamen leer zurück. Bitte „Weiter planen“ drücken.`);
+    list.forEach((s, i) => (s.nr = a + i));
+    o.sessions.push(...list); save();
+  }
+}
+
+// ---------- Übernehmen ----------
+function toMemory(o) {
+  const b = o.bible, ents = state.campaign.entities;
+  const add = (type, name, text) => {
+    if (!name) return 0;
+    const hit = ents.find((e) => e.type === type && e.name.toLowerCase() === String(name).toLowerCase());
+    if (hit) { hit.text = text; return 0; }
+    ents.push({ id: uid(), type, name: String(name), text }); return 1;
+  };
+  let n = 0;
+  n += add("notiz", `🔮 ${b.titel}`, `${b.praemisse}\n\nGeheimnis (nur SL): ${b.geheimnis}\n\nZeitleiste des Gegenspielers:\n${(b.gegenspieler?.zeitleiste || []).map((t) => `- ${t.wann}: ${t.ereignis}`).join("\n")}\n\nFinale: ${b.finale || ""}`);
+  if (b.gegenspieler) n += add("nsc", b.gegenspieler.name, `Gegenspieler. Ziel: ${b.gegenspieler.ziel}. Plan: ${b.gegenspieler.plan}`);
+  (b.nscs || []).forEach((x) => (n += add("nsc", x.name, `${x.rolle}. ${x.beschreibung} Geheimnis (nur SL): ${x.geheimnis}`)));
+  (b.orte || []).forEach((x) => (n += add("ort", x.name, x.beschreibung)));
+  (b.fraktionen || []).forEach((x) => (n += add("fraktion", x.name, `Ziel: ${x.ziel}. Haltung zu den Helden: ${x.haltung}`)));
+  save();
+  return n;
+}
+
+function toMarkdown(o) {
+  const b = o.bible;
+  let t = `# ${b.titel}\n\n*${o.style?.name || ""}${o.mix ? ` + ${o.mix.name}` : ""} · ${o.setup.sessions} Sitzung(en) · ${docName(o.setup.rulebook) || "ohne Regelwerk"}*\n\n## Prämisse\n${b.praemisse}\n\n## Das Geheimnis (nur SL)\n${b.geheimnis}\n\n## Gegenspieler: ${b.gegenspieler?.name}\n${b.gegenspieler?.ziel}\n\n${b.gegenspieler?.plan}\n\n`;
+  t += (b.gegenspieler?.zeitleiste || []).map((x) => `- **${x.wann}:** ${x.ereignis}`).join("\n") + "\n\n## Fraktionen\n" + (b.fraktionen || []).map((x) => `- **${x.name}** – ${x.ziel} (${x.haltung})`).join("\n");
+  t += "\n\n## Orte\n" + (b.orte || []).map((x) => `- **${x.name}** – ${x.beschreibung}`).join("\n");
+  t += "\n\n## NSCs\n" + (b.nscs || []).map((x) => `- **${x.name}** (${x.rolle}) – ${x.beschreibung} *Geheimnis: ${x.geheimnis}*`).join("\n");
+  t += `\n\n## Einstieg\n${b.einstieg}\n\n## Finale\n${b.finale}\n`;
+  for (const s of o.sessions) {
+    t += `\n---\n\n## Sitzung ${s.nr}: ${s.titel}\n**Ziel:** ${s.ziel}\n\n` + (s.szenen || []).map((x, i) => `${i + 1}. **${x.titel}** (${x.art}) – ${x.beschreibung}`).join("\n");
+    t += `\n\n**Hinweise**\n` + (s.hinweise || []).map((x) => `- ${x}`).join("\n");
+    if (s.begegnungen?.length) t += `\n\n**Begegnungen**\n` + s.begegnungen.map((x) => `- ${x.anzahl}× **${x.name}** (LP ${x.lp}, RS ${x.rs}, INI ${x.iniBonus}) – ${x.werte}`).join("\n");
+    t += `\n\n**Belohnung:** ${s.belohnung}\n\n**Cliffhanger:** ${s.cliffhanger}\n`;
+  }
+  return t;
+}
+
+// ---------- Ansicht ----------
+/** ctx: { addFoes(foes), needKey(), go(name) } aus app.js */
+export function viewOrakel(main, ctx) {
+  const o = O();
+  const reached = o.sessions.length ? 5 : o.bible ? 5 : o.concepts.length ? 3 : o.styles.length ? 2 : 1;
+  const stepper = `<ol class="or-schritte">${STEPS.map((t, i) => `<li class="${o.step === i + 1 ? "an" : ""} ${i + 1 <= Math.max(reached, o.step) ? "erreicht" : ""}" data-step="${i + 1}"><span>${i + 1}</span>${t}</li>`).join("")}</ol>`;
+  const busy = (btn, text) => { btn.disabled = true; btn.dataset.t = btn.textContent; btn.innerHTML = `<span class="or-kugel"></span> ${text}`; };
+  const done = (btn) => { btn.disabled = false; btn.textContent = btn.dataset.t; };
+  const run = async (btn, text, fn, next) => {
+    if (ctx.needKey()) return;
+    busy(btn, text);
+    try { await fn(); if (next) o.step = next; save(); viewOrakel(main, ctx); }
+    catch (e) { toast(errMsg(e), "fehler"); done(btn); }
+  };
+  let body = "";
+
+  if (o.step === 1) {
+    const s = o.setup, regel = state.docs.filter((d) => d.kind === "regelwerk"), andere = state.docs.filter((d) => d.kind !== "regelwerk");
+    body = `
+      <section class="karte or-karte">
+        <h2>Session Zero</h2>
+        <p class="klein">Das Orakel entwirft aus deinem Regelwerk eine ganze Kampagne – Schritt für Schritt, du entscheidest bei jedem.</p>
+        <label>Regelwerk <select id="or-regel">${regel.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}<option value="">– ohne Regelwerk (generisch) –</option></select></label>
+        ${!state.docs.length ? `<p class="hinweis">Noch kein Buch geladen. Lade dein Regelwerk in der <a href="#bibliothek">Bibliothek</a> – dann passen Werte, Kreaturen und Begriffe.</p>` : ""}
+        ${andere.length ? `<div class="klein">Weitere Bücher als Steinbruch (Setting, Abenteuer):</div><div class="or-buecher">${andere.map((d) => `<label><input type="checkbox" data-extra="${d.id}" ${s.extra.includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join("")}</div>` : ""}
+        <div class="klein" style="margin-top:12px">Wie lang soll die Kampagne werden?</div>
+        <div class="or-laengen">${Object.entries(LENGTHS).map(([k, v]) => `<button type="button" class="or-laenge ${s.length === k ? "an" : ""}" data-len="${k}"><b>${v.name}</b><span>${v.sub}</span></button>`).join("")}</div>
+        <div class="zeile">
+          <label>Sitzungen <input id="or-n" type="number" min="1" max="24" value="${s.sessions}" class="kurz"></label>
+          <label>Spieler <input id="or-spieler" type="number" min="1" max="10" value="${s.players}" class="kurz"></label>
+          <label>Stunden pro Sitzung <input id="or-std" type="number" min="1" max="12" value="${s.hours}" class="kurz"></label>
+          <label>Erfahrung / Stufe <input id="or-stufe" value="${esc(s.level)}"></label>
+        </div>
+        <details ${s.taboos ? "open" : ""}><summary>Feinschliff (optional)</summary>
+          ${[["kampf", "Kampf"], ["erkundung", "Erkundung"], ["sozial", "Soziale Szenen"]].map(([k, l]) => `<label>${l} <input type="range" min="0" max="100" step="10" data-w="${k}" value="${s[k]}"></label>`).join("")}
+          <label>Roter Faden ↔ offene Welt <input type="range" min="0" max="100" step="10" data-w="freiheit" value="${s.freiheit}"></label>
+          <label>Tabus – was nicht vorkommen soll (Lines &amp; Veils) <textarea id="or-tabu" rows="2" placeholder="z. B. keine Spinnen, keine Gewalt gegen Kinder">${esc(s.taboos)}</textarea></label>
+        </details>
+        <p class="klein">${esc(estimate(Object.values(requestsLeft(o)).reduce((a, b) => a + b, 0)))} für die ganze Kampagne.</p>
+        <button id="or-los" class="or-haupt">🔮 Das Orakel befragen</button>
+      </section>`;
+  } else if (o.step === 2) {
+    body = `
+      <section class="karte or-karte">
+        <h2>Welche Grundstimmung?</h2>
+        <p class="klein">Das Orakel hat ${esc(docName(o.setup.rulebook) || "die Lage")} gelesen und schlägt fünf Stimmungen vor. Tipp eine an – eine zweite wird beigemischt; die erste erneut antippen wählt ab.</p>
+        <div class="or-stile">${o.styles.map((st, i) => `
+          <button type="button" class="or-stil ${same(o.style, st) ? "an" : ""} ${same(o.mix, st) ? "mix" : ""}" data-stil="${i}">
+            <b>${esc(st.name)}</b><span>${esc(st.pitch)}</span><em>„${esc(String(st.kostprobe).replace(/^[„"]|[“"]$/g, ""))}“</em>
+            ${same(o.mix, st) ? `<small>beigemischt</small>` : ""}</button>`).join("")}</div>
+        ${o.style ? `<div class="zeile"><label>Mischung: ${esc(o.style.name)} <input id="or-ratio" type="range" min="50" max="100" step="10" value="${o.mix ? o.ratio : 100}"> <span id="or-ratio-t">${o.mix ? `${o.ratio} % / ${100 - o.ratio} % ${esc(o.mix.name)}` : "pur – zum Mischen eine zweite Stimmung antippen"}</span></label></div>` : ""}
+        <div class="zeile"><button id="or-ueberrasch" class="zweit">🎲 Überrasch mich</button><button id="or-neu-stile" class="zweit">Andere Stimmungen</button><button id="or-weiter2" ${o.style ? "" : "disabled"}>Weiter: Ideen</button></div>
+      </section>`;
+  } else if (o.step === 3) {
+    body = `
+      <section class="karte or-karte">
+        <h2>Drei Ideen</h2>
+        <p class="klein">${esc(o.style.name)}${o.mix ? ` + ${esc(o.mix.name)}` : ""} · ${o.setup.sessions} Sitzung(en). Wähle die Idee, die dich packt.</p>
+        <div class="or-ideen">${o.concepts.map((c, i) => `
+          <button type="button" class="or-idee ${same(o.concept, c) ? "an" : ""}" data-idee="${i}">
+            <b>${esc(c.titel)}</b><span class="or-log">${esc(c.logline)}</span>
+            <dl><dt>Aufhänger</dt><dd>${esc(c.aufhaenger)}</dd><dt>Gegenspieler</dt><dd>${esc(c.gegenspieler)}</dd><dt>Besonders</dt><dd>${esc(c.besonderheit)}</dd></dl></button>`).join("")}</div>
+        <div class="zeile"><button id="or-neu-ideen" class="zweit">Neue Ideen</button><button id="or-bibel" ${o.concept ? "" : "disabled"}>📖 Kampagnenbibel schreiben</button></div>
+      </section>`;
+  } else if (o.step >= 4 && o.bible) {
+    const b = o.bible;
+    body = `
+      <section class="karte or-karte or-bibel">
+        <div class="kopf"><h2>${esc(b.titel)}</h2><div class="zeile"><button id="or-mem" class="zweit">🧠 Ins Gedächtnis</button><button id="or-uebernehmen" class="zweit">Als aktuelle Kampagne</button><button id="or-md" class="zweit">⬇ Markdown</button></div></div>
+        <p class="or-praemisse">${esc(b.praemisse)}</p>
+        <div class="or-raster">
+          <div><h3>Das Geheimnis <small>nur SL</small></h3><p>${esc(b.geheimnis)}</p>
+            <h3>Gegenspieler: ${esc(b.gegenspieler?.name || "")}</h3><p><b>Ziel:</b> ${esc(b.gegenspieler?.ziel || "")}<br><b>Plan:</b> ${esc(b.gegenspieler?.plan || "")}</p>
+            <ol class="or-zeit">${(b.gegenspieler?.zeitleiste || []).map((t) => `<li><b>${esc(t.wann)}</b> ${esc(t.ereignis)}</li>`).join("")}</ol></div>
+          <div><h3>Fraktionen</h3><ul>${(b.fraktionen || []).map((x) => `<li><b>${esc(x.name)}</b> – ${esc(x.ziel)} <i>(${esc(x.haltung)})</i></li>`).join("")}</ul>
+            <h3>Orte</h3><ul>${(b.orte || []).map((x) => `<li><b>${esc(x.name)}</b> – ${esc(x.beschreibung)}</li>`).join("")}</ul></div>
+          <div><h3>NSCs</h3><ul>${(b.nscs || []).map((x) => `<li><b>${esc(x.name)}</b> (${esc(x.rolle)}) – ${esc(x.beschreibung)} <i>Geheimnis: ${esc(x.geheimnis)}</i></li>`).join("")}</ul></div>
+        </div>
+        <p><b>Einstieg:</b> ${esc(b.einstieg || "")}</p><p><b>Finale:</b> ${esc(b.finale || "")}</p>
+      </section>
+      <section class="karte or-karte">
+        <div class="kopf"><h2>Sitzungsplan</h2><span class="klein">${o.sessions.length} von ${o.setup.sessions} geplant</span></div>
+        <div id="or-sitzungen">${o.sessions.map((s, i) => `
+          <details class="or-sitzung" ${i === 0 ? "open" : ""}><summary><b>Sitzung ${s.nr}: ${esc(s.titel)}</b> <span class="klein">${esc(s.ziel)}</span></summary>
+            <ol>${(s.szenen || []).map((x) => `<li><span class="or-art or-${esc(x.art)}">${esc(x.art)}</span> <b>${esc(x.titel)}</b> – ${esc(x.beschreibung)}</li>`).join("")}</ol>
+            ${s.hinweise?.length ? `<p class="klein"><b>Hinweise:</b></p><ul>${s.hinweise.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
+            ${s.begegnungen?.length ? `<div class="md klein">${md(s.begegnungen.map((x) => `- **${x.anzahl}× ${x.name}** (LP ${x.lp}, RS ${x.rs}) – ${x.werte}`).join("\n"))}</div><button class="zweit mini" data-kampf="${i}">⚔️ Begegnungen in den Kampf</button>` : ""}
+            <p><b>Belohnung:</b> ${esc(s.belohnung)}<br><b>Cliffhanger:</b> ${esc(s.cliffhanger)}</p>
+          </details>`).join("") || `<p class="leer">Noch nicht geplant.</p>`}</div>
+        <div class="zeile"><button id="or-planen" class="or-haupt">${o.sessions.length ? "Neu planen" : "🗺️ Sitzungen planen"}</button><span class="klein">${esc(estimate(requestsLeft(o).plan))}</span></div>
+      </section>`;
+  }
+  main.innerHTML = `<div class="or-kopf"><div class="or-orb" aria-hidden="true"></div><div><h2>Das Orakel</h2><p class="klein">Aus deinem Regelwerk wird eine ganze Kampagne.</p></div><button id="or-reset" class="zweit mini">Neu beginnen</button></div>${stepper}${body}`;
+
+  // ---------- Bedienung ----------
+  $$(".or-schritte li.erreicht", main).forEach((li) => (li.onclick = () => { const n = Number(li.dataset.step); if (n <= 3 && !(n === 1 || (n === 2 && o.styles.length) || (n === 3 && o.concepts.length))) return; o.step = n; save(); viewOrakel(main, ctx); }));
+  $("#or-reset").onclick = () => { if (confirm("Orakel zurücksetzen? Die bisherige Ausarbeitung geht verloren (Übernommenes im Gedächtnis bleibt).")) { state.oracle = fresh(); save(); viewOrakel(main, ctx); } };
+
+  if (o.step === 1) {
+    const s = o.setup;
+    if ($("#or-regel")) $("#or-regel").value = s.rulebook;
+    $("#or-regel")?.addEventListener("change", (e) => { s.rulebook = e.target.value; save(); });
+    $$("[data-extra]", main).forEach((c) => (c.onchange = () => { s.extra = $$("[data-extra]", main).filter((x) => x.checked).map((x) => x.dataset.extra); save(); }));
+    $$("[data-len]", main).forEach((b) => (b.onclick = () => { s.length = b.dataset.len; s.sessions = LENGTHS[s.length].n; save(); viewOrakel(main, ctx); }));
+    const num = (id, key, min, max) => ($(id).onchange = (e) => { s[key] = Math.max(min, Math.min(max, Number(e.target.value) || min)); save(); });
+    num("#or-n", "sessions", 1, 24); num("#or-spieler", "players", 1, 10); num("#or-std", "hours", 1, 12);
+    $("#or-stufe").onchange = (e) => { s.level = e.target.value; save(); };
+    $$("[data-w]", main).forEach((r) => (r.onchange = () => { s[r.dataset.w] = Number(r.value); save(); }));
+    $("#or-tabu").onchange = (e) => { s.taboos = e.target.value; save(); };
+    $("#or-los").onclick = (e) => { s.taboos = $("#or-tabu").value; s.level = $("#or-stufe").value; run(e.currentTarget, "Das Orakel liest das Regelwerk …", () => genStyles(o), 2); };
+  }
+  if (o.step === 2) {
+    $$("[data-stil]", main).forEach((b) => (b.onclick = () => {
+      const st = o.styles[Number(b.dataset.stil)];
+      if (!o.style) o.style = st;                                  // erste Wahl = Hauptstimmung
+      else if (same(o.style, st)) { o.style = null; o.mix = null; } // Hauptstimmung erneut antippen = abwählen
+      else o.mix = same(o.mix, st) ? null : st;                     // weitere = beimischen / wieder entfernen
+      save(); viewOrakel(main, ctx);
+    }));
+    $("#or-ratio")?.addEventListener("input", (e) => { o.ratio = Number(e.target.value); if (o.ratio === 100) o.mix = null; $("#or-ratio-t").textContent = o.mix ? `${o.ratio} % / ${100 - o.ratio} % ${o.mix.name}` : "pur"; save(); });
+    $("#or-ueberrasch").onclick = () => { o.style = o.styles[Math.floor(Math.random() * o.styles.length)]; o.mix = null; save(); viewOrakel(main, ctx); };
+    $("#or-neu-stile").onclick = (e) => run(e.currentTarget, "Das Orakel sinnt nach …", () => genStyles(o), 2);
+    $("#or-weiter2").onclick = (e) => run(e.currentTarget, "Das Orakel ersinnt drei Ideen …", () => genConcepts(o), 3);
+  }
+  if (o.step === 3) {
+    $$("[data-idee]", main).forEach((b) => (b.onclick = () => { o.concept = o.concepts[Number(b.dataset.idee)]; save(); viewOrakel(main, ctx); }));
+    $("#or-neu-ideen").onclick = (e) => run(e.currentTarget, "Das Orakel ersinnt neue Ideen …", () => genConcepts(o), 3);
+    $("#or-bibel").onclick = (e) => run(e.currentTarget, "Das Orakel schreibt die Kampagnenbibel …", () => genBible(o), 4);
+  }
+  if (o.step >= 4 && o.bible) {
+    $("#or-mem").onclick = () => { const n = toMemory(o); toast(n ? `${n} Einträge ins Kampagnengedächtnis übernommen.` : "Gedächtnis aktualisiert."); };
+    $("#or-uebernehmen").onclick = () => {
+      if (!confirm(`„${o.bible.titel}“ als aktuelle Kampagne eintragen (Name, Prämisse, Ton) und ins Gedächtnis übernehmen?`)) return;
+      Object.assign(state.campaign, { name: o.bible.titel, pitch: o.bible.praemisse, tone: `${o.style?.name || ""}${o.mix ? ` + ${o.mix.name}` : ""}${o.setup.rulebook ? `, ${docName(o.setup.rulebook)}` : ""}` });
+      toMemory(o); toast("Kampagne übernommen – sie steht jetzt unter „Kampagne“ und im Gedächtnis.");
+    };
+    $("#or-md").onclick = () => download(`${o.bible.titel.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.md`, toMarkdown(o), "text/markdown");
+    $("#or-planen").onclick = (e) => {
+      if (o.sessions.length && !confirm("Den Sitzungsplan neu schreiben? Der bisherige Plan wird ersetzt.")) return;
+      const btn = e.currentTarget;
+      run(btn, "Das Orakel plant …", () => genSessions(o, (t) => { btn.innerHTML = `<span class="or-kugel"></span> Das Orakel plant ${esc(t)}`; }), 5);
+    };
+    $$("[data-kampf]", main).forEach((b) => (b.onclick = () => {
+      const s = o.sessions[Number(b.dataset.kampf)], foes = [];
+      for (const x of s.begegnungen || []) { const k = Math.max(1, Math.min(12, Number(x.anzahl) || 1)); for (let i = 1; i <= k; i++) foes.push({ name: k > 1 ? `${x.name} ${i}` : x.name, lp: x.lp, rs: x.rs, iniBonus: x.iniBonus, werte: x.werte }); }
+      ctx.addFoes(foes); toast(`${foes.length} Gegner im Kampf-Tracker.`); ctx.go("kampf");
+    }));
+  }
+}

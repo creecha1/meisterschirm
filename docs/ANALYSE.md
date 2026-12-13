@@ -133,4 +133,5 @@ gerät** und welches Werkzeug geholfen hätte.
 3. **v0.3:** Spieleransicht (zweites Gerät, nur Lesen), Karten mit Nebel des Krieges.
 4. **v0.4:** Sprachein- und -ausgabe am Tisch, KI-SL mit Szenen-Gedächtnis und Spoiler-Schutz aus Gamebook-Kapiteln.
 5. **v0.5:** Klangkulisse: Hintergrundmusik nach Stimmung, Atmosphäre-Schleifen und Soundeffekte per Knopf; im Browser erzeugt oder aus eigenen Dateien, KI-Spielleitung wechselt die Stimmung mit (Konzept in VERLAUF.md).
-6. **später:** optionaler Proxy-Server, Mehrgeräte-Sync, Anbindung eines Bildgenerators.
+6. **Orakel:** KI arbeitet aus dem Regelwerk eine ganze Kampagne aus (Session Zero, 5 Grundstimmungen, Ideen, Kampagnenbibel, Sitzungsplan).
+7. **später:** optionaler Proxy-Server, Mehrgeräte-Sync, Anbindung eines Bildgenerators.
