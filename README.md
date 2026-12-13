@@ -17,6 +17,7 @@ Hintergrund, Marktanalyse, simulierte Kampagne und Fahrplan: [docs/ANALYSE.md](d
 | 🛡️ **Charaktere** | Bogen-Vorlage **aus dem geladenen Regelwerk ableiten**, Charakter aus einem Konzept erzeugen, bearbeiten, drucken, als JSON exportieren. |
 | 🎲 **Würfel & Kampf** | Würfel (`1W20+5`, `4W6kh3`, `2W20kl1`, `3W6!`), verdeckte Würfe. Initiative-Tracker mit LP, Rüstung, Zuständen und Runden. Die KI erzeugt Gegner mit Werten direkt in den Tracker. |
 | 🎵 **Klangkulisse** | **Szenen auf einen Knopf** (z. B. „Gewitternacht“, „Die Gruft“, „Roter Alarm“, eigene speicherbar), Musik nach Stimmung mit Überblenden, kombinierbare Atmosphären (live im Browser erzeugt), 21 Soundeffekte (Tasten 1–9) und **eigene Klangdateien**. Die **KI-Spielleitung wechselt Musik und Geräusche passend zur Szene**. Freie Lizenzen, siehe `audio/QUELLEN.md`. |
+| 📺 **Spieleransicht** | Spieler öffnen einen Link oder scannen den QR-Code (Handy, Tablet, zweiter Bildschirm) und sehen **nur, was du mit „📺 Zeigen“ freigibst**: Karten, Handouts, Vorlesetexte, Antworten des Assistenten und die Initiative (Gegner ohne Werte, nur „angeschlagen“, „schwer verletzt“ …). Karten mit **Nebel des Krieges**: mit Finger oder Maus aufdecken, live bei den Spielern. |
 | 📜 **Sitzungslog** | Schnelle Notizen pro Sitzung. Die KI schreibt „Was bisher geschah“ und überträgt NSCs und Fäden ins Gedächtnis. |
 | 🌐 **Übersetzen** | Text oder ganze Buchabschnitte (seitenweise) mit **Glossar** für feste Begriffe. Export als Markdown. |
 | 🔤 **Glossar** | **Ein Glossar pro Regelsystem** (z. B. „D&D 5e EN→DE“, „DSA 5“). Das aktive Glossar gilt für Übersetzung, Assistent, Generatoren und KI-Spielleitung. Begriffe von Hand, als eingefügte Liste oder CSV (Excel), oder **von der KI aus einem geladenen Regelwerk vorgeschlagen**. |
@@ -61,6 +62,9 @@ meisterschirm/
   js/maps.js      Prozeduraler Kartengenerator in 5 Stilen
   js/handouts.js  Handout-Generator (Canvas, 6 Arten)
   js/costs.js     Kostenzähler (Preisliste, Guthaben-Schätzung)
+  js/share.js     Spieleransicht – Seite der Spielleitung (BroadcastChannel + PeerJS/WebRTC)
+  js/fog.js       Nebel des Krieges (Raster, Kodierung, Zeichnen)
+  spieler.html, js/spieler.js  Seite für die Spieler
   js/sound.js     Klangkulisse (Web Audio: Musik, Atmosphäre, Effekte)
   audio/          Musik (CC BY 4.0) und Effekte (CC0), Quellen in audio/QUELLEN.md
   js/dice.js      Würfel-Parser
@@ -71,6 +75,9 @@ meisterschirm/
 ```
 
 ## Rechtliches
+
+Die Spieleransicht verbindet andere Geräte per WebRTC direkt miteinander. Nur für den Verbindungsaufbau wird kurz der
+kostenlose PeerJS-Server (0.peerjs.com) benutzt; ein Fenster im selben Browser braucht gar keinen Server.
 
 Lade nur Bücher, die du besitzt, und nutze sie nur für deine eigene Runde. Die App lädt nichts hoch außer den
 Textauszügen, die für eine Anfrage an die KI nötig sind.

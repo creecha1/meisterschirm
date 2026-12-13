@@ -58,6 +58,16 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     (Preis des Modells, das tatsächlich geantwortet hat – wichtig beim serverseitigen Ersatzmodell; Haiku-Langprompt-Tarif,
     Cache-Lesen). Anzeige nur unter Einstellungen (in der Kopfleiste überlappte sie den Namen), bei knappem Guthaben ein kurzer Hinweis.
     Kopfleiste: Der Name läuft nie mehr unter den Design-Umschalter (gekürzt mit „…“ statt überdeckt), geprüft 320–1280 px in allen Designs. **Grenze der API:** Kontostand abfragen und Geld aufladen
+14. **v0.3: Spieleransicht und Nebel des Krieges.** Neue Ansicht 📺 mit QR-Code/Link (`spieler.html#code`), Code bleibt
+    über Neuladen gleich (`state.shareCode`), „Neuer Code“ macht alte Links ungültig. Transport (`js/share.js`):
+    BroadcastChannel für Fenster im selben Browser (offline), PeerJS 1.5.5 (WebRTC, `vendor/peerjs.min.js`) für andere
+    Geräte; Verbindungsaufbau über 0.peerjs.com, Inhalte direkt. Eigener PeerJS-Server über localStorage
+    `ms-peer-server` möglich (so auch getestet: lokaler PeerServer, zwei getrennte Browser-Kontexte).
+    Szenen: leer, bild (Handout), karte (+ Nebel), text (Assistent, freier Text), initiative (Gegner nur mit
+    Zustandswort, keine LP/Werte; aktualisiert sich bei jeder Änderung im Tracker). Nebel (`js/fog.js`): 140×100 Zellen,
+    als Bits base64 (~2 KB), Pinsel auf/zu, SL sieht Schleier, Spieler undurchsichtig; Updates gedrosselt (120 ms).
+    Spieler-Seite speichert nichts, hält den Bildschirm wach, Vollbild-Knopf, verbindet sich selbst neu.
+    Grenze: Nebel-Zustand der Karte geht beim Neuladen der App verloren (liegt nur im Speicher).
     geht nicht per API, nur in der Console. Daher: Nutzer trägt Kontostand ein, App zieht ab (Schätzung), Warnung unter
     einer Grenze, Knopf zur Abrechnungsseite. Preisliste muss bei Preisänderungen in `js/costs.js` angepasst werden.
 
@@ -84,7 +94,7 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
 
 1. Test mit echtem API-Schlüssel, Feinschliff der Prompts.
 2. ~~v0.2: Statblöcke in den Kampf, Glossar pro System, Handout-Generator~~ (erledigt).
-3. v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges.
+3. ~~v0.3: Spieleransicht auf zweitem Gerät, Karten mit Nebel des Krieges~~ (erledigt).
 4. v0.4: Sprachein- und -ausgabe am Tisch, KI-SL mit Szenengedächtnis und Spoiler-Schutz.
 5. ~~v0.5: Klangkulisse~~ (erledigt, inkl. Szenen, eigener Dateien und KI-Steuerung).
 6. Später: optionaler Proxy-Server, Sync zwischen Geräten, Anbindung eines Bildgenerators.
