@@ -166,6 +166,13 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     Vorlesen (Rückblick, Szenen, bereitgelegte Texte, Schluss in Reihenfolge; SL-Infos dezent), Nachschlagen (ein Feld:
     lokale Regelsuche + Kampagnenwissen aus `campaignFacts()`, darunter „KI fragen“), Kampagne (alles Erarbeitete in
     Gruppen mit Filter, Geheimnisse zum Abhaken). Unten nur noch eine Zeile „Notiz fürs Log“. Würfel/Initiative entfernt.
+29. **Vorbereiten und Spielen getrennt (1.5).** Kampagnen → Sitzungen als Werkbank: Vorlesetexte der Ausarbeitung
+    direkt bearbeiten (`data-pe`), eigene Texte (`campaign.liveTexts[nr]`) bearbeiten, ordnen, erzeugen (`genReadText`),
+    „Mit KI ausarbeiten“ ruft `genPrep` (aus oracle.js exportiert), Marke „spielbereit“, Knopf „Im Live-Modus öffnen“.
+    Live-Modus: Auswahl Kampagne/Sitzung (`campaign.liveNr`), Start/Stop mit Uhr (`liveStart`), Stop zeigt eine
+    Abschlusskarte mit Zusammenfassung und Welt-Vorschlägen (ohne KI: eigenes Textfeld), danach ist die nächste Sitzung
+    gewählt. „Vorlesen“ beginnt mit „Was bisher geschah“ aus der letzten Zusammenfassung. Ab 1100 px zwei Spalten
+    (Vorlesen links, Nachschlagen/Kampagne rechts). Kopfleiste zeigt am Handy den Seitentitel statt des Schriftzugs.
 
 ## Offene Hindernisse
 

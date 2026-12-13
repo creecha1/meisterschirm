@@ -816,3 +816,37 @@ ul.fuer-dich { padding-left: 1.2em; }
 .live-geheim-box h3 { margin: 0; }
 .live-notiz { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(transparent, var(--papier) 30%); }
 .live-notiz input { background: var(--karte); }
+
+/* Live-Modus: Auswahl, Start/Stop, breite Ansicht mit zwei Spalten */
+.live-kopf { align-items: center; }
+.live-wahl { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 320px; }
+.live-wahl select { width: auto; flex: 1 1 160px; margin: 0; font-weight: 600; }
+.live-start-stop { display: flex; align-items: center; gap: 10px; }
+.live-start-stop .or-haupt, .live-stop { font-size: 1.1rem; padding: 12px 24px; }
+.live-stop { background: var(--rot); }
+.live-uhr { font-variant-numeric: tabular-nums; color: var(--grau); }
+.live-flaeche.breit { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.live-flaeche.breit .live-links { position: sticky; top: 0; max-height: calc(100vh - 56px - 140px); overflow-y: auto; padding-right: 8px; }
+.live-flaeche.breit .live-reiter { margin-top: 0; }
+.live-abschluss { border: 2px solid var(--gold); }
+.live-abschluss h3 { margin: 0; }
+.live-ki-knoepfe { margin: 8px 0; }
+.live-antwort .md { padding: 10px 14px; background: var(--flaeche); border-radius: 8px; }
+.live-antwort .md:empty { display: none; }
+.live-notizen { margin: 6px 0 0; font-size: .88rem; }
+.live-notizen summary { margin: 0; }
+.live-notizen ul { list-style: none; padding: 0; margin: 6px 0; max-height: 140px; overflow-y: auto; }
+.live-notizen .zeit { color: var(--grau); margin-right: 6px; }
+/* Werkbank */
+.werkbank { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--linie); border-radius: 10px; background: var(--feld); }
+.werkbank h3 { margin-top: 0; }
+.wb-text { border-top: 1px dashed var(--linie); padding-top: 8px; margin-top: 8px; }
+.wb-text .zeile { margin: 0 0 4px; }
+.wb-text input[data-wb-titel] { flex: 1 1 200px; font-weight: 600; }
+.wb-neu input { flex: 1 1 240px; }
+.k-bereit { margin-left: auto; font-size: .72rem; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--gruen); color: var(--gruen); }
+/* Kopfleiste: am Handy zeigen, welche Seite offen ist */
+@media (max-width: 900px) {
+  .leiste h1 { display: block; font-size: .95rem; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
+  .marke-text { display: none; }
+}

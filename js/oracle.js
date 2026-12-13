@@ -161,7 +161,7 @@ JSON-Array, ein Objekt pro Sitzung:
 }
 
 /** Arbeitet eine geplante Sitzung zum spielfertigen Skript aus. */
-async function genPrep(o, s) {
+export async function genPrep(o, s) {
   const b = o.bible, prev = o.sessions.find((x) => x.nr === s.nr - 1), prevPrep = prev && o.prep?.[prev.nr];
   const ex = await bookContext(o, `${(s.szenen || []).map((x) => x.titel).join(" ")} ${(s.begegnungen || []).map((x) => x.name).join(" ")} Probe Schwierigkeit Fertigkeit`, 10);
   const nscs = (b.nscs || []).map((x) => `${x.name} (${x.rolle}): ${x.beschreibung} Geheimnis: ${x.geheimnis}`).join("\n");

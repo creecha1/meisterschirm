@@ -1,7 +1,7 @@
 import { state, loadState, save, uid, replaceState, chunks, defaultState, kv, wipeAll } from "./store.js";
 import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
 import * as Compat from "./compat.js";
-import { viewOrakel, prepSection, bindPrep, box as OracleBox, speak as speakText } from "./oracle.js";
+import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as speakText } from "./oracle.js";
 import * as Camp from "./campaigns.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
@@ -345,17 +345,17 @@ function tabSitzungen(el, main) {
       const prev = state.summaries.find((x) => x.session === s.nr - 1);
       return `
       <details class="k-sitzung s-${s.status}" data-nr="${s.nr}" ${s.nr === openSession ? "open" : ""}>
-        <summary><span class="k-status">${STATUS[s.status]}</span><b>Sitzung ${s.nr}</b>${s.titel ? ` · ${esc(s.titel)}` : ""}</summary>
+        <summary><span class="k-status">${STATUS[s.status]}</span><b>Sitzung ${s.nr}</b>${s.titel ? ` · ${esc(s.titel)}` : ""}${s.status !== "gespielt" && (s.prep || c.liveTexts?.[s.nr]?.length || p8(s.nr)?.start) ? `<span class="k-bereit">spielbereit</span>` : ""}</summary>
         <div class="k-sitzung-inhalt">
-          <div class="zeile">${s.status === "laeuft"
-            ? `<button class="zweit" data-ende="${s.nr}">■ Sitzung beenden</button>`
-            : `<button class="${s.status === "geplant" ? "or-haupt" : "zweit"}" data-start="${s.nr}">▶ ${s.status === "gespielt" ? "Erneut öffnen" : "Starten"}</button>`}
-            ${s.plan && !s.prep ? `<a href="#orakel" class="knopf zweit" data-or6>Im Orakel ausarbeiten</a>` : ""}</div>
+          <div class="zeile"><button class="${s.status === "gespielt" ? "zweit" : "or-haupt"}" data-live="${s.nr}">Im Live-Modus öffnen</button>
+            ${s.plan && !s.prep ? `<button class="zweit" data-ausarbeiten="${s.nr}">Mit KI ausarbeiten</button>` : ""}</div>
           ${s.ziel ? `<p class="klein"><b>Ziel:</b> ${esc(s.ziel)}</p>` : ""}
           ${s.status !== "gespielt" ? prep8Editor(s.nr) : ""}
           ${s.summary ? `<h3>Was in dieser Sitzung geschah</h3><div class="md">${md(s.summary)}</div>` : ""}
           ${!s.prep && prev ? `<h3>Was bisher geschah</h3>${OracleBox(prev.text)}` : ""}
-          ${s.prep ? prepSection(o, s.plan, { kompakt: true }) : s.plan ? `<ul>${(s.plan.szenen || []).map((x) => `<li><b>${esc(x.titel)}</b> – ${esc(x.beschreibung || "")}</li>`).join("")}</ul>` : ""}
+          ${!s.prep && s.plan ? `<ul>${(s.plan.szenen || []).map((x) => `<li><b>${esc(x.titel)}</b> – ${esc(x.beschreibung || "")}</li>`).join("")}</ul>` : ""}
+          ${werkbankHTML(s)}
+          ${s.prep ? `<details class="or-szene"><summary>Ausarbeitung ansehen: Proben, Dialoge, Handouts, Begegnungen</summary>${prepSection(o, s.plan, { kompakt: true })}</details>` : ""}
           <h3>Log</h3>
           <ul class="logliste">${s.log.map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span><div class="md">${md(l.text)}</div></li>`).join("") || '<li class="leer">Noch keine Einträge.</li>'}</ul>
           <div class="zeile"><input data-log="${s.nr}" placeholder="Was ist passiert? (Enter speichert)"><button class="zweit" data-log-add="${s.nr}">+</button></div>
@@ -385,6 +385,14 @@ function tabSitzungen(el, main) {
     try { const items = await extractWorld(nr); if (items.length) showProposals(out, items, { session: nr }); else out.innerHTML = '<p class="klein">Nichts Neues für die Welt gefunden.</p>'; }
     catch (e) { out.innerHTML = ""; toast(errMsg(e), "fehler"); }
     b.disabled = false;
+  }));
+  bindWerkbank(el, (nr) => { openSession = nr; viewStart(main); });
+  $$("[data-live]", el).forEach((b) => (b.onclick = () => { state.campaign.liveNr = Number(b.dataset.live); save(); go("live"); }));
+  $$("[data-ausarbeiten]", el).forEach((b) => (b.onclick = async () => {
+    if (needKey()) return; const nr = Number(b.dataset.ausarbeiten), plan = state.oracle.sessions.find((x) => x.nr === nr);
+    b.disabled = true; b.textContent = "Wird ausgearbeitet …";
+    try { await genPrep(state.oracle, plan); toast(`Sitzung ${nr} ist ausgearbeitet.`); openSession = nr; viewStart(main); }
+    catch (e) { toast(errMsg(e), "fehler"); b.disabled = false; b.textContent = "Mit KI ausarbeiten"; }
   }));
   bindPrep8(el, (nr) => { openSession = nr; viewStart(main); setTimeout(() => { const d = $(`details.k-sitzung[data-nr="${nr}"] .k-prep8`); if (d) d.open = true; }, 0); });
   if (o) bindPrep(el, o, oracleCtx());
@@ -1375,43 +1383,151 @@ function addLiveText(text, nr = state.campaign.current || Camp.nextSession()) {
   save();
   return nr;
 }
-let liveTab = "vorlesen", liveQuery = "", liveAnswer = "";
-function viewLive(main) {
-  const c = state.campaign, o = state.oracle;
-  const nr = c.current || Camp.nextSession();
-  const running = c.current === nr;
-  const s = Camp.sessions().find((x) => x.nr === nr) || { nr, titel: "", plan: null, prep: null, log: [] };
-  const TABS = [["vorlesen", "Vorlesen"], ["nachschlagen", "Nachschlagen"], ["kampagne", "Kampagne"]];
-  main.innerHTML = `
-    <div class="live-kopf">
-      <div><small>${running ? "Läuft" : "Als Nächstes"} · ${esc(c.name)}</small><h2>Sitzung ${nr}${s.titel ? `: ${esc(s.titel)}` : ""}</h2></div>
-      ${running ? `<button id="lv-ende" class="zweit">Sitzung beenden</button>` : `<button id="lv-start" class="or-haupt">Sitzung starten</button>`}
-    </div>
-    <nav class="k-reiter live-reiter">${TABS.map(([k, t]) => `<button class="${liveTab === k ? "an" : ""}" data-lt="${k}">${t}</button>`).join("")}</nav>
-    <div id="lv-inhalt" class="live-inhalt"></div>
-    <div class="live-notiz"><input id="lv-log" placeholder="Notiz fürs Log, z. B. „Mara hat dem Baron das Siegel gegeben“ (Enter)"></div>`;
-  const re = () => viewLive(main);
-  $$("[data-lt]", main).forEach((b) => (b.onclick = () => { liveTab = b.dataset.lt; re(); }));
-  $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); re(); });
-  $("#lv-ende")?.addEventListener("click", () => { history.replaceState(null, "", "#start"); $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === "start")); finishSession(nr, main); });
-  $("#lv-log").addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || !e.target.value.trim()) return;
-    if (!running) Camp.startSession(nr);
-    state.log.push({ id: uid(), session: nr, text: e.target.value.trim(), ts: Date.now() }); save();
-    e.target.value = ""; toast("Im Log notiert.");
+/** Werkbank einer Sitzung: Vorlesetexte bearbeiten, ordnen, erzeugen; Ausarbeitung bearbeiten. */
+function werkbankHTML(s) {
+  const nr = s.nr, texts = state.campaign.liveTexts?.[nr] || [], p = s.prep;
+  const ta = (key, val, rows = 3) => `<textarea rows="${rows}" data-pe="${nr}:${key}">${esc(val || "")}</textarea>`;
+  return `<div class="werkbank">
+    <h3>Vorlesetexte</h3>
+    ${p ? `<p class="klein">Aus der Ausarbeitung – hier direkt bearbeitbar.</p>
+      <label>Rückblick ${ta("rueckblick", p.rueckblick)}</label>
+      ${(p.szenen || []).map((x, i) => `<label>Szene ${i + 1}: ${esc(x.titel)} ${ta("szene:" + i, x.vorlesetext, 4)}</label>`).join("")}
+      <label>Schluss ${ta("abschluss", p.abschluss)}</label>` : ""}
+    ${texts.map((t, k) => `<div class="wb-text" data-wb="${nr}:${t.id}">
+      <div class="zeile"><input data-wb-titel value="${esc(t.titel)}" aria-label="Titel"><button class="mini zweit" data-wb-hoch ${k ? "" : "disabled"} title="Nach oben">↑</button><button class="mini zweit" data-wb-runter ${k < texts.length - 1 ? "" : "disabled"} title="Nach unten">↓</button><button class="mini zweit" data-wb-weg title="Löschen">✕</button></div>
+      <textarea rows="4" data-wb-text>${esc(t.text)}</textarea></div>`).join("")}
+    <div class="zeile wb-neu"><input data-wb-wunsch="${nr}" placeholder="Neuen Text erzeugen: z. B. „Ankunft im nebligen Hafen“"><button class="zweit" data-wb-gen="${nr}">Erzeugen</button><button class="zweit" data-wb-leer="${nr}">+ Leerer Text</button></div>
+    <div class="md" data-wb-ausgabe="${nr}"></div>
+  </div>`;
+}
+function bindWerkbank(root, rerender) {
+  const texts = (nr) => ((state.campaign.liveTexts ||= {})[nr] ||= []);
+  $$("[data-pe]", root).forEach((t) => t.addEventListener("input", () => {
+    const [nr, k, i] = t.dataset.pe.split(":"); const p = state.oracle?.prep?.[nr]; if (!p) return;
+    if (k === "szene") p.szenen[Number(i)].vorlesetext = t.value; else p[k] = t.value;
+    save();
+  }));
+  $$(".wb-text", root).forEach((box) => {
+    const [nr, id] = box.dataset.wb.split(":"), list = texts(nr), item = list.find((x) => x.id === id), k = list.indexOf(item);
+    $("[data-wb-titel]", box).addEventListener("input", (e) => { item.titel = e.target.value; save(); });
+    $("[data-wb-text]", box).addEventListener("input", (e) => { item.text = e.target.value; save(); });
+    $("[data-wb-hoch]", box).onclick = () => { list.splice(k - 1, 0, list.splice(k, 1)[0]); save(); rerender(Number(nr)); };
+    $("[data-wb-runter]", box).onclick = () => { list.splice(k + 1, 0, list.splice(k, 1)[0]); save(); rerender(Number(nr)); };
+    $("[data-wb-weg]", box).onclick = () => { if (!confirm("Diesen Text löschen?")) return; list.splice(k, 1); save(); rerender(Number(nr)); };
   });
-  const box = $("#lv-inhalt");
-  ({ vorlesen: liveVorlesen, nachschlagen: liveNachschlagen, kampagne: liveKampagne }[liveTab] || liveVorlesen)(box, nr, s, re);
+  $$("[data-wb-leer]", root).forEach((b) => (b.onclick = () => { const nr = b.dataset.wbLeer; texts(nr).push({ id: uid(), titel: "Neuer Text", text: "" }); save(); rerender(Number(nr)); }));
+  $$("[data-wb-gen]", root).forEach((b) => (b.onclick = async () => {
+    const nr = b.dataset.wbGen, wish = $(`[data-wb-wunsch="${nr}"]`, root).value.trim();
+    if (!wish) return toast("Kurz beschreiben, worum es im Text gehen soll.", "warn");
+    if (needKey()) return;
+    b.disabled = true;
+    try { const t = await genReadText(nr, wish, $(`[data-wb-ausgabe="${nr}"]`, root)); texts(nr).push({ id: uid(), titel: wish.slice(0, 60), text: plain(t) }); save(); rerender(Number(nr)); }
+    catch { b.disabled = false; }
+  }));
 }
 
-/** Reiter „Vorlesen“: alle Texte dieser Sitzung in der richtigen Reihenfolge, groß und ruhig. */
+let liveTab = "nachschlagen", liveQuery = "", liveAnswer = "", liveAnswerKind = "", liveClosing = 0, liveTimer = null;
+const wideLive = () => matchMedia("(min-width: 1100px)").matches;
+matchMedia("(min-width: 1100px)").addEventListener("change", () => { if (location.hash === "#live") route(); });
+
+/** Vorlesetext erzeugen lassen (für Werkbank und Live-Modus). */
+async function genReadText(nr, wish, el) {
+  const { system } = await buildSystem({ query: wish, useLib: false, useMem: true });
+  return streamInto(el, {
+    system, effort: "low", maxTokens: 1500,
+    messages: [{ role: "user", content: `Schreibe einen Vorlesetext für Sitzung ${nr}: ${wish}\nIn der zweiten Person Plural („Ihr …“), 4–8 Sätze, alle Sinne, atmosphärisch, ohne Entscheidungen für die Spieler und ohne Geheimnisse der Spielleitung. Gib NUR den Vorlesetext aus, ohne Überschrift.` }],
+  });
+}
+
+function viewLive(main) {
+  clearInterval(liveTimer);
+  const c = state.campaign;
+  const list = Camp.sessions();
+  let nr = c.current || c.liveNr || Camp.nextSession();
+  if (!c.current && list.length && !list.some((x) => x.nr === nr) && nr !== Camp.nextSession()) nr = Camp.nextSession();
+  const running = c.current === nr;
+  const s = list.find((x) => x.nr === nr) || { nr, titel: "", plan: null, prep: null, log: [] };
+  const choices = [...new Set([...list.map((x) => x.nr), Camp.nextSession()])].sort((a, b) => a - b);
+  const wide = wideLive();
+  if (wide && liveTab === "vorlesen") liveTab = "nachschlagen";
+  const TABS = wide ? [["nachschlagen", "Nachschlagen"], ["kampagne", "Kampagne"]] : [["vorlesen", "Vorlesen"], ["nachschlagen", "Nachschlagen"], ["kampagne", "Kampagne"]];
+  const notes = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
+  main.innerHTML = `
+    <div class="live-kopf">
+      <div class="live-wahl">
+        <select id="lv-kamp" aria-label="Kampagne">${state.campaigns.map((m) => `<option value="${m.id}" ${Camp.isActive(m.id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select>
+        <select id="lv-sitzung" aria-label="Sitzung" ${running ? "disabled" : ""}>${choices.map((n) => { const x = list.find((y) => y.nr === n); return `<option value="${n}" ${n === nr ? "selected" : ""}>Sitzung ${n}${x?.titel ? `: ${esc(x.titel)}` : ""}${x?.status === "gespielt" ? " (gespielt)" : ""}</option>`; }).join("")}</select>
+      </div>
+      <div class="live-start-stop">${running ? `<span class="live-uhr" id="lv-uhr"></span><button id="lv-stop" class="live-stop">■ Stop</button>` : `<button id="lv-start" class="or-haupt">▶ Start</button>`}</div>
+    </div>
+    ${liveClosing === nr ? `<section class="karte live-abschluss" id="lv-abschluss"></section>` : ""}
+    <div class="live-flaeche ${wide ? "breit" : ""}">
+      ${wide ? `<section class="live-links"><div id="lv-vorlesen" class="live-inhalt"></div></section>` : ""}
+      <section class="live-rechts">
+        <nav class="k-reiter live-reiter">${TABS.map(([k, t]) => `<button class="${liveTab === k ? "an" : ""}" data-lt="${k}">${t}</button>`).join("")}</nav>
+        <div id="lv-inhalt" class="live-inhalt"></div>
+      </section>
+    </div>
+    <div class="live-notiz">
+      <input id="lv-log" placeholder="Notiz zur Sitzung, z. B. „Mara hat dem Baron das Siegel gegeben“ (Enter)">
+      ${notes.length ? `<details class="live-notizen"><summary>${notes.length} ${notes.length === 1 ? "Notiz" : "Notizen"} in Sitzung ${nr} – gespeichert in der Kampagne unter „Sitzungen“</summary><ul>${notes.slice().reverse().map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span> ${esc(l.text)}</li>`).join("")}</ul></details>` : ""}
+    </div>`;
+  const re = () => viewLive(main);
+  $("#lv-kamp").onchange = async (e) => { try { await Camp.switchTo(e.target.value); updateNavCampaign(); liveClosing = 0; re(); } catch (err) { toast(errMsg(err), "fehler"); } };
+  $("#lv-sitzung").onchange = (e) => { c.liveNr = Number(e.target.value); save(); re(); };
+  $$("[data-lt]", main).forEach((b) => (b.onclick = () => { liveTab = b.dataset.lt; re(); }));
+  $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); c.liveNr = nr; c.liveStart = Date.now(); liveClosing = 0; save(); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); re(); });
+  if (running) {
+    const tick = () => { const el = $("#lv-uhr"); if (!el || location.hash !== "#live") return clearInterval(liveTimer); const m = Math.floor((Date.now() - (c.liveStart || c.lastPlayed || Date.now())) / 60000); el.textContent = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h`; };
+    tick(); liveTimer = setInterval(tick, 30000);
+  }
+  $("#lv-stop")?.addEventListener("click", () => { Camp.endSession(nr); c.liveNr = nr; liveClosing = nr; save(); re(); closeSession(nr, re); });
+  $("#lv-log").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.value.trim()) return;
+    if (!running && liveClosing !== nr) Camp.startSession(nr);
+    state.log.push({ id: uid(), session: nr, text: e.target.value.trim(), ts: Date.now() }); save(); re();
+    $("#lv-log").focus();
+  });
+  if (wide) liveVorlesen($("#lv-vorlesen"), nr, s, re);
+  ({ vorlesen: liveVorlesen, nachschlagen: liveNachschlagen, kampagne: liveKampagne }[liveTab] || liveNachschlagen)($("#lv-inhalt"), nr, s, re);
+}
+
+/** Abschluss nach „Stop“: Zusammenfassung für das nächste Mal und Vorschläge für die Welt. */
+async function closeSession(nr, re) {
+  const box = $("#lv-abschluss"); if (!box) return;
+  const notes = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
+  const head = `<div class="kopf"><h3>Sitzung ${nr} beendet</h3><button class="zweit mini" id="lv-fertig">Schließen</button></div>`;
+  const done = () => { liveClosing = 0; state.campaign.liveNr = 0; save(); re(); }; // danach steht die nächste Sitzung bereit
+  const bindClose = () => ($("#lv-fertig").onclick = done);
+  if (!notes.length || !hasKey()) {
+    box.innerHTML = `${head}<p class="klein">${notes.length ? "Ohne KI-Zugang: schreib hier kurz, was passiert ist – das steht beim nächsten Mal oben unter „Vorlesen“." : "Keine Notizen in dieser Sitzung. Schreib hier kurz, was passiert ist – das steht beim nächsten Mal oben unter „Vorlesen“."}</p>
+      <textarea id="lv-sum" rows="4">${esc(state.summaries.find((x) => x.session === nr)?.text || "")}</textarea><div class="zeile"><button id="lv-sum-ok">Speichern</button></div>`;
+    bindClose();
+    $("#lv-sum-ok").onclick = () => { const t = $("#lv-sum").value.trim(); state.summaries = state.summaries.filter((x) => x.session !== nr); if (t) state.summaries.push({ session: nr, text: t }); toast("Für das nächste Mal gespeichert."); done(); };
+    return;
+  }
+  box.innerHTML = `${head}<h4>Was bisher geschah – für das nächste Mal</h4><div class="md" id="lv-sum-text"></div><div id="lv-welt"></div>`;
+  bindClose();
+  try {
+    await summarizeSession(nr, $("#lv-sum-text"));
+    if (!$("#lv-welt")) return;
+    $("#lv-welt").innerHTML = '<p class="denkt">Die KI prüft, was sich in der Welt geändert hat …</p>';
+    const items = await extractWorld(nr);
+    if (!$("#lv-welt")) return;
+    if (items.length) showProposals($("#lv-welt"), items, { session: nr }); else $("#lv-welt").innerHTML = '<p class="klein">Nichts Neues für die Welt.</p>';
+  } catch (e) { toast(errMsg(e), "fehler"); }
+}
+
+/** Vorlesen: „Was bisher geschah“, dann alle Texte der Sitzung in Reihenfolge. */
 function liveVorlesen(box, nr, s, re) {
   const c = state.campaign, p = s.prep, pp = p8(nr), texts = c.liveTexts?.[nr] || [];
   const read = (t) => `<div class="vorlese"><p>${esc(t).replace(/\n+/g, "</p><p>")}</p><button class="mini zweit" data-zeig="${encodeURIComponent(t)}">Den Spielern zeigen</button></div>`;
   const note = (t) => (t ? `<p class="fuer-dich"><b>Für dich:</b> ${esc(t)}</p>` : "");
+  const prev = state.summaries.filter((x) => x.session < nr).sort((a, b) => b.session - a.session)[0];
   let html = "";
+  if (prev) html += `<h3>Was bisher geschah</h3>${read(plain(prev.text.split(/\n\s*(?:\*\*|#|- )/)[0]))}`;
+  else if (p?.rueckblick) html += `<h3>Rückblick</h3>${read(p.rueckblick)}`;
   if (p) {
-    if (p.rueckblick) html += `<h3>Rückblick</h3>${read(p.rueckblick)}`;
     (p.szenen || []).forEach((x, i) => {
       html += `<h3>Szene ${i + 1}: ${esc(x.titel)}</h3>${x.vorlesetext ? read(x.vorlesetext) : ""}${note(x.sl_info)}`;
       if (x.dialoge?.length) html += `<ul class="fuer-dich">${x.dialoge.map((d) => `<li><b>${esc(d.name)}:</b> „${esc(String(d.zitat).replace(/^[„"]|[“"]$/g, ""))}“</li>`).join("")}</ul>`;
@@ -1420,52 +1536,68 @@ function liveVorlesen(box, nr, s, re) {
     if (pp.start) html += `<h3>Einstieg</h3>${read(pp.start)}`;
     if (pp.szenen) html += `<h3>Mögliche Szenen</h3><ul class="fuer-dich">${p8lines(pp.szenen).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   }
-  if (texts.length) html += `<h3>Bereitgelegte Texte</h3>${texts.map((t) => `<div class="vorlese-titel"><b>${esc(t.titel)}</b><button class="mini zweit" data-text-weg="${t.id}" title="Entfernen">✕</button></div>${read(t.text)}`).join("")}`;
+  if (texts.length) html += `<h3>Vorlesetexte</h3>${texts.map((t) => `<div class="vorlese-titel"><b>${esc(t.titel)}</b></div>${read(t.text)}`).join("")}`;
   if (p?.abschluss) html += `<h3>Schluss</h3>${read(p.abschluss)}`;
   box.innerHTML = html || `<div class="leer live-leer"><p><b>Für diese Sitzung gibt es noch keine Texte zum Vorlesen.</b></p>
-    <p>So kommen sie hierher: im <a href="#orakel">Orakel</a> unter „Ausarbeitung“, oder im <a href="#assistent">SL-Assistenten</a> unter einer Antwort „Übernehmen ▾ → In den Live-Modus“.</p></div>`;
+    <p>Vorbereiten unter <a href="#start">Kampagnen</a> → Sitzungen – oder hier rechts unter „Nachschlagen“ spontan einen Text erzeugen.</p></div>`;
   $$("[data-zeig]", box).forEach((b) => (b.onclick = () => shareScene({ kind: "text", text: decodeURIComponent(b.dataset.zeig) }, "Vorlesetext")));
-  $$("[data-text-weg]", box).forEach((b) => (b.onclick = () => { c.liveTexts[nr] = texts.filter((t) => t.id !== b.dataset.textWeg); save(); re(); }));
 }
 
-/** Reiter „Nachschlagen“: ein Suchfeld für Regeln (Bibliothek) und alles aus der Kampagne. */
-function liveNachschlagen(box, nr) {
+/** Nachschlagen: Regeln + Kampagne in einem Feld, dazu „Text zum Vorlesen erzeugen“ und „Ich hänge fest“. */
+function liveNachschlagen(box, nr, s, re) {
   box.innerHTML = `
-    <div class="live-suche"><input id="lv-q" type="search" placeholder="Regel oder Begriff, z. B. Ringen, Mira, Glockenturm" value="${esc(liveQuery)}" autocomplete="off"></div>
-    <div id="lv-treffer"></div>
-    <div class="live-ki">
-      <button id="lv-ki" class="zweit">KI fragen</button><span class="klein">Kurze Antwort aus deinen Büchern und der Kampagne – auch „Ich hänge fest, was jetzt?“</span>
-      <div id="lv-antwort" class="md">${liveAnswer ? md(liveAnswer) : ""}</div>
-    </div>`;
+    <div class="live-suche"><input id="lv-q" type="search" placeholder="Regel, Begriff oder Wunsch – z. B. Ringen, Mira, „die Taverne am Hafen“" value="${esc(liveQuery)}" autocomplete="off"></div>
+    <div class="zeile live-ki-knoepfe"><button id="lv-text" class="zweit">Text zum Vorlesen erzeugen</button><button id="lv-fest" class="zweit">Ich hänge fest</button><button id="lv-frage" class="zweit">KI fragen</button></div>
+    <div id="lv-antwort" class="live-antwort">${liveAnswer ? `<div class="md">${md(liveAnswer)}</div>` : ""}</div>
+    <div id="lv-treffer"></div>`;
+  const answerButtons = () => {
+    if (!liveAnswer) return;
+    $("#lv-antwort").insertAdjacentHTML("beforeend", `<div class="zeile">${liveAnswerKind === "text" ? `<button class="mini" id="lv-uebernehmen">In die Vorlesetexte</button>` : ""}<button class="mini zweit" id="lv-zeig">Den Spielern zeigen</button></div>`);
+    $("#lv-uebernehmen")?.addEventListener("click", () => { addLiveText(liveAnswer, nr); toast("In die Vorlesetexte übernommen."); liveAnswer = ""; re(); });
+    $("#lv-zeig").onclick = () => shareScene({ kind: "text", text: plain(liveAnswer) }, "Text");
+  };
+  answerButtons();
   let timer;
   const find = async () => {
     const q = $("#lv-q").value.trim(); liveQuery = q;
-    if (q.length < 2) { $("#lv-treffer").innerHTML = state.docs.length ? "" : `<p class="klein">Noch kein Regelwerk geladen – in <a href="#bibliothek">Nachschlagen</a> eins hinzufügen.</p>`; return; }
+    if (q.length < 2) { $("#lv-treffer").innerHTML = state.docs.length ? "" : `<p class="klein">Noch kein Regelwerk geladen – unter <a href="#bibliothek">Nachschlagen</a> eins hinzufügen.</p>`; return; }
     const ql = q.toLowerCase();
     const camp = campaignFacts().filter((f) => (f.titel + " " + f.text).toLowerCase().includes(ql)).slice(0, 6);
     const rules = state.docs.length ? await search(q, { k: 6 }) : [];
-    if ($("#lv-q")?.value.trim() !== q) return; // inzwischen weitergetippt
+    if ($("#lv-q")?.value.trim() !== q) return;
     $("#lv-treffer").innerHTML = `
       ${camp.length ? `<h4>Aus der Kampagne</h4>${camp.map((f) => `<div class="treffer"><b>${esc(f.titel)}</b> <span class="tag">${esc(f.art)}</span><p>${highlight(esc(f.text.slice(0, 500)), q)}</p></div>`).join("")}` : ""}
       ${rules.length ? `<h4>Aus den Regeln</h4>${rules.map((h) => `<div class="treffer"><span class="quelle">${esc(h.docName)} S. ${h.page}</span><p>${highlight(esc(h.text.slice(0, 700)), q)}${h.text.length > 700 ? " …" : ""}</p></div>`).join("")}` : ""}
-      ${!camp.length && !rules.length ? `<p class="klein">Nichts gefunden. Anders formulieren oder die KI fragen.</p>` : ""}`;
+      ${!camp.length && !rules.length ? `<p class="klein">Nichts gefunden – anders formulieren oder die KI fragen.</p>` : ""}`;
   };
   $("#lv-q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(find, 250); });
   $("#lv-q").addEventListener("keydown", (e) => e.key === "Enter" && find());
-  if (liveQuery) find(); else find();
-  $("#lv-ki").onclick = async (ev) => {
-    const q = $("#lv-q").value.trim() || "Ich hänge fest – was kann jetzt passieren?";
+  find();
+  const run = async (btn, kind, fn) => {
     if (needKey()) return;
-    const btn = ev.currentTarget; btn.disabled = true;
-    const recent = state.log.filter((l) => l.session === nr).slice(-6).map((l) => "- " + l.text).join("\n");
-    const offen = (p8(nr)?.geheimnisse || []).filter((g) => !g.ok).map((g) => "- " + g.t).join("\n");
-    try {
-      const { system } = await buildSystem({ query: q, useLib: true, useMem: true, extra: `Die Spielleitung leitet gerade live (Sitzung ${nr}). Antworte kurz und sofort nutzbar (höchstens 8 Zeilen), Regeln mit Quelle. Hängt sie fest: drei Wege, wie es weitergeht, einer davon bringt ein offenes Geheimnis ins Spiel.${recent ? `\nZULETZT PASSIERT:\n${recent}` : ""}${offen ? `\nNOCH NICHT AUFGEDECKT (nur SL):\n${offen}` : ""}` });
-      liveAnswer = await streamInto($("#lv-antwort"), { system, messages: [{ role: "user", content: q }], effort: "low", maxTokens: 2000 });
-    } catch {}
+    btn.disabled = true; $("#lv-antwort").innerHTML = '<div class="md"></div>';
+    try { liveAnswer = await fn($("#lv-antwort .md")); liveAnswerKind = kind; answerButtons(); } catch {}
     btn.disabled = false;
   };
-  $("#lv-q").focus();
+  const ctx = () => {
+    const recent = state.log.filter((l) => l.session === nr).slice(-6).map((l) => "- " + l.text).join("\n");
+    const offen = (p8(nr)?.geheimnisse || []).filter((g) => !g.ok).map((g) => "- " + g.t).join("\n");
+    return `Die Spielleitung leitet gerade live (Sitzung ${nr}). Antworte kurz und sofort nutzbar, Regeln mit Quelle.${recent ? `\nZULETZT PASSIERT:\n${recent}` : ""}${offen ? `\nNOCH NICHT AUFGEDECKT (nur SL):\n${offen}` : ""}`;
+  };
+  $("#lv-text").onclick = (e) => {
+    const wish = $("#lv-q").value.trim();
+    if (!wish) return toast("Oben kurz beschreiben, was vorgelesen werden soll – z. B. „Ankunft in der Taverne“.", "warn");
+    run(e.currentTarget, "text", (el) => genReadText(nr, wish, el));
+  };
+  $("#lv-fest").onclick = (e) => run(e.currentTarget, "hilfe", async (el) => {
+    const { system } = await buildSystem({ query: $("#lv-q").value, useLib: false, useMem: true, extra: ctx() });
+    return streamInto(el, { system, effort: "low", maxTokens: 1500, messages: [{ role: "user", content: `Ich hänge fest${$("#lv-q").value.trim() ? ` (Lage: ${$("#lv-q").value.trim()})` : ""}. Gib mir drei Wege, wie es jetzt weitergeht (je 1–2 Sätze, einer bringt ein offenes Geheimnis oder einen Faden ins Spiel), einen Satz zum Vorlesen und einen Namen für eine spontane Figur.` }] });
+  });
+  $("#lv-frage").onclick = (e) => {
+    const q = $("#lv-q").value.trim();
+    if (!q) return toast("Oben eine Frage eingeben.", "warn");
+    run(e.currentTarget, "frage", async (el) => { const { system } = await buildSystem({ query: q, useLib: true, useMem: true, extra: ctx() }); return streamInto(el, { system, effort: "low", maxTokens: 2000, messages: [{ role: "user", content: q }] }); });
+  };
 }
 
 /** Alles Erarbeitete der Kampagne als durchsuchbare Liste. */

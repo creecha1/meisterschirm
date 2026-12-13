@@ -1,6 +1,13 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.4";
+export const VERSION = "1.5";
 export const CHANGELOG = [
+  { v: "1.5", d: "Dezember 2026", t: "Vorbereiten und Spielen", p: [
+    "Kampagnen → Sitzungen ist die Werkbank: Vorlesetexte bearbeiten, ordnen, erzeugen; „Mit KI ausarbeiten“ direkt an der Sitzung; Hinweis „spielbereit“",
+    "Live-Modus: Kampagne und Sitzung oben wählen, großes Start/Stop mit Uhr",
+    "Stop schreibt „Was bisher geschah“ und schlägt Änderungen an der Welt vor – beim nächsten Mal steht die Zusammenfassung oben unter „Vorlesen“",
+    "Auf Tablet und Laptop: Vorlesen links, Nachschlagen oder Kampagne rechts gleichzeitig",
+    "„Text zum Vorlesen erzeugen“ im Live-Modus; Notizen sichtbar gespeichert",
+    "Am Handy steht oben, welche Seite offen ist" ] },
   { v: "1.4", d: "Dezember 2026", t: "Live-Modus, aufgeräumt", p: [
     "Nur noch drei Reiter: Vorlesen, Nachschlagen, Kampagne",
     "Vorlesen: alle Texte der Sitzung in Reihenfolge, groß und ruhig – Rückblick, Szenen, bereitgelegte Texte, Schluss",
