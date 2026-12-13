@@ -7,6 +7,9 @@ import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
 import { KINDS as HANDOUT_KINDS, EMPTY as HANDOUT_EMPTY, drawHandout, handoutText } from "./handouts.js";
 import * as Sound from "./sound.js";
 import * as Costs from "./costs.js";
+import * as Share from "./share.js";
+import { createFog, paint, encodeFog, drawFog } from "./fog.js";
+import qrcode from "../vendor/qrcode.mjs";
 import { createGlossary, activeGlossary, parseEntries, mergeEntries, toCSV, glossaryPrompt, migrateGlossary } from "./glossary.js";
 
 // ======================================================================
@@ -86,6 +89,7 @@ const VIEWS = {
   charaktere: { title: "Charaktere", icon: "🛡️", render: viewCharaktere },
   kampf: { title: "Würfel & Kampf", icon: "🎲", render: viewKampf },
   klang: { title: "Klangkulisse", icon: "🎵", render: viewKlang },
+  teilen: { title: "Spieleransicht", icon: "📺", render: viewTeilen },
   log: { title: "Sitzungslog", icon: "📜", render: viewLog },
   uebersetzen: { title: "Übersetzen", icon: "🌐", render: viewUebersetzen },
   glossar: { title: "Glossar", icon: "🔤", render: viewGlossar },
@@ -272,6 +276,7 @@ function viewAssistent(main) {
     if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
     if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
     if (b.dataset.act === "kampf") chatToCombat(m.content, b);
+    if (b.dataset.act === "zeigen") shareScene({ kind: "text", text: m.content }, "Text");
   });
 }
 
@@ -279,7 +284,7 @@ function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble du">${esc(m.content)}</div>`;
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
-    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button></div></div>`;
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}">🧠 Ins Gedächtnis</button><button class="mini" data-act="log" data-i="${i}">📜 Ins Log</button><button class="mini" data-act="kampf" data-i="${i}">⚔️ In den Kampf</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">📺 Zeigen</button></div></div>`;
 }
 
 // ======================================================================
@@ -386,9 +391,23 @@ function viewKarten(main) {
         </details>
         <div class="zeile"><button id="m-neu" class="zweit">🎲 Neu würfeln</button><button id="m-png" class="zweit">⬇ PNG</button></div>
         <button id="m-mem" class="zweit">🧠 Orte ins Gedächtnis</button>
+        <fieldset class="nebel">
+          <legend>🌫️ Nebel des Krieges</legend>
+          <label><input type="checkbox" id="n-an" ${mapState.fog ? "checked" : ""}> Nebel an</label>
+          <div id="n-werkzeug" ${mapState.fog ? "" : "hidden"}>
+            <div class="zeile kompakt">
+              <label><input type="radio" name="n-modus" value="0" checked> Aufdecken</label>
+              <label><input type="radio" name="n-modus" value="1"> Verdecken</label>
+            </div>
+            <label>Pinsel <input type="range" id="n-groesse" min="1" max="14" step="1" value="${mapState.fogBrush || 5}"></label>
+            <div class="zeile"><button id="n-alles-weg" class="zweit mini">Alles aufdecken</button><button id="n-alles-zu" class="zweit mini">Alles verdecken</button></div>
+            <p class="klein">Mit Maus oder Finger auf der Karte malen. Du siehst die Karte durch einen Schleier, die Spieler nur das Aufgedeckte.</p>
+          </div>
+        </fieldset>
+        <button id="m-zeigen">📺 Den Spielern zeigen</button>
       </section>
       <section class="karte leinwand">
-        <canvas id="m-canvas"></canvas>
+        <div class="karten-stapel"><canvas id="m-canvas"></canvas><canvas id="m-nebel" class="nebel-ebene"></canvas></div>
         <div id="m-legende" class="md"></div>
       </section>
     </div>`;
@@ -407,6 +426,44 @@ function viewKarten(main) {
   $("#m-desc").addEventListener("change", () => { mapState.desc = $("#m-desc").value; mapState.keywords = mapState.desc; });
   $("#m-neu").onclick = () => { $("#m-seed").value = String(Math.floor(Math.random() * 99999)); read(); draw(); };
   $("#m-png").onclick = () => canvas.toBlob((b) => download(`${(mapState.title || "karte").replace(/\W+/g, "_")}.png`, b));
+  // ---------- Nebel des Krieges ----------
+  const fogCanvas = $("#m-nebel");
+  const mapKey = () => `${mapState.type}|${mapState.style}|${mapState.seed}|${mapState.title}`;
+  const drawFogLayer = () => {
+    fogCanvas.width = canvas.width; fogCanvas.height = canvas.height;
+    const fctx = fogCanvas.getContext("2d"); fctx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+    if (mapState.fog) drawFog(fctx, mapState.fog, fogCanvas.width, fogCanvas.height, "sl");
+    fogCanvas.classList.toggle("aktiv", !!mapState.fog);
+  };
+  let fogSendTimer = null;
+  const sendFog = (now = false) => {
+    clearTimeout(fogSendTimer);
+    const go = () => Share.updateFog(mapKey(), mapState.fog ? encodeFog(mapState.fog) : null);
+    now ? go() : (fogSendTimer = setTimeout(go, 120));
+  };
+  $("#n-an").onchange = (e) => {
+    mapState.fog = e.target.checked ? createFog(canvas.width, canvas.height, true) : null;
+    $("#n-werkzeug").hidden = !e.target.checked; drawFogLayer(); sendFog(true);
+  };
+  $("#n-groesse").oninput = (e) => (mapState.fogBrush = Number(e.target.value));
+  $("#n-alles-weg").onclick = () => { if (mapState.fog) { mapState.fog.cells.fill(0); drawFogLayer(); sendFog(true); } };
+  $("#n-alles-zu").onclick = () => { if (mapState.fog) { mapState.fog.cells.fill(1); drawFogLayer(); sendFog(true); } };
+  let painting = false, raf = 0;
+  const paintAt = (ev) => {
+    if (!mapState.fog) return;
+    const r = fogCanvas.getBoundingClientRect();
+    const x = (ev.clientX - r.left) * (fogCanvas.width / r.width), y = (ev.clientY - r.top) * (fogCanvas.height / r.height);
+    const value = Number($('input[name="n-modus"]:checked').value);
+    if (paint(mapState.fog, x, y, mapState.fogBrush || 5, value)) {
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(drawFogLayer); sendFog();
+    }
+  };
+  fogCanvas.addEventListener("pointerdown", (ev) => { if (!mapState.fog) return; painting = true; fogCanvas.setPointerCapture(ev.pointerId); paintAt(ev); ev.preventDefault(); });
+  fogCanvas.addEventListener("pointermove", (ev) => painting && paintAt(ev));
+  const endPaint = () => { if (painting) { painting = false; sendFog(true); } };
+  fogCanvas.addEventListener("pointerup", endPaint); fogCanvas.addEventListener("pointercancel", endPaint);
+  $("#m-zeigen").onclick = () => shareScene({ kind: "karte", key: mapKey(), title: mapState.title || "", src: canvas.toDataURL("image/jpeg", 0.85), fog: mapState.fog ? encodeFog(mapState.fog) : null }, "Karte");
+
   $("#m-mem").onclick = () => {
     if (!mapState.legend?.length) return toast("Erst mit KI beschriften, dann gibt es Ortsbeschreibungen.", "warn");
     for (const l of mapState.legend) state.campaign.entities.push({ id: uid(), type: "ort", name: l.name, text: l.text + (mapState.title ? ` (Karte: ${mapState.title})` : "") });
@@ -437,6 +494,7 @@ Die Namen sollen zur Sprache und zum Ton der Kampagne passen.`,
     btn.disabled = false; btn.textContent = "✨ Mit KI gestalten & beschriften";
   };
   draw();
+  drawFogLayer();
 }
 
 
@@ -468,7 +526,7 @@ function viewHandouts(main) {
         </details>
         <div class="zeile"><button id="h-alt" class="zweit">🎲 Neu altern</button><button id="h-png" class="zweit">⬇ PNG</button></div>
         <div class="zeile"><button id="h-druck" class="zweit">🖨 Drucken</button><button id="h-mem" class="zweit">🧠 Ins Gedächtnis</button></div>
-        <button id="h-save" class="zweit">💾 Ablegen</button>
+        <div class="zeile"><button id="h-save" class="zweit">💾 Ablegen</button><button id="h-zeigen" class="zweit">📺 Zeigen</button></div>
         <div id="h-ablage"></div>
       </section>
       <section class="karte leinwand"><canvas id="h-canvas"></canvas></section>
@@ -492,6 +550,7 @@ function viewHandouts(main) {
     window.addEventListener("afterprint", done);
     img.onload = () => { window.print(); setTimeout(done, 1000); };
   };
+  $("#h-zeigen").onclick = () => shareScene({ kind: "bild", title: hs.data.titel || "", src: canvas.toDataURL("image/jpeg", 0.88) }, "Handout");
   $("#h-mem").onclick = () => editEntity({ id: uid(), type: "gegenstand", name: `Handout: ${hs.data.titel || hs.data.kopf || HANDOUT_KINDS[hs.kind].name}`, text: handoutText(hs.kind, hs.data) }, null, true);
 
   const ablage = () => {
@@ -710,7 +769,7 @@ function viewKampf(main) {
           <label class="klein"><input type="checkbox" id="k-gegner"> Gegner</label><button id="k-add">+</button>
         </div>
         <div class="zeile"><input id="k-gegnerwunsch" placeholder="KI-Gegner: z. B. 5 Banditen und ein Anführer"><button id="k-ki" class="zweit">✨ Gegner erzeugen</button></div>
-        <div class="zeile"><button id="k-helden" class="zweit mini">+ Charaktere übernehmen</button><button id="k-sort" class="zweit mini">Sortieren</button><button id="k-iniwurf" class="zweit mini">INI für Gegner würfeln (1W20+INI)</button></div>
+        <div class="zeile"><button id="k-helden" class="zweit mini">+ Charaktere übernehmen</button><button id="k-sort" class="zweit mini">Sortieren</button><button id="k-iniwurf" class="zweit mini">INI für Gegner würfeln (1W20+INI)</button><button id="k-zeigen" class="zweit mini" title="Reihenfolge, Runde und Zustände – Gegner ohne LP">📺 Initiative zeigen</button></div>
         <table class="tabelle kampf"><thead><tr><th></th><th>Name</th><th>INI</th><th>LP</th><th>RS</th><th>Zustände</th><th></th></tr></thead><tbody id="k-liste"></tbody></table>
         <div id="k-stat" class="md klein"></div>
       </section>
@@ -743,8 +802,10 @@ function viewKampf(main) {
         <td><input data-f="zustand" value="${esc(x.zustand ?? "")}" placeholder="blutend, liegend …"></td>
         <td><button class="mini" data-act="info" title="Werte">ℹ</button><button class="mini" data-act="del">✕</button></td>
       </tr>`).join("");
+    shareInitiativeIfShown(); // Spieleransicht aktuell halten
   };
   renderList();
+  $("#k-zeigen").onclick = () => shareScene(initiativeScene(), "Initiative");
   const add = (o) => { cb.list.push({ name: "?", ini: 0, lp: "", max: o.lp, rs: "", zustand: "", ...o }); save(); renderList(); };
   $("#k-add").onclick = () => {
     const lp = $("#k-lp").value === "" ? "" : Number($("#k-lp").value);
@@ -1473,6 +1534,95 @@ Sound.setErrorHandler((e) => {
 });
 
 // ======================================================================
+// Ansicht: Spieleransicht (zweites Gerät / zweiter Bildschirm)
+// ======================================================================
+/** Szene an die Spieler schicken; startet die Spieleransicht bei Bedarf. */
+async function shareScene(scene, label = "") {
+  const wasActive = Share.status().active;
+  if (!wasActive) await Share.start();
+  Share.show(scene);
+  toast(wasActive ? `📺 ${label || "Gezeigt"} – die Spieler sehen es jetzt.` : `📺 Spieleransicht gestartet. Spieler verbinden sich über „📺 Spieleransicht“ (Link/QR-Code).`);
+}
+
+const SCENE_NAMES = { leer: "Leerer Bildschirm", bild: "Bild/Handout", karte: "Karte", text: "Text", initiative: "Initiative" };
+
+/** Initiative für Spieler: Helden mit LP, Gegner nur mit grobem Zustand. */
+function initiativeScene() {
+  const cb = state.combat;
+  const condition = (x) => {
+    const lp = Number(x.lp), max = Number(x.max);
+    if (x.lp === "" || isNaN(lp)) return "";
+    if (lp <= 0) return "kampfunfähig";
+    if (!max || lp >= max) return "unverletzt";
+    return lp <= max / 3 ? "schwer verletzt" : "angeschlagen";
+  };
+  return {
+    kind: "initiative", round: cb.round,
+    list: cb.list.map((x, i) => ({ name: x.name, current: i === cb.turn, gegner: !!x.gegner, zustand: x.zustand || "", status: x.gegner ? condition(x) : (condition(x) === "kampfunfähig" ? "kampfunfähig" : ""), lp: x.gegner ? null : x.lp, max: x.gegner ? null : x.max })),
+  };
+}
+function shareInitiativeIfShown() {
+  if (Share.status().active && Share.current().kind === "initiative") Share.show(initiativeScene());
+}
+
+function viewTeilen(main) {
+  const st = Share.status();
+  if (!st.active) {
+    main.innerHTML = `
+      <section class="karte">
+        <h2>📺 Spieleransicht</h2>
+        <p>Zeig den Spielern Karten (mit Nebel des Krieges), Handouts, Vorlesetexte und die Initiative-Reihenfolge – auf ihren Handys, einem Tablet in der Tischmitte oder einem zweiten Bildschirm.</p>
+        <ul class="klein">
+          <li>Die Spieler sehen <b>nur, was du mit „📺 Zeigen“ freigibst</b> – nie Gedächtnis, Notizen oder Gegnerwerte.</li>
+          <li>Andere Geräte verbinden sich direkt (WebRTC). Nur für den Verbindungsaufbau wird kurz der kostenlose PeerJS-Server (0.peerjs.com) benutzt; die Inhalte gehen von Gerät zu Gerät.</li>
+          <li>Ein zweites Fenster im selben Browser (z. B. für den Beamer) funktioniert auch ohne Internet.</li>
+        </ul>
+        <button id="t-start">▶ Spieleransicht starten</button>
+      </section>`;
+    $("#t-start").onclick = async () => { await Share.start(); route(); };
+    return;
+  }
+  const qr = qrcode(0, "M"); qr.addData(st.link); qr.make();
+  const netText = { online: "🟢 bereit für andere Geräte", verbinde: "🟡 verbinde mit dem Verbindungsserver …", offline: "🔴 andere Geräte gerade nicht möglich (kein Internet?) – Fenster auf diesem Gerät gehen trotzdem", aus: "" }[st.net] || st.net;
+  main.innerHTML = `
+    <div class="teilen-layout">
+      <section class="karte">
+        <div class="kopf"><h2>📺 Spieleransicht läuft</h2><button id="t-stop" class="zweit">■ Beenden</button></div>
+        <div class="qr">${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
+        <p class="klein">Spieler scannen den Code oder öffnen den Link:</p>
+        <div class="zeile"><input id="t-link" value="${esc(st.link)}" readonly><button id="t-kopie" class="zweit">⧉ Kopieren</button></div>
+        <div class="zeile"><button id="t-fenster" class="zweit">🪟 Fenster auf diesem Gerät öffnen</button><button id="t-neu" class="zweit mini">Neuer Code</button></div>
+        <p class="klein" id="t-status"></p>
+      </section>
+      <section class="karte">
+        <h2>Gerade sichtbar</h2>
+        <p id="t-szene" class="stat"></p>
+        <div class="zeile"><button id="t-leer" class="zweit">⬛ Bildschirm leeren</button><button id="t-ini" class="zweit">⚔️ Initiative zeigen</button></div>
+        <label>Text zeigen (z. B. Vorlesetext, Rätsel, Brief)
+          <textarea id="t-text" rows="5" placeholder="**Überschrift** und Text – Markdown geht."></textarea></label>
+        <button id="t-text-los">📺 Text zeigen</button>
+        <p class="klein">Karten, Handouts und Antworten des Assistenten zeigst du direkt dort mit „📺 Zeigen“.</p>
+      </section>
+    </div>`;
+  const upd = (s = Share.status()) => {
+    if (!$("#t-status")) return;
+    $("#t-status").textContent = `${netText && s.net === st.net ? netText : ({ online: "🟢 bereit für andere Geräte", verbinde: "🟡 verbinde …", offline: "🔴 andere Geräte gerade nicht möglich" }[s.net] || "")} · ${s.players} Gerät${s.players === 1 ? "" : "e"} verbunden`;
+    const sc = s.scene;
+    $("#t-szene").textContent = `${SCENE_NAMES[sc.kind] || sc.kind}${sc.title ? `: ${sc.title}` : ""}`;
+  };
+  upd(); teilenUpd = upd;
+  $("#t-stop").onclick = () => { if (confirm("Spieleransicht beenden? Die Spieler sehen dann nichts mehr.")) { Share.stop(); route(); } };
+  $("#t-kopie").onclick = () => { navigator.clipboard?.writeText(st.link); toast("Link kopiert."); };
+  $("#t-fenster").onclick = () => window.open(st.link, "meisterschirm-spieler");
+  $("#t-neu").onclick = async () => { if (confirm("Neuen Code erzeugen? Der alte Link funktioniert dann nicht mehr.")) { await Share.newCode(); route(); } };
+  $("#t-leer").onclick = () => Share.show({ kind: "leer" });
+  $("#t-ini").onclick = () => shareScene(initiativeScene(), "Initiative");
+  $("#t-text-los").onclick = () => { const t = $("#t-text").value.trim(); if (t) shareScene({ kind: "text", text: t }, "Text"); };
+}
+let teilenUpd = null;
+Share.onStatus((s) => { if (location.hash === "#teilen") teilenUpd?.(s); });
+
+// ======================================================================
 // Designs
 // ======================================================================
 const DESIGNS = { fantasy: "#2b1d14", lovecraft: "#0b110f", scifi: "#040a12" };
@@ -1499,7 +1649,7 @@ const showCostChip = (k = Costs.summary()) => {
 };
 Costs.onCost(showCostChip);
 showCostChip();
-$("#design").onchange = (e) => { state.settings.design = e.target.value; save(); applyDesign(e.target.value); };
+$("#design").onchange = (e) => { state.settings.design = e.target.value; save(); applyDesign(e.target.value); Share.setDesign(e.target.value); };
 renderNav();
 window.addEventListener("hashchange", route);
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
