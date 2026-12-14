@@ -25,6 +25,8 @@ const ENTITY_TYPES = { nsc: "NSC", ort: "Ort", fraktion: "Fraktion", faden: "Off
 function memoryContext(limit = 9000) {
   const c = state.campaign;
   let out = `KAMPAGNE: ${c.name}\n`;
+  const cur = Camp.currentAdv(), multi = Camp.adventures().length > 1;
+  if (multi) out += `AKTUELLES ABENTEUER: ${cur.titel}\n`;
   if (c.pitch) out += `Prämisse: ${c.pitch}\n`;
   if (c.tone) out += `Ton/Stil: ${c.tone}\n`;
   if (scopeDocs().length) out += `Bücher dieser Kampagne: ${scopeDocs().map((d) => `${d.name} (${KINDS[d.kind] || d.kind})`).join(", ")}\n`;
@@ -37,11 +39,14 @@ function memoryContext(limit = 9000) {
       out += line;
     }
   }
+  const prior = Camp.priorContext(cur.id); if (prior) out += `\n${prior}`;
   if (c.notes) out += `\nNOTIZEN DER SPIELLEITUNG:\n${c.notes.slice(0, 1500)}\n`;
   if (c.current) out += `\nGERADE LÄUFT: Sitzung ${c.current}\n`;
-  const sums = state.summaries.slice(-3);
+  // Eigenständige Abenteuer kennen nur ihre eigenen Sitzungen; aufbauende (und die Kampagne mit einem Abenteuer) alle
+  const own = multi && !cur.aufbauend ? new Set(Camp.nrsOf(cur.id)) : null;
+  const sums = state.summaries.filter((x) => !own || own.has(x.session)).slice(-3);
   if (sums.length) out += "\nBISHERIGE SITZUNGEN:\n" + sums.map((s) => `Sitzung ${s.session}: ${s.text}`).join("\n");
-  const recent = state.log.slice(-15);
+  const recent = state.log.filter((l) => !own || own.has(l.session)).slice(-15);
   if (recent.length) out += "\nLETZTE LOGEINTRÄGE:\n" + recent.map((l) => `- (S${l.session}) ${l.text}`).join("\n");
   return out;
 }
@@ -267,7 +272,7 @@ function viewLiveAuswahl(main) {
 // ======================================================================
 // Ansicht: Kampagnen (Startseite) – Liste aller Kampagnen, darunter die aktive mit Reitern
 // ======================================================================
-const CAMP_TABS = [["uebersicht", "Übersicht"], ["sitzungen", "Sitzungen"], ["welt", "Welt"], ["spieler", "Spieler"], ["dokumente", "Dokumente"], ["material", "Material"], ["notizen", "Notizen"]];
+const CAMP_TABS = [["uebersicht", "Übersicht"], ["abenteuer", "Abenteuer"], ["sitzungen", "Sitzungen"], ["welt", "Welt"], ["spieler", "Spieler"], ["dokumente", "Dokumente"], ["material", "Material"], ["notizen", "Notizen"]];
 let campTab = "uebersicht";
 let openSession = 0; // in „Sitzungen“ aufgeklappte Sitzung
 const dateDE = (ts) => (ts ? new Date(ts).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -302,7 +307,7 @@ function viewStart(main) {
   $("#k-neu").onclick = () => newCampaignDialog(main);
   $("#k-bearb").onclick = () => editCampaignDialog(main);
   $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; viewStart(main); }));
-  const tab = { uebersicht: tabUebersicht, sitzungen: tabSitzungen, welt: tabWelt, spieler: tabSpieler, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
+  const tab = { uebersicht: tabUebersicht, abenteuer: tabAbenteuer, sitzungen: tabSitzungen, welt: tabWelt, spieler: tabSpieler, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
   tab($("#k-inhalt"), main);
 }
 
@@ -366,6 +371,7 @@ function tabUebersicht(el, main) {
   const running = c.current === nr && c.current;
   el.innerHTML = `
     ${c.safety?.lines || c.safety?.veils ? `<p class="k-grenzen klein"><b>Absprachen:</b> ${c.safety.lines ? `nie: ${esc(c.safety.lines)}` : ""}${c.safety.lines && c.safety.veils ? " · " : ""}${c.safety.veils ? `nur angedeutet: ${esc(c.safety.veils)}` : ""}</p>` : `<p class="klein k-grenzen">Noch keine Absprachen zu Grenzen (Lines &amp; Veils) – unter „✎ Bearbeiten“ festlegen.</p>`}
+    ${Camp.adventures().length > 1 ? `<p class="klein k-abenteuer">Aktuelles Abenteuer: <b>${esc(Camp.activeAdv().titel)}</b> · <a href="#start" data-to-ab>alle Abenteuer</a></p>` : ""}
     <p class="k-praemisse">${c.pitch ? esc(c.pitch) : `<span class="klein">Noch keine Prämisse – unter „✎ Bearbeiten“ eintragen, dann kennt die KI den Rahmen.</span>`}</p>
     <div class="k-weiter ${running ? "laeuft" : ""}">
       <div><small>${running ? "Läuft gerade" : "Als Nächstes"}</small>
@@ -393,10 +399,95 @@ function tabUebersicht(el, main) {
           <a class="k-weg" href="#assistent"><b>Mit „Ideen &amp; Fragen“</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
           <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
+  $("[data-to-ab]", el)?.addEventListener("click", (e) => { e.preventDefault(); campTab = "abenteuer"; viewStart(main); });
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
   $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); (livePicked = true, go("live")); });
   $("#k-zur")?.addEventListener("click", () => (livePicked = true, go("live")));
   $("#k-ende")?.addEventListener("click", () => finishSession(nr, main));
+}
+
+// ---------- Reiter: Abenteuer ----------
+function newAdventureDialog(main) {
+  const first = Camp.adventures().length === 0;
+  const d = dialog(`
+    <h3>Neues Abenteuer</h3>
+    <label>Titel <input id="d-name" placeholder="z. B. Der Rabenfluch"></label>
+    <div class="k-wege">
+      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>Leer anlegen</b><small>Du planst und schreibst selbst – oder nutzt die Vorbereitung in 8 Schritten.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – für dieses Abenteuer.</small></label>
+    </div>
+    <label class="klein"><input type="checkbox" id="d-aufb" ${first ? "" : "checked"}> Baut auf den früheren Abenteuern auf (die KI kennt deren Rückblick)</label>`,
+    () => {
+      const a = Camp.addAdventure({ titel: $("#d-name").value, aufbauend: $("#d-aufb").checked });
+      Camp.refreshMeta(); save();
+      if (d.querySelector("[name=weg]:checked").value === "orakel") { toast(`„${a.titel}“ angelegt – das Orakel legt los.`); go("orakel"); }
+      else { toast(`„${a.titel}“ angelegt.`); viewStart(main); }
+    }, "Anlegen");
+}
+
+/** Rückblick eines Abenteuers von der KI schreiben lassen – aus Zusammenfassungen und Notizen seiner Sitzungen. */
+async function writeRueckblick(a) {
+  const nrs = Camp.nrsOf(a.id);
+  const sums = state.summaries.filter((x) => nrs.includes(x.session)).map((x) => `Sitzung ${x.session}: ${x.text}`).join("\n\n");
+  const notes = state.log.filter((l) => nrs.includes(l.session) && l.text !== "*Sitzung begonnen*").map((l) => `- (S${l.session}) ${l.text}`).join("\n").slice(-6000);
+  if (!sums && !notes) throw new Error("In diesem Abenteuer gibt es noch keine Zusammenfassungen oder Notizen.");
+  return ask({
+    system: systemPrompt(memoryContext(3000)), effort: "low", maxTokens: 1500,
+    messages: [{ role: "user", content: `Schreibe einen Rückblick auf das Abenteuer „${a.titel}“ für die Spielleitung, höchstens 250 Wörter, sachlich: Was ist geschehen? Welche Entscheidungen der Gruppe hatten Folgen? Was hat sich in der Welt verändert (NSCs, Orte, Fraktionen)? Was ist offen geblieben? Nur Fakten aus dem Material, nichts erfinden.\n\n${sums}${notes ? `\n\nNOTIZEN:\n${notes}` : ""}` }],
+  });
+}
+
+function tabAbenteuer(el, main) {
+  const advs = Camp.adventures(), sess = Camp.sessions(), act = Camp.activeAdv();
+  el.innerHTML = `
+    <p class="klein">Eine Kampagne besteht aus einem oder mehreren Abenteuern. Jedes hat sein eigenes Orakel (Plan und Ausarbeitung), eigene Dokumente und einen Rückblick. Spätere Abenteuer können auf frühere aufbauen – oder eigenständig sein.</p>
+    <div class="zeile"><button id="ab-neu">＋ Neues Abenteuer</button></div>
+    ${advs.map((a, i) => {
+      const ss = sess.filter((x) => x.adv === a.id), played = ss.filter((x) => x.status === "gespielt").length, docs = (a.docIds || []).filter((id) => state.docs.some((d) => d.id === id)).length;
+      return `<article class="abenteuer ${a === act ? "aktiv" : ""}" data-adv="${a.id}">
+        <header><input class="ab-titel" value="${esc(a.titel)}" aria-label="Titel des Abenteuers"><span class="tag">${a.status === "fertig" ? "abgeschlossen" : "läuft"}</span>${a === act ? `<span class="tag ab-aktiv">hier wird gearbeitet</span>` : ""}</header>
+        <p class="klein">${ss.length ? `${played} von ${ss.length} Sitzungen gespielt` : "Noch keine Sitzungen"}${a.oracle?.bible ? ` · Orakel: ${esc(a.oracle.bible.titel)}` : ""}</p>
+        ${i ? `<label class="klein ab-aufb"><input type="checkbox" data-aufb ${a.aufbauend ? "checked" : ""}> Baut auf den früheren Abenteuern auf – die KI kennt deren Rückblick</label>` : ""}
+        <div class="zeile">
+          ${a === act ? "" : `<button class="zweit mini" data-ab-aktiv>Hier arbeiten</button>`}
+          <button class="zweit mini" data-ab-orakel>Im Orakel öffnen</button>
+          <button class="zweit mini" data-ab-sitz>Sitzungen</button>
+          <button class="zweit mini" data-ab-fertig>${a.status === "fertig" ? "Wieder öffnen" : "Abschließen"}</button>
+          ${advs.length > 1 ? `<button class="zweit mini" data-ab-del>Löschen</button>` : ""}
+        </div>
+        <details class="ab-rueck" ${a.rueckblick ? "open" : ""}><summary>Rückblick für spätere Abenteuer</summary>
+          <textarea rows="5" data-rueck placeholder="Was geschah, welche Entscheidungen hatten Folgen, was ist offen? Du kannst es selbst schreiben oder von der KI schreiben lassen.">${esc(a.rueckblick || "")}</textarea>
+          <div class="zeile"><button class="zweit mini" data-ab-rueck>Von der KI schreiben</button></div></details>
+        <details class="ab-dok"><summary>Dokumente dieses Abenteuers (${docs})</summary><div class="ab-dok-panel"></div></details>
+      </article>`;
+    }).join("")}`;
+  $("#ab-neu").onclick = () => newAdventureDialog(main);
+  $$("article.abenteuer", el).forEach((art) => {
+    const a = Camp.advById(art.dataset.adv);
+    $(".ab-titel", art).addEventListener("change", (e) => { a.titel = e.target.value.trim() || a.titel; save(); });
+    $("[data-aufb]", art)?.addEventListener("change", (e) => { a.aufbauend = e.target.checked; save(); });
+    $("[data-rueck]", art).addEventListener("input", (e) => { a.rueckblick = e.target.value; save(); });
+    $("[data-ab-aktiv]", art)?.addEventListener("click", () => { Camp.setActive(a.id); viewStart(main); });
+    $("[data-ab-orakel]", art).addEventListener("click", () => { Camp.setActive(a.id); go("orakel"); });
+    $("[data-ab-sitz]", art).addEventListener("click", () => { Camp.setActive(a.id); campTab = "sitzungen"; viewStart(main); });
+    $("[data-ab-del]", art)?.addEventListener("click", () => {
+      if (!confirm(`Abenteuer „${a.titel}“ löschen? Plan, Ausarbeitung und Dokumentzuordnung gehen verloren. Log, Zusammenfassungen und die Welt bleiben erhalten.`)) return;
+      Camp.removeAdventure(a.id); Camp.refreshMeta(); viewStart(main);
+    });
+    $("[data-ab-rueck]", art).addEventListener("click", async (e) => {
+      if (needKey()) return; const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Schreibt …";
+      try { a.rueckblick = await writeRueckblick(a); save(); viewStart(main); } catch (err) { toast(errMsg(err), "warn"); btn.disabled = false; btn.textContent = "Von der KI schreiben"; }
+    });
+    $("[data-ab-fertig]", art).addEventListener("click", async () => {
+      if (a.status === "fertig") { a.status = "aktiv"; save(); return viewStart(main); }
+      a.status = "fertig"; save();
+      if (!a.rueckblick?.trim() && hasKey() && confirm(`„${a.titel}“ ist abgeschlossen. Soll die KI einen Rückblick schreiben, damit spätere Abenteuer wissen, was geschah?`)) {
+        try { a.rueckblick = await writeRueckblick(a); save(); } catch (err) { toast(errMsg(err), "warn"); }
+      }
+      viewStart(main);
+    });
+    docPanel($(".ab-dok-panel", art), a);
+  });
 }
 
 // ---------- Reiter: Sitzungen ----------
@@ -404,13 +495,16 @@ function tabSitzungen(el, main) {
   const c = state.campaign, o = Camp.oracle();
   const list = Camp.sessions();
   // Ohne Plan und Log gibt es trotzdem Sitzung 1 – so kann man sofort mitschreiben
-  if (!list.length) list.push({ nr: 1, titel: "", ziel: "", plan: null, prep: null, log: [], summary: "", status: "geplant" });
+  if (!list.length) list.push({ nr: Camp.nextNr(), adv: Camp.activeAdv().id, titel: "", ziel: "", plan: null, prep: null, log: [], summary: "", status: "geplant" });
+  const advs = Camp.adventures();
+  // Mehrere Abenteuer: je Abenteuer eine Gruppe mit eigenem „Sitzung anlegen“
+  const groupSessions = (items, fn) => advs.length < 2 ? items.map(fn).join("") : advs.map((a) => `<section class="ab-gruppe"><h3 class="abenteuer-kopf">${esc(a.titel)}${a.status === "fertig" ? ` <small>abgeschlossen</small>` : ""}</h3>${items.filter((x) => x.adv === a.id).map(fn).join("") || '<p class="klein">Noch keine Sitzungen.</p>'}<div class="zeile"><button class="zweit mini" data-s-neu="${a.id}">＋ Sitzung in diesem Abenteuer</button></div></section>`).join("");
   if (!openSession || !list.some((x) => x.nr === openSession)) openSession = c.current || Camp.nextSession();
   const STATUS = { geplant: "geplant", laeuft: "▶ läuft", gespielt: "✓ gespielt" };
   el.innerHTML = `
-    <div class="zeile"><button id="k-s-neu" class="zweit">＋ Sitzung anlegen</button>${o?.sessions?.length ? "" : `<a href="#orakel" class="klein">Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
+    <div class="zeile">${advs.length < 2 ? `<button id="k-s-neu" class="zweit" data-s-neu="${Camp.activeAdv().id}">＋ Sitzung anlegen</button>` : ""}${o?.sessions?.length ? "" : `<a href="#orakel" class="klein">Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
     <div id="k-ende-box"></div>
-    ${list.length ? list.map((s) => {
+    ${list.length ? groupSessions(list, (s) => {
       const prev = state.summaries.find((x) => x.session === s.nr - 1);
       return `
       <details class="k-sitzung s-${s.status}" data-nr="${s.nr}" ${s.nr === openSession ? "open" : ""}>
@@ -430,13 +524,13 @@ function tabSitzungen(el, main) {
           <div class="zeile"><input data-log="${s.nr}" placeholder="Was ist passiert? (Enter speichert)"><button class="zweit" data-log-add="${s.nr}">+</button></div>
           ${s.log.some((l) => l.text !== "*Sitzung begonnen*") ? `<div class="zeile"><button class="zweit mini" data-sum="${s.nr}">${s.summary ? "Zusammenfassung neu schreiben" : "„Was bisher geschah“ schreiben"}</button><button class="zweit mini" data-welt="${s.nr}">Neues für die Welt vorschlagen</button></div><div class="md" data-ausgabe="${s.nr}"></div>` : ""}
         </div>
-      </details>`; }).join("") : `<p class="leer">Noch keine Sitzungen. Lege eine an oder lass das Orakel einen Plan schreiben.</p>`}`;
-  $("#k-s-neu").onclick = () => {
-    const nr = (list.at(-1)?.nr || 0) + 1;
+      </details>`; }) : `<p class="leer">Noch keine Sitzungen. Lege eine an oder lass das Orakel einen Plan schreiben.</p>`}`;
+  $$("[data-s-neu]", el).forEach((b) => (b.onclick = () => {
+    const advId = b.dataset.sNeu, nr = Camp.nextNr();
     const d = dialog(`<h3>Sitzung ${nr} anlegen</h3><label>Titel <input id="d-titel" placeholder="z. B. Ankunft in Kesselbruck"></label><label>Ziel / Notiz <textarea id="d-ziel" rows="3"></textarea></label>`,
-      () => { (c.extraSessions ||= []).push({ nr, titel: $("#d-titel").value.trim(), ziel: $("#d-ziel").value.trim() }); openSession = nr; Camp.refreshMeta(); save(); viewStart(main); }, "Anlegen");
+      () => { openSession = Camp.addSession(advId, { titel: $("#d-titel").value.trim(), ziel: $("#d-ziel").value.trim() }); Camp.refreshMeta(); viewStart(main); }, "Anlegen");
     d.querySelector("#d-titel").focus();
-  };
+  }));
   $$("details.k-sitzung", el).forEach((d) => d.addEventListener("toggle", () => { if (d.open) openSession = Number(d.dataset.nr); }));
   $$("[data-start]", el).forEach((b) => (b.onclick = () => { const nr = Number(b.dataset.start); Camp.startSession(nr); openSession = nr; toast(`▶ Sitzung ${nr} läuft.`); viewStart(main); }));
   $$("[data-ende]", el).forEach((b) => (b.onclick = () => finishSession(Number(b.dataset.ende), main)));
@@ -507,15 +601,17 @@ function tabWelt(el) {
       </ul>
     </details>
     <div class="zeile"><input id="e-filter" placeholder="Suchen …">
-      <select id="e-typ"><option value="">Alle Typen</option>${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
-    <div id="e-liste" class="eintraege"></div>`;
+      <select id="e-typ"><option value="">Alle Typen</option>${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      ${Camp.adventures().length > 1 ? `<select id="e-adv" aria-label="Abenteuer"><option value="">Alle Abenteuer</option>${Camp.adventures().map((a) => `<option value="${a.id}">${esc(a.titel)}</option>`).join("")}</select>` : ""}</div>
+    <div id="e-liste" class="eintraege"></div>`
+  const advs = Camp.adventures();
   const list = () => {
-    const f = $("#e-filter").value.toLowerCase(), t = $("#e-typ").value;
-    const items = c.entities.filter((e) => (!t || e.type === t) && (!f || (e.name + e.text).toLowerCase().includes(f)));
+    const f = $("#e-filter").value.toLowerCase(), t = $("#e-typ").value, av = $("#e-adv")?.value || "";
+    const items = c.entities.filter((e) => (!t || e.type === t) && (!av || e.adv === av) && (!f || (e.name + e.text).toLowerCase().includes(f)));
     $("#e-liste").innerHTML = items.length
       ? items.slice().reverse().map((e) => `
         <article class="eintrag" data-id="${e.id}">
-          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "KI" : "eigen"}</span>` : ""}
+          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${advs.length > 1 && e.adv && Camp.advById(e.adv) ? `<span class="tag adv-tag" title="aus diesem Abenteuer">${esc(Camp.advById(e.adv).titel)}</span>` : ""}${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "KI" : "eigen"}</span>` : ""}
           <span class="aktionen"><button class="mini" data-act="edit" title="Bearbeiten">✎</button><button class="mini" data-act="del" title="Löschen">✕</button></span></header>
           <div class="md">${md(e.text)}</div>
         </article>`).join("")
@@ -524,6 +620,7 @@ function tabWelt(el) {
   list();
   $("#e-filter").addEventListener("input", list);
   $("#e-typ").addEventListener("change", list);
+  $("#e-adv")?.addEventListener("change", list);
   $("#e-neu").onclick = () => editEntity(null, list);
   $("#e-liste").addEventListener("click", (ev) => {
     const btn = ev.target.closest("button"); if (!btn) return;
@@ -629,39 +726,45 @@ function scanDialog(id, rerender) {
 }
 
 /** Reiter „Dokumente“ einer Kampagne: Bücher hochladen oder aus der Bibliothek verknüpfen, Suchbereich der KI. */
-function tabDokumente(el, main) {
-  const c = state.campaign;
+function tabDokumente(el) {
+  el.innerHTML = '<div class="dk-kampagne"></div><div class="dk-hinweis"></div>'; // getrennt, damit das Neuzeichnen des Panels den Hinweis nicht löscht
+  docPanel($(".dk-kampagne", el), state.campaign, { kampagne: true });
+  const advs = Camp.adventures();
+  if (advs.some((x) => x.docIds?.length)) $(".dk-hinweis", el).insertAdjacentHTML("beforeend", `<p class="klein">Zusätzlich in einzelnen Abenteuern: ${advs.filter((x) => x.docIds?.length).map((x) => `${esc(x.titel)} (${x.docIds.filter((id) => state.docs.some((d) => d.id === id)).length})`).join(", ")} – unter „Abenteuer“.</p>`);
+}
+/** Bücher einer Kampagne oder eines Abenteuers (owner hat docIds): hochladen, verknüpfen, lösen. */
+function docPanel(el, c, { kampagne = false } = {}) {
   const render = () => {
     const ids = (c.docIds || []).filter((id) => state.docs.some((d) => d.id === id));
     const linked = ids.map((id) => state.docs.find((d) => d.id === id));
     const free = state.docs.filter((d) => !ids.includes(d.id));
     el.innerHTML = `
-      <p class="klein">Hier liegen die Bücher dieser Kampagne – das Grundregelwerk, Erweiterungen, Hausregeln, Abenteuer, Tabellen. Der Assistent und alle KI-Funktionen suchen <b>nur in diesen</b>, sobald welche verknüpft sind. Sonst durchsuchen sie die ganze Bibliothek.</p>
-      <p class="d-bereich">${linked.length && !c.docAll ? `Suchbereich: <b>${linked.length} Buch${linked.length === 1 ? "" : "er"} dieser Kampagne</b>` : `Suchbereich: <b>ganze Bibliothek</b> (${state.docs.length} Buch${state.docs.length === 1 ? "" : "er"})${linked.length ? " – du hast „immer alles durchsuchen“ gewählt" : " – noch nichts verknüpft"}`}</p>
+      ${kampagne ? `<p class="klein">Hier liegen die Bücher dieser Kampagne – das Grundregelwerk, Erweiterungen, Hausregeln, Abenteuer, Tabellen. Der Assistent und alle KI-Funktionen suchen <b>nur in diesen</b> (und in denen des aktuellen Abenteuers), sobald welche verknüpft sind. Sonst durchsuchen sie die ganze Bibliothek.</p>` : `<p class="klein">Bücher nur für dieses Abenteuer, zum Beispiel das fertige Abenteuerbuch oder Werte-Sheets. Sie gelten zusätzlich zu den Büchern der Kampagne.</p>`}
+      ${kampagne ? `<p class="d-bereich">${linked.length && !c.docAll ? `Suchbereich: <b>${linked.length} Buch${linked.length === 1 ? "" : "er"} dieser Kampagne</b>` : `Suchbereich: <b>ganze Bibliothek</b> (${state.docs.length} Buch${state.docs.length === 1 ? "" : "er"})${linked.length ? " – du hast „immer alles durchsuchen“ gewählt" : " – noch nichts verknüpft"}`}</p>` : ""}
       <div class="zeile"><select id="dk-art" aria-label="Rolle">${kindOptions("regelwerk")}</select>
         <label class="datei">Buch hochladen<input type="file" id="dk-datei" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label>
         ${free.length ? `<select id="dk-frei" aria-label="Aus der Bibliothek">${free.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select><button class="zweit" id="dk-verknuepfen">Aus der Bibliothek verknüpfen</button>` : ""}</div>
       <div id="dk-status" class="klein"></div>
       ${linked.length ? `<div class="tabelle-scroll"><table class="tabelle"><tr><th>Titel</th><th>Rolle</th><th>Seiten</th><th></th></tr>${linked.map((d) => docRow(d, { linked: true })).join("")}</table></div>` : `<p class="leer">Noch kein Buch in dieser Kampagne.</p>`}
-      <label class="klein"><input type="checkbox" id="dk-alle" ${c.docAll ? "checked" : ""}> Immer die ganze Bibliothek durchsuchen, auch wenn Bücher verknüpft sind</label>
+      ${kampagne ? `<label class="klein"><input type="checkbox" id="dk-alle" ${c.docAll ? "checked" : ""}> Immer die ganze Bibliothek durchsuchen, auch wenn Bücher verknüpft sind</label>` : ""}
       <p class="klein">Abenteuerbücher sind für dich gedacht. Antworten daraus können Geheimnisse enthalten – prüfe sie vor „Zeigen“ oder Handouts auf Spoiler.</p>`;
-    bindDocTable(el, render);
-    $("#dk-datei").onchange = async (e) => {
+    $("#dk-datei", el).onchange = async (e) => {
       for (const f of e.target.files) {
         try {
-          $("#dk-status").textContent = `Lese „${f.name}" …`;
-          const r = await importFile(f, $("#dk-art").value, (i, n) => ($("#dk-status").textContent = `Lese „${f.name}": Seite ${i} von ${n}`));
+          $("#dk-status", el).textContent = `Lese „${f.name}" …`;
+          const r = await importFile(f, $("#dk-art", el).value, (i, n) => ($("#dk-status", el).textContent = `Lese „${f.name}": Seite ${i} von ${n}`));
           (c.docIds ||= []).push(r.id); save();
-          toast(r.scan ? `„${f.name}" ist eingescannt: ${r.scan} Seiten ohne Text.` : `„${f.name}" ist jetzt Teil dieser Kampagne (${r.pages} Seiten).`);
+          toast(r.scan ? `„${f.name}" ist eingescannt: ${r.scan} Seiten ohne Text.` : `„${f.name}" ist jetzt Teil ${kampagne ? "dieser Kampagne" : "dieses Abenteuers"} (${r.pages} Seiten).`);
           if (r.scan) { render(); scanDialog(r.id, render); }
         } catch (err) { toast(`${f.name}: ${errMsg(err)}`, "fehler"); }
       }
       render();
     };
-    $("#dk-verknuepfen")?.addEventListener("click", () => { (c.docIds ||= []).push($("#dk-frei").value); save(); render(); });
-    $("#dk-alle").onchange = (e) => { c.docAll = e.target.checked; save(); render(); };
+    $("#dk-verknuepfen", el)?.addEventListener("click", () => { (c.docIds ||= []).push($("#dk-frei", el).value); save(); render(); });
+    if (kampagne) $("#dk-alle", el).onchange = (e) => { c.docAll = e.target.checked; save(); render(); };
     el.querySelectorAll('[data-act="unlink"]').forEach((b) => (b.onclick = () => { c.docIds = c.docIds.filter((x) => x !== b.dataset.id); save(); render(); }));
   };
+  bindDocTable(el, render); // einmal, nicht bei jedem Neuzeichnen (sonst öffnet ein Klick mehrere Dialoge)
   render();
 }
 
@@ -718,7 +821,7 @@ function showProposals(el, items, { onDone, st, store, session = 0 } = {}) {
 
 function editEntity(e, after, prefilledNew = false) {
   const isNew = !e || prefilledNew;
-  e = e || { id: uid(), type: "nsc", name: "", text: "" };
+  e = e || { id: uid(), type: "nsc", name: "", text: "", adv: Camp.activeAdv().id };
   dialog(`
     <h3>${isNew ? "Neuer Eintrag" : "Eintrag bearbeiten"}</h3>
     <label>Typ <select id="d-typ">${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}" ${k === e.type ? "selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -1715,7 +1818,12 @@ function viewLive(main) {
   if (!c.current && list.length && !list.some((x) => x.nr === nr) && nr !== Camp.nextSession()) nr = Camp.nextSession();
   const running = c.current === nr;
   const s = list.find((x) => x.nr === nr) || { nr, titel: "", plan: null, prep: null, log: [] };
-  const choices = [...new Set([...list.map((x) => x.nr), Camp.nextSession()])].sort((a, b) => a - b);
+  const nextNew = list.some((x) => x.nr === Camp.nextSession()) ? 0 : Camp.nextSession(); // eine neue Sitzung am Ende des aktiven Abenteuers
+  const advList = Camp.adventures();
+  const optionHTML = (n) => { const x = list.find((y) => y.nr === n); return `<option value="${n}" ${n === nr ? "selected" : ""}>Sitzung ${n}${x?.titel ? `: ${esc(x.titel)}` : ""}${x?.status === "gespielt" ? " (gespielt)" : ""}</option>`; };
+  const sitzungOptionen = advList.length < 2
+    ? [...new Set([...list.map((x) => x.nr), ...(nextNew ? [nextNew] : [])])].sort((a, b) => a - b).map(optionHTML).join("")
+    : advList.map((a) => `<optgroup label="${esc(a.titel)}">${[...list.filter((x) => x.adv === a.id).map((x) => x.nr), ...(nextNew && a === Camp.activeAdv() ? [nextNew] : [])].map(optionHTML).join("")}</optgroup>`).join("");
   const wide = wideLive();
   if (wide && liveTab === "vorlesen") liveTab = "nachschlagen";
   const TABS = wide ? [["nachschlagen", "Nachschlagen"], ["kampagne", "Kampagne"]] : [["vorlesen", "Vorlesen"], ["nachschlagen", "Nachschlagen"], ["kampagne", "Kampagne"]];
@@ -1724,7 +1832,7 @@ function viewLive(main) {
     <div class="live-kopf">
       <div class="live-wahl">
         <select id="lv-kamp" aria-label="Kampagne">${state.campaigns.map((m) => `<option value="${m.id}" ${Camp.isActive(m.id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select>
-        <select id="lv-sitzung" aria-label="Sitzung" ${running ? "disabled" : ""}>${choices.map((n) => { const x = list.find((y) => y.nr === n); return `<option value="${n}" ${n === nr ? "selected" : ""}>Sitzung ${n}${x?.titel ? `: ${esc(x.titel)}` : ""}${x?.status === "gespielt" ? " (gespielt)" : ""}</option>`; }).join("")}</select>
+        <select id="lv-sitzung" aria-label="Sitzung" ${running ? "disabled" : ""}>${sitzungOptionen}</select>
       </div>
       <div class="live-start-stop">${running ? `<span class="live-uhr" id="lv-uhr"></span><button id="lv-stop" class="live-stop">■ Stop</button>` : `<button id="lv-start" class="or-haupt">▶ Start</button>`}</div>
     </div>
@@ -1743,7 +1851,7 @@ function viewLive(main) {
     </div>`;
   const re = () => viewLive(main);
   $("#lv-kamp").onchange = async (e) => { try { await Camp.switchTo(e.target.value); updateNavCampaign(); liveClosing = 0; re(); } catch (err) { toast(errMsg(err), "fehler"); } };
-  $("#lv-sitzung").onchange = (e) => { c.liveNr = Number(e.target.value); save(); re(); };
+  $("#lv-sitzung").onchange = (e) => { c.liveNr = Number(e.target.value); Camp.setActive(Camp.advOf(c.liveNr).id); save(); re(); }; // das Abenteuer der Sitzung wird zum aktiven (Suchbereich der KI)
   $$("[data-lt]", main).forEach((b) => (b.onclick = () => { liveTab = b.dataset.lt; re(); }));
   $$("[data-tool]", main).forEach((b) => (b.onclick = () => openTool(b.dataset.tool)));
   renderTool();

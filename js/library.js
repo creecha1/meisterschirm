@@ -1,6 +1,7 @@
 // Bibliothek: Regelwerke und Gamebooks einlesen, in Abschnitte zerlegen, lokal durchsuchen (BM25).
 import { chunks, kv, state, save, saveNow, uid } from "./store.js";
 import { costOf } from "./costs.js";
+import * as Camp from "./campaigns.js";
 import { readPages, READ_MODEL } from "./ai.js";
 
 /** Rollen von Dokumenten. Regeln sind die, aus denen die KI Regeln mit Seitenzahl zitiert. */
@@ -236,7 +237,8 @@ async function buildIndex() {
 export function scopeIds() {
   const c = state.campaign;
   if (c.docAll) return null;
-  const ids = (c.docIds || []).filter((id) => state.docs.some((d) => d.id === id));
+  const linked = [...(c.docIds || []), ...(Camp.currentAdv()?.docIds || [])]; // Bücher der Kampagne + des aktuellen Abenteuers
+  const ids = [...new Set(linked)].filter((id) => state.docs.some((d) => d.id === id));
   return ids.length ? ids : null;
 }
 /** Die Dokumente im Suchbereich. */

@@ -34,7 +34,7 @@ function adoptBanner(o) {
   return `<div class="hinweis or-adopt"><b>Soll daraus eine Kampagne werden?</b> Dann landen Plan und Ausarbeitung dort, und NSCs, Orte und Fraktionen kommen in ihre Welt.
     <div class="zeile">${campaignEmpty()
       ? `<button id="or-hier" class="or-haupt">✓ Kampagne „${esc(o.bible.titel)}“ anlegen</button>`
-      : `<button id="or-neu-kamp" class="or-haupt">Als neue Kampagne anlegen</button><button id="or-hier" class="zweit">In „${esc(state.campaign.name)}“ übernehmen</button>`}</div></div>`;
+      : `<button id="or-neu-kamp" class="or-haupt">Als neue Kampagne anlegen</button><button id="or-hier" class="zweit">Als Abenteuer in „${esc(state.campaign.name)}“ übernehmen</button>`}</div></div>`;
 }
 const docName = (id) => state.docs.find((d) => d.id === id)?.name || "";
 const same = (a, b) => !!a && !!b && (a.name ?? a.titel) === (b.name ?? b.titel); // nach Neuladen sind es neue Objekte
@@ -50,7 +50,8 @@ Länge: ${s.sessions} Sitzung(en) à ca. ${s.hours} Stunden. Gruppe: ${s.players
 Gewichtung: Kampf ${lvl(s.kampf, "wenig", "mittel", "viel")}, Erkundung ${lvl(s.erkundung, "wenig", "mittel", "viel")}, soziale Szenen ${lvl(s.sozial, "wenig", "mittel", "viel")}.
 Struktur: ${lvl(s.freiheit, "klarer roter Faden", "Mischung aus rotem Faden und Freiheit", "offene Welt/Sandbox mit Fraktionen, die eigenständig handeln")}.
 ${s.taboos.trim() ? `TABUS (dürfen nicht vorkommen): ${s.taboos.trim()}` : ""}
-${style}`.trim();
+${style}
+${Camp.priorContext(Camp.advOfOracle(o)?.id)}`.trim();
 }
 
 async function bookContext(o, query, k = 8) {
@@ -231,7 +232,7 @@ function toMemory(o) {
       else hit.text = text;
       return 0;
     }
-    ents.push({ id: uid(), type, name: String(name), text, src: "ki" }); return 1;
+    ents.push({ id: uid(), type, name: String(name), text, src: "ki", adv: Camp.advOfOracle(o)?.id || "" }); return 1;
   };
   let n = 0;
   n += add("notiz", `${b.titel}`, `${b.praemisse}\n\nGeheimnis (nur SL): ${b.geheimnis}\n\nZeitleiste des Gegenspielers:\n${(b.gegenspieler?.zeitleiste || []).map((t) => `- ${t.wann}: ${t.ereignis}`).join("\n")}\n\nFinale: ${b.finale || ""}`);
@@ -452,10 +453,12 @@ export function viewOrakel(main, ctx) {
         <div class="zeile"><button id="or-planen" class="${o.sessions.length ? "zweit" : "or-haupt"}">${o.sessions.length ? "Neu planen" : "Sitzungen planen"}</button>${o.sessions.length ? `<button id="or-zur-prep" class="or-haupt">Weiter: Ausarbeitung</button>` : ""}<span class="klein">${esc(estimate(requestsLeft(o).plan))}</span></div>
       </section>`;
   }
-  main.innerHTML = `<div class="or-kopf"><div class="or-orb" aria-hidden="true"></div><div><h2>Das Orakel</h2><p class="klein">Aus deinem Regelwerk wird eine ganze Kampagne. ${adopted(o) ? `Gehört zu <a href="#start">${esc(state.campaign.name)}</a>.` : ""}</p></div><button id="or-reset" class="zweit mini">Neu beginnen</button></div>${stepper}${body}`;
+  const advs = Camp.adventures(), advBar = advs.length > 1 ? `<label class="or-abenteuer">Abenteuer <select id="or-adv">${advs.map((a) => `<option value="${a.id}" ${a === Camp.activeAdv() ? "selected" : ""}>${esc(a.titel)}</option>`).join("")}</select></label>` : "";
+  main.innerHTML = `${advBar}<div class="or-kopf"><div class="or-orb" aria-hidden="true"></div><div><h2>Das Orakel</h2><p class="klein">Aus deinem Regelwerk wird eine ganze Kampagne. ${adopted(o) ? `Gehört zu <a href="#start">${esc(state.campaign.name)}</a>.` : ""}</p></div><button id="or-reset" class="zweit mini">Neu beginnen</button></div>${stepper}${body}`;
 
   // ---------- Bedienung ----------
   $$(".or-schritte li.erreicht", main).forEach((li) => (li.onclick = () => { const n = Number(li.dataset.step); if (n <= 3 && !(n === 1 || (n === 2 && o.styles.length) || (n === 3 && o.concepts.length))) return; o.step = n; save(); viewOrakel(main, ctx); }));
+  $("#or-adv")?.addEventListener("change", (e) => { Camp.setActive(e.target.value); viewOrakel(main, ctx); });
   $("#or-reset").onclick = () => { if (confirm("Orakel zurücksetzen? Die bisherige Ausarbeitung dieses Abenteuers geht verloren (Übernommenes in der Welt bleibt).")) { Camp.setOracle(fresh()); viewOrakel(main, ctx); } };
 
   if (o.step === 1) {
@@ -519,10 +522,13 @@ export function viewOrakel(main, ctx) {
     $("#or-zur-prep")?.addEventListener("click", () => { o.step = 6; save(); viewOrakel(main, ctx); });
     $("#or-mem")?.addEventListener("click", () => { const n = toMemory(o); toast(n ? `${n} neue Einträge in der Welt der Kampagne.` : "Welt der Kampagne aktualisiert."); });
     const adopt = () => {
-      Object.assign(state.campaign, { name: o.bible.titel, pitch: o.bible.praemisse, tone: `${o.style?.name || ""}${o.mix ? ` + ${o.mix.name}` : ""}${o.setup.rulebook ? `, ${docName(o.setup.rulebook)}` : ""}` });
       Camp.activeAdv().titel = o.bible.titel;
+      // Eine leere oder noch unbenannte Ein-Abenteuer-Kampagne bekommt Name, Prämisse und Ton; sonst bleibt die Kampagne, wie sie ist
+      if (campaignEmpty() || (Camp.adventures().length === 1 && /^(Meine|Neue) Kampagne$/.test(state.campaign.name))) {
+        Object.assign(state.campaign, { name: o.bible.titel, pitch: o.bible.praemisse, tone: `${o.style?.name || ""}${o.mix ? ` + ${o.mix.name}` : ""}${o.setup.rulebook ? `, ${docName(o.setup.rulebook)}` : ""}` });
+      }
       o.adopted = true; toMemory(o); Camp.refreshMeta(); save(); ctx.onCampaign?.();
-      toast(`Kampagne „${o.bible.titel}“ angelegt – Plan und Ausarbeitung landen ab jetzt automatisch dort.`); rerender();
+      toast(`„${o.bible.titel}“ ist jetzt ein Abenteuer von „${state.campaign.name}“ – NSCs, Orte und Fraktionen sind in der Welt.`); rerender();
     };
     $("#or-hier")?.addEventListener("click", adopt);
     $("#or-neu-kamp")?.addEventListener("click", async () => {

@@ -2,6 +2,12 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.11 – Dezember 2026: Abenteuer in Kampagnen
+- Eine Kampagne besteht aus einem oder mehreren Abenteuern – neuer Reiter „Abenteuer“ zum Anlegen, Umbenennen, Abschließen und Löschen
+- Jedes Abenteuer hat sein eigenes Orakel (Plan, Ausarbeitung) und eigene Dokumente; Sitzungen, Welt und Live-Auswahl sind nach Abenteuern gegliedert
+- Abenteuer können aufeinander aufbauen: Beim Abschließen entsteht ein Rückblick, den die KI in späteren Abenteuern kennt
+- Bestehende Kampagnen werden automatisch zu „Abenteuer 1“, nichts geht verloren
+
 ## 1.10 – Dezember 2026: Dokumente der Kampagne, eingescannte Bücher
 - Neuer Reiter „Dokumente“ in der Kampagne: Bücher hochladen oder aus der Bibliothek verknüpfen – Grundregelwerk, Erweiterungen, Hausregeln, Abenteuer, Tabellen
 - Die KI sucht nur in den Büchern der Kampagne; ist nichts verknüpft, wie bisher in der ganzen Bibliothek
