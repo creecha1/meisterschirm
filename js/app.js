@@ -99,7 +99,7 @@ function needKey() {
 // ======================================================================
 const VIEWS = {
   willkommen: { title: "Startseite", icon: "start", render: viewWillkommen },
-  start: { title: "Kampagnen", icon: "start", render: viewStart },
+  start: { title: "Kampagnen", icon: "tisch", render: viewStart },
   live: { title: "Live-Modus", icon: "live", render: viewLive },
   assistent: { title: "KI fragen", icon: "assistent", render: viewAssistent },
   orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
@@ -127,53 +127,46 @@ function route() {
   const v = VIEWS[name] || VIEWS.start;
   const top = PARENT[name] || name;
   $$("#nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.view === top));
-  openNavFor(top);
   $("#titel").textContent = v.title;
   const main = $("#inhalt");
   main.innerHTML = "";
   main.scrollTop = 0;
-  if (name !== "live") { liveTool = ""; livePicked = false; }
-  const tabs = SUBTABS[top];
+  if (top !== "live") { liveTool = ""; livePicked = false; }
+  if (name === "assistent" || name === "live") schubladeZu();
+  $("#ki-knopf").hidden = name === "assistent" || name === "live";
+  // Im Live-Modus während einer laufenden Sitzung kein Reiter-Streifen (Platz am Tisch); Einsteiger sehen die fortgeschrittenen Reiter nicht
+  let tabs = SUBTABS[top];
+  if (tabs && name === "live" && state.campaign.current) tabs = null;
+  if (tabs) tabs = tabs.filter(([k]) => profi() || !FORTGESCHRITTEN.has(k) || k === name);
   if (tabs) {
     main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}</nav><div id="seite"></div>`;
     v.render($("#seite"));
   } else v.render(main);
+  const dsel = $("#design"); if (dsel) dsel.value = document.documentElement.dataset.theme;
   document.body.classList.remove("nav-offen");
 }
 
-// Menü: Kampagnen oben, darunter zwei aufklappbare Ordner, Einstellungen unten
-// Menü: oben der große Knopf „Spielen“ (Live-Modus), darunter Ordner
-const NAV = [
-  { id: "vorbereiten", title: "Vorbereiten", icon: "tisch", hint: "alles, was du vor der Sitzung machst", items: ["start", "assistent", "orakel", "charaktere", "handouts", "karten", "klang"] },
-  { id: "tisch", title: "Tisch-Extras", icon: "kampf", hint: "große Vollseiten für Sonderfälle – das Wichtigste steckt im Live-Modus", items: ["kampf", "teilen", "spielleitung"] },
-  { id: "werkzeuge", title: "Werkzeuge", icon: "werkzeuge", hint: "für alle Kampagnen", items: ["bibliothek", "uebersetzen"] },
-  "einstellungen",
-];
-// Einsteiger sehen nur das Nötigste, flach ohne Ordner
-const NAV_EINFACH = ["start", "assistent", "orakel", "charaktere", "bibliothek", "einstellungen"];
+// Menü: fünf Punkte – Startseite, ▶ Spielen, Kampagnen, Bibliothek, Einstellungen. Alles andere sind Seiten-Reiter darunter.
+const NAV = ["willkommen", "start", "bibliothek", "einstellungen"];
 const profi = () => state.settings.modus !== "einsteiger";
-const NAV_LABEL = { bibliothek: "Nachschlagen", uebersetzen: "Übersetzen & Glossar" };
+const NAV_LABEL = { start: "Kampagnen", bibliothek: "Bibliothek", willkommen: "Startseite" };
 // Unterseiten: welche Seite im Menü markiert wird, und Reiter oben auf der Seite
-const PARENT = { recherche: "bibliothek", glossar: "uebersetzen", log: "start" };
-const SUBTABS = { bibliothek: [["bibliothek", "Bibliothek"], ["recherche", "Recherche"]], uebersetzen: [["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]] };
+const PARENT = { orakel: "start", charaktere: "start", handouts: "start", karten: "start", klang: "start", log: "start", recherche: "bibliothek", uebersetzen: "bibliothek", glossar: "bibliothek", spielleitung: "live", kampf: "live", teilen: "live" };
+const SUBTABS = {
+  start: [["start", "Kampagne"], ["orakel", "Orakel"], ["charaktere", "Charaktere"], ["handouts", "Handouts"], ["karten", "Karten"], ["klang", "Klangkulisse"]],
+  live: [["live", "Live-Modus"], ["spielleitung", "KI-Spielleitung"], ["kampf", "Würfel & Kampf"], ["teilen", "Spieleransicht"]],
+  bibliothek: [["bibliothek", "Bücher"], ["recherche", "Recherche"], ["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]],
+};
+// Einsteiger sehen nur das Nötigste: die Reiter für Fortgeschrittene fehlen (die Adressen funktionieren weiter)
+const FORTGESCHRITTEN = new Set(["handouts", "karten", "klang", "spielleitung", "kampf", "teilen", "uebersetzen", "glossar"]);
 const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${sub ? "unter" : ""}"><span class="ico">${icon(VIEWS[k].icon)}</span><span>${NAV_LABEL[k] || VIEWS[k].title}</span></a>`;
-const folderOpen = (id) => { try { const v = localStorage.getItem("ms-nav-" + id); return v ? v === "auf" : id === "vorbereiten"; } catch { return id === "vorbereiten"; } };
 /** Großer Knopf „Spielen“ oben im Menü – zeigt die Sitzung, die als Nächstes dran ist. */
 const playButton = () => { const c = state.campaign, nr = c.current || c.liveNr || Camp.nextSession();
   return `<a href="#live" data-view="live" class="nav-spielen"><span class="ico">${icon("live")}</span><span><b>Spielen</b><small>${c.current ? `${Camp.sessionLabel(nr)} läuft` : `${Camp.sessionLabel(nr)}`}</small></span></a>`; };
 function renderNav() {
-  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + playButton() + (!profi() ? NAV_EINFACH.map((k) => navLink(k)).join("") : NAV.map((n) => typeof n === "string" ? navLink(n) : `
-    <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
-      <button class="nav-ordner-kopf" aria-expanded="${folderOpen(n.id)}" title="${n.hint}"><span class="ico">${icon(n.icon)}</span><span>${n.title}</span><span class="pfeil">▸</span></button>
-      <div class="nav-ordner-inhalt">${n.items.map((k) => navLink(k, true)).join("")}</div>
-    </div>`).join("")) + `<button class="nav-modus" id="nav-modus">${profi() ? "Weniger zeigen (Einsteiger)" : "Alle Funktionen zeigen"}</button><button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
+  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + playButton() + NAV.map((k) => navLink(k)).join("") + `<button class="nav-modus" id="nav-modus">${profi() ? "Weniger zeigen (Einsteiger)" : "Alle Funktionen zeigen"}</button><button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
   $("#nav-neu").onclick = showChangelog;
   $("#nav-modus").onclick = () => { state.settings.modus = profi() ? "einsteiger" : "profi"; save(); renderNav(); route(); toast(profi() ? "Alle Funktionen sichtbar." : "Einsteiger-Ansicht: nur das Wichtigste. Alles andere jederzeit über „Alle Funktionen zeigen“."); };
-  $$(".nav-ordner-kopf").forEach((b) => (b.onclick = () => {
-    const box = b.parentElement, open = !box.classList.contains("auf");
-    box.classList.toggle("auf", open); b.setAttribute("aria-expanded", open);
-    try { localStorage.setItem("ms-nav-" + box.dataset.ordner, open ? "auf" : "zu"); } catch {}
-  }));
   updateNavCampaign();
 }
 /** Changelog als Dialog. */
@@ -194,11 +187,6 @@ function announceUpdate() {
   toast(`Meisterschirm ${VERSION}: ${CHANGELOG[0].t}. Details unter „Was ist neu“ im Menü.`);
 }
 
-/** Den Ordner mit der aktiven Ansicht aufklappen. */
-function openNavFor(name) {
-  const box = $(`#nav a[data-view="${name}"]`)?.closest(".nav-ordner");
-  if (box && !box.classList.contains("auf")) { box.classList.add("auf"); $(".nav-ordner-kopf", box).setAttribute("aria-expanded", "true"); }
-}
 function updateNavCampaign() {
   const el = $("#nav-kampagne");
   if (el) el.textContent = state.campaign.name || "Ohne Namen";
@@ -1904,6 +1892,7 @@ function toolSpieler(box) {
 
 function viewLive(main) {
   clearInterval(liveTimer);
+  document.querySelector(".seiten-reiter")?.toggleAttribute("hidden", !!state.campaign.current); // läuft die Sitzung, braucht der Tisch den Platz
   if (!state.campaign.current && !livePicked && !liveClosing) return viewLiveAuswahl(main);
   const c = state.campaign;
   const list = Camp.sessions();
@@ -2012,7 +2001,7 @@ function liveVorlesen(box, nr, s, re) {
   if (texts.length) html += `<h3>Vorlesetexte</h3>${texts.map((t) => `<div class="vorlese-titel"><b>${esc(t.titel)}</b></div>${read(t.text)}`).join("")}`;
   if (p?.abschluss) html += `<h3>Schluss</h3>${read(p.abschluss)}`;
   box.innerHTML = html || `<div class="leer live-leer"><p><b>Für diese Sitzung gibt es noch keine Texte zum Vorlesen.</b></p>
-    <p>Vorbereiten unter <a href="#start">Kampagnen</a> → Sitzungen – oder hier rechts unter „Nachschlagen“ spontan einen Text erzeugen.</p></div>`;
+    <p>Vorbereiten unter <a href="#start">Kampagnen</a> → Abenteuer – oder hier rechts unter „Nachschlagen“ spontan einen Text erzeugen.</p></div>`;
   $$("[data-zeig]", box).forEach((b) => (b.onclick = () => shareScene({ kind: "text", text: decodeURIComponent(b.dataset.zeig) }, "Vorlesetext")));
 }
 
@@ -2601,6 +2590,10 @@ function viewEinstellungen(main) {
   const s = state.settings;
   main.innerHTML = `
     <section class="karte">
+      <h2>Design</h2>
+      <label>Aussehen der App <select id="design" aria-label="Design wählen"><option value="fantasy">Fantasy</option><option value="lovecraft">Lovecraft</option><option value="scifi">Sci-Fi</option></select></label>
+    </section>
+    <section class="karte">
       <h2>KI-Anbieter</h2>
       <div class="anbieter-wahl">
         <label class="anbieter"><input type="radio" name="s-anbieter" value="claude" ${usesClaude() ? "checked" : ""}> <b>Claude</b> (Anthropic) <span class="klein">– beste Qualität und bestes Deutsch, kostet nach Verbrauch</span></label>
@@ -3034,7 +3027,7 @@ function applyDesign(name) {
   if (!DESIGNS[name]) name = "fantasy";
   document.documentElement.dataset.theme = name;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", DESIGNS[name]);
-  $("#design").value = name;
+  const d = $("#design"); if (d) d.value = name;
   try { localStorage.setItem("ms-design", name); } catch {}
 }
 
@@ -3055,13 +3048,19 @@ const showCostChip = (k = Costs.summary()) => {
 };
 Costs.onCost(showCostChip);
 showCostChip();
-$("#design").onchange = (e) => { state.settings.design = e.target.value; save(); applyDesign(e.target.value); Share.setDesign(e.target.value); };
 renderNav();
 window.addEventListener("hashchange", route);
+document.addEventListener("change", (e) => { if (e.target.id === "design") { state.settings.design = e.target.value; save(); applyDesign(e.target.value); Share.setDesign(e.target.value); } });
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
+// „KI fragen“ als Fenster auf jeder Seite (außer Live-Modus und der Seite selbst); beim Öffnen immer leer
+function schubladeAuf() { const sch = $("#ki-schublade"); sch.hidden = false; document.body.classList.add("ki-offen"); viewAssistent($("#ki-schublade-inhalt")); $("#a-text")?.focus(); }
+function schubladeZu() { const sch = $("#ki-schublade"); if (!sch || sch.hidden) return; sch.hidden = true; document.body.classList.remove("ki-offen"); $("#ki-schublade-inhalt").innerHTML = ""; }
+$("#ki-knopf").onclick = () => ($("#ki-schublade").hidden ? schubladeAuf() : schubladeZu());
+$("#ki-zu").onclick = schubladeZu;
+$("#ki-knopf").hidden = ["#assistent", "#live"].includes(location.hash);
 // Menü am Handy schließt, wenn man daneben tippt (oder Esc drückt)
 document.addEventListener("click", (e) => { if (document.body.classList.contains("nav-offen") && !e.composedPath().some((n) => n.id === "nav" || n.id === "menue")) document.body.classList.remove("nav-offen"); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.body.classList.remove("nav-offen"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { document.body.classList.remove("nav-offen"); schubladeZu(); } });
 route();
 announceUpdate();
 Share.onXCard(() => toast("X-Card: Jemand am Tisch möchte die aktuelle Szene nicht weiterspielen. Bitte überspringen oder ändern – ohne nachzufragen, wer.", "warn", 12000));

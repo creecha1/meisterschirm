@@ -290,3 +290,6 @@ Nachrichten tragen einen Zeitstempel `ts`; „KI fragen“ zeigt und nutzt nur N
 
 ## 39. „Nur in diesem Abenteuer“ für Welt-Einträge (v1.15)
 Eintrag-Feld `nur` (zusammen mit `adv`). `Camp.visibleEntities()` liefert gemeinsame Einträge plus die des aktuellen Abenteuers; genutzt von Gedächtnis-Kontext der KI und Live-Suche. In der Welt-Liste bleibt alles sichtbar (Marke „nur: Abenteuer“). Wird ein Abenteuer gelöscht, werden seine Einträge wieder gemeinsam. Standard bleibt: gemeinsame Welt. KI-Vorschläge setzen den Haken nicht von selbst.
+
+## 40. Neues Menü (v1.16)
+Fünf Punkte statt drei Ordner. Seitenzuordnung (`PARENT`/`SUBTABS` in app.js): Kampagnen = Kampagne, Orakel, Charaktere, Handouts, Karten, Klangkulisse · Spielen = Live-Modus, KI-Spielleitung, Würfel & Kampf, Spieleransicht (Reiter-Streifen verschwindet, sobald eine Sitzung läuft) · Bibliothek = Bücher, Recherche, Übersetzen, Glossar. Einsteiger-Schalter bleibt und blendet die fortgeschrittenen Reiter aus (`FORTGESCHRITTEN`). „KI fragen“ als Fenster (`#ki-schublade`) rendert `viewAssistent` in einen Container; auf `#assistent` und `#live` ist der Knopf weg. Design-Auswahl nun in den Einstellungen (Ereignis-Delegation). Offen aus der Planung: Splitscreen im Live-Modus (Paket 4), Abenteuer aus Buch (Paket 5).
