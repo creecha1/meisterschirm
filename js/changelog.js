@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.18";
+export const VERSION = "1.19";
 export const CHANGELOG = [
+  { v: "1.19", d: "Dezember 2026", t: "Texterkennung auf dem Gerät", p: [
+    "Eingescannte Bücher lassen sich jetzt auch auf dem Gerät lesen: Texterkennung (Tesseract), kostenlos, ohne Internet – die Seiten verlassen das Gerät nicht (Deutsch, Englisch oder beides)",
+    "Der Dialog bietet beide Wege: „Auf diesem Gerät“ (kostenlos, 5–15 Sekunden je Seite) oder „Mit der KI“ (genauer, kostet); mit Probe, Pause und Fortsetzen wie bisher",
+    "Das geht jetzt auch mit den kostenlosen KI-Anbietern, die Seiten zu lesen brauchen keinen Schlüssel mehr" ] },
   { v: "1.18", d: "Dezember 2026", t: "Abenteuer aus einem Buch", p: [
     "Neues Abenteuer „Aus einem Buch“: Ein geladenes Abenteuerbuch wird ausgewertet – Bibel, NSCs, Orte und Sitzungsplan; die NSCs und Orte landen in der Welt",
     "Vorher siehst du Abschnitte, Anzahl der KI-Anfragen und die geschätzten Kosten und musst bestätigen; mit Fortschritt und Abbrechen (dann bleibt nichts zurück)",
