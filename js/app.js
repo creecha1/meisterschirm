@@ -102,7 +102,7 @@ const VIEWS = {
   willkommen: { title: "Startseite", icon: "start", render: viewWillkommen },
   start: { title: "Kampagnen", icon: "start", render: viewStart },
   live: { title: "Live-Modus", icon: "live", render: viewLive },
-  assistent: { title: "Ideen & Fragen", icon: "assistent", render: viewAssistent },
+  assistent: { title: "KI fragen", icon: "assistent", render: viewAssistent },
   orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
   bibliothek: { title: "Bibliothek", icon: "bibliothek", render: viewBibliothek },
   recherche: { title: "Recherche", icon: "recherche", render: viewRecherche },
@@ -396,7 +396,7 @@ function tabUebersicht(el, main) {
       : `<div class="k-start"><h3>Wie soll es weitergehen?</h3>
         <div class="k-wege">
           <a class="k-weg" href="#orakel"><b>Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
-          <a class="k-weg" href="#assistent"><b>Mit „Ideen &amp; Fragen“</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
+          <a class="k-weg" href="#assistent"><b>Mit „KI fragen“</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
           <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
   $("[data-to-ab]", el)?.addEventListener("click", (e) => { e.preventDefault(); campTab = "abenteuer"; viewStart(main); });
@@ -588,7 +588,7 @@ async function finishSession(nr, main) {
 function tabWelt(el) {
   const c = state.campaign;
   el.innerHTML = `
-    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen „Ideen &amp; Fragen“, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
+    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen „KI fragen“, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
       <div><button id="e-neu">+ Eintrag</button></div></div>
     <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
       <ul>
@@ -860,30 +860,42 @@ const GENERATORS = [
   { k: "wetter", label: "Wetter & Reise", prompt: "Bestimme Wetter für die nächsten 3 Tage und eine Reisebegegnung (nicht zwingend Kampf) passend zur Region.", type: "notiz" },
 ];
 
+const GEN_GRUPPEN = [["Personen & Orte", ["nsc", "taverne", "ort", "namen"]], ["Im Spiel", ["gegner", "beute", "geruecht", "twist", "wetter"]]];
+const BEISPIELE = ["Welche Schwierigkeit hat Spurenlesen im Regen?", "Die Spieler wollen den Dieb verfolgen – gib mir eine Verfolgungsjagd-Regel", "Fasse zusammen, was die Gruppe bisher über den Gegenspieler weiß"];
+const kiKontext = () => {
+  const adv = Camp.currentAdv?.() || Camp.activeAdv(), docs = scopeDocs().length, welt = state.campaign.entities.length;
+  return `Die KI kennt: ${Camp.adventures().length > 1 ? `Abenteuer „${adv.titel}“, ` : ""}${welt} Welt-Einträge, Sitzungslog und Zusammenfassungen${docs ? `, ${docs} Buch${docs === 1 ? "" : "bücher"}` : ", noch keine Bücher"}.`;
+};
+
 function viewAssistent(main) {
+  const gen = (k) => GENERATORS.find((g) => g.k === k);
   main.innerHTML = `
-    <div class="chat-layout">
-      <section class="karte schnell">
-        <h3>Schnell-Generatoren</h3>
-        <div class="knoepfe">${GENERATORS.map((g) => `<button class="gen" data-k="${g.k}">${g.label}</button>`).join("")}</div>
-        <label class="klein"><input type="checkbox" id="a-lib" checked> Bibliothek durchsuchen (Regeln zitieren)</label>
-        <label class="klein"><input type="checkbox" id="a-mem" checked> Kampagnengedächtnis nutzen</label>
-        <button class="zweit" id="a-leer">Verlauf leeren</button>
-      </section>
-      <section class="karte chat">
-        <div id="a-verlauf" class="verlauf"></div>
-        <div class="eingabe">
-          <textarea id="a-text" rows="2" placeholder="Frag etwas … z. B. „Wie funktioniert Klettern?" oder „Die Gruppe betritt die Schmiede – was passiert?"  (Strg+Enter sendet)"></textarea>
-          <button id="a-senden">Senden</button>
-        </div>
-      </section>
-    </div>`;
+    <section class="karte ki-seite">
+      <header class="ki-kopf">
+        <div><h2>KI fragen</h2><p class="klein" id="a-kontext">${esc(kiKontext())}</p></div>
+        <button class="zweit" id="a-leer" title="Löscht nur das Gespräch hier, nichts in der Kampagne">Neues Gespräch</button>
+      </header>
+      <div id="a-verlauf" class="verlauf"></div>
+      <div class="ki-schnell" role="group" aria-label="Schnell erzeugen">
+        <span class="klein">Schnell erzeugen:</span>
+        ${GEN_GRUPPEN.map(([t, ks]) => ks.map((k) => `<button class="gen" data-k="${k}" title="${esc(t)}">${gen(k).label}</button>`).join("")).join("")}
+      </div>
+      <div class="eingabe">
+        <textarea id="a-text" rows="2" placeholder="Frag etwas oder beschreibe die Lage …" title="Strg+Enter sendet"></textarea>
+        <button id="a-senden">Senden</button>
+      </div>
+      <div class="ki-wissen klein"><span>Die KI schaut in:</span>
+        <label><input type="checkbox" id="a-lib" checked> Regelbücher &amp; Dokumente</label>
+        <label><input type="checkbox" id="a-mem" checked> Kampagnenwissen</label>
+      </div>
+    </section>`;
   const verlauf = $("#a-verlauf");
   const renderAll = () => {
     verlauf.innerHTML = state.chat.length
       ? state.chat.map((m, i) => bubble(m, i)).join("")
-      : `<div class="leer"><p>Ich bin dein Co-Spielleiter. Ich kenne deine geladenen Bücher und das Kampagnengedächtnis.</p>
-         <p>Beispiele: <em>„Welche Schwierigkeit hat Spurenlesen im Regen?"</em>, <em>„Fasse die Motive von Baron Tannfeld zusammen"</em>, <em>„Die Spieler wollen den Dieb verfolgen – gib mir eine Verfolgungsjagd-Regel"</em>.</p></div>`;
+      : `<div class="leer ki-leer"><p><b>Was brauchst du gerade?</b> Frag nach Regeln, lass dir Ideen für die Lage geben oder erzeuge mit den Knöpfen unten schnell einen NSC, Ort oder Gegner.</p>
+         <p class="klein">Zum Ausprobieren antippen:</p>
+         <div class="ki-beispiele">${BEISPIELE.map((t) => `<button class="zweit bsp">${esc(t)}</button>`).join("")}</div></div>`;
     verlauf.scrollTop = verlauf.scrollHeight;
     $$(".v-platz", verlauf).forEach((el) => {
       const m = state.chat[Number(el.dataset.i)];
@@ -891,6 +903,7 @@ function viewAssistent(main) {
     });
   };
   renderAll();
+  verlauf.addEventListener("click", (e) => { const b = e.target.closest(".bsp"); if (b) { $("#a-text").value = b.textContent; $("#a-text").focus(); } });
 
   const send = async (text, genType) => {
     if (needKey() || !text.trim()) return;
@@ -937,7 +950,7 @@ function bubble(m, i) {
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
-    <div class="aktionen"><details class="mehr"><summary class="mini">Übernehmen ▾</summary><div class="mehr-menue"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne">In die Welt</button><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button><button class="mini" data-act="live" data-i="${i}" title="Liegt in der nächsten Sitzung im Live-Modus zum Vorlesen bereit">In den Live-Modus (Vorlesetext)</button></div></details><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die Antwort als Eintrag in die Welt der Kampagne speichern">In die Welt speichern</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><details class="mehr"><summary class="mini">Mehr ▾</summary><div class="mehr-menue"><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button><button class="mini" data-act="live" data-i="${i}" title="Liegt in der nächsten Sitzung im Live-Modus zum Vorlesen bereit">Als Vorlesetext in den Live-Modus</button><button class="mini" data-act="zeigen" data-i="${i}" title="Vorher prüfen, ob nichts Geheimes drinsteht">Den Spielern zeigen</button></div></details></div></div>`;
 }
 
 // ======================================================================

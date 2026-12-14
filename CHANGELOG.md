@@ -2,6 +2,12 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.12 – Dezember 2026: „KI fragen“ übersichtlicher
+- Aus „Ideen & Fragen“ wird „KI fragen“: ein Gespräch, darunter die Schnell-Knöpfe (NSC, Ort, Gegner …) und die Eingabe
+- Oben steht, was die KI gerade kennt (Abenteuer, Welt-Einträge, Bücher); die zwei Schalter heißen jetzt „Regelbücher & Dokumente“ und „Kampagnenwissen“
+- Bei jeder Antwort sind „In die Welt speichern“ und „Kopieren“ sofort sichtbar, alles andere (Sitzungslog, Kampf, Live, Zeigen) unter „Mehr“
+- Leeres Gespräch zeigt antippbare Beispielfragen; „Verlauf leeren“ heißt „Neues Gespräch“
+
 ## 1.11 – Dezember 2026: Abenteuer in Kampagnen
 - Eine Kampagne besteht aus einem oder mehreren Abenteuern – neuer Reiter „Abenteuer“ zum Anlegen, Umbenennen, Abschließen und Löschen
 - Jedes Abenteuer hat sein eigenes Orakel (Plan, Ausarbeitung) und eigene Dokumente; Sitzungen, Welt und Live-Auswahl sind nach Abenteuern gegliedert

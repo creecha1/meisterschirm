@@ -273,3 +273,6 @@ Wunsch: musikalische Untermalung am Tisch, Effekte und Hintergrundmusik per Knop
 - Web Audio API mit eigenem Lautstärkeregler (GainNode) pro Spur. Browser erlauben Ton erst nach einem Tipp, daher startet nichts automatisch beim Öffnen.
 - Am Handy: Ton läuft weiter, solange die App offen ist. Ausgabe über Bluetooth-Box ist der typische Aufbau am Tisch.
 - Später, zusammen mit der Spieleransicht (v0.3): Ton auf einem zweiten Gerät abspielen, gesteuert vom SL-Gerät.
+
+## 36. „Ideen & Fragen“ wird „KI fragen“ (v1.12)
+Der Bildschirm war verwirrend: Generatoren und Chat getrennt, zwei unklare Schalter, viele versteckte Aktionen. Jetzt ein Gespräch mit Kontextzeile („Die KI kennt …“), Schnell-Knöpfe über der Eingabe, beschriftete Schalter und zwei sichtbare Hauptaktionen pro Antwort. Das ist der Vorläufer des geplanten „KI fragen“-Fensters, das überall im Menü erreichbar sein soll (Paket 3).
