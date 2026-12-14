@@ -1,6 +1,11 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.11";
+export const VERSION = "1.12";
 export const CHANGELOG = [
+  { v: "1.12", d: "Dezember 2026", t: "„KI fragen“ übersichtlicher", p: [
+    "Aus „Ideen & Fragen“ wird „KI fragen“ mit zwei Reitern: „Fragen & Suchen“ (Gespräch) und „Generieren“ (NSC, Ort, Gegner … mit optionalem Wunsch)",
+    "Oben steht, was die KI gerade kennt (Abenteuer, Welt-Einträge, Bücher); die zwei Schalter heißen jetzt „Regelbücher & Dokumente“ und „Kampagnenwissen“",
+    "Bei jeder Antwort sind „In die Welt speichern“ und „Kopieren“ sofort sichtbar, alles andere (Sitzungslog, Kampf, Live, Zeigen) unter „Mehr“",
+    "Fragen gehen erst in die Bibliothek (Fundstellen stehen vor der Antwort), dann zur KI – wählbar: „erst Bibliothek, dann KI“, „nur Bibliothek (ohne KI)“ oder „nur KI“. Leeres Gespräch zeigt antippbare Beispielfragen; Generator-Ergebnisse stehen getrennt vom Gespräch und lassen sich einzeln leeren" ] },
   { v: "1.11", d: "Dezember 2026", t: "Abenteuer in Kampagnen", p: [
     "Eine Kampagne besteht aus einem oder mehreren Abenteuern – neuer Reiter „Abenteuer“ zum Anlegen, Umbenennen, Abschließen und Löschen",
     "Jedes Abenteuer hat sein eigenes Orakel (Plan, Ausarbeitung) und eigene Dokumente; Sitzungen, Welt und Live-Auswahl sind nach Abenteuern gegliedert",

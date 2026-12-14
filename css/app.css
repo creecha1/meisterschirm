@@ -946,3 +946,39 @@ dialog progress { width: 100%; height: 14px; accent-color: var(--gold); }
 .or-abenteuer { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .or-abenteuer select { width: auto; margin: 0; font-weight: 600; }
 .k-abenteuer { margin: 0 0 6px; }
+
+/* ===== KI fragen (ehemals „Ideen & Fragen“) ===== */
+.ki-seite { display: flex; flex-direction: column; height: calc(100vh - 56px - 40px); height: calc(100dvh - 56px - 40px); margin: 0; min-height: 420px; }
+.ki-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+.ki-kopf h2 { margin: 0 0 2px; }
+.ki-kopf p { margin: 0; }
+.ki-kopf button { width: auto; padding: 5px 12px; font-size: .85rem; flex: none; }
+.ki-seite .verlauf { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 6px; }
+.ki-leer { max-width: 640px; margin: 18px auto; }
+.ki-beispiele { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ki-beispiele .bsp { width: auto; text-align: left; font-weight: 400; }
+.ki-schnell { display: flex; gap: 6px; align-items: center; overflow-x: auto; padding: 8px 0 6px; scrollbar-width: thin; }
+.ki-schnell > * { flex: none; }
+.ki-schnell .gen { width: auto; padding: 5px 12px; font-size: .88rem; border-radius: 16px; }
+.ki-wissen { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding-top: 6px; }
+.ki-wissen label { margin: 0; }
+.ki-seite .eingabe { margin-top: 2px; }
+@media (max-width: 900px) {
+  .ki-seite { height: calc(100dvh - 56px - 20px); padding: 10px 12px; }
+  .ki-kopf h2 { font-size: 1.15rem; }
+  .ki-seite .bubble { max-width: 100%; padding: 10px 12px; }
+  .ki-seite .eingabe textarea { min-height: 44px; }
+}
+.ki-reiter { margin: 4px 0 8px; }
+.ki-inhalt { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ki-gen { padding: 4px 0 8px; }
+.ki-gruppe h3 { margin: 6px 0 4px; font-size: .9rem; }
+.ki-gruppe .knoepfe { margin-bottom: 6px; }
+.ki-gruppe .gen { width: auto; flex: 0 0 auto; padding: 8px 16px; }
+.ki-wunsch { display: block; margin-top: 8px; font-size: .85rem; }
+.ki-wunsch input { width: 100%; margin-top: 3px; }
+.fund { margin: 0 0 8px; border: 1px solid var(--linie); border-radius: 8px; padding: 4px 10px; background: var(--flaeche); }
+.fund summary { cursor: pointer; font-size: .85rem; color: var(--grau); }
+.fund .treffer { margin: 8px 0; }
+.fund .treffer p { margin: 2px 0 0; font-size: .88rem; max-height: 9em; overflow-y: auto; white-space: pre-wrap; }
+.ki-weg select { width: auto; margin-left: 4px; }

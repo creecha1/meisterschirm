@@ -51,14 +51,13 @@ function memoryContext(limit = 9000) {
   return out;
 }
 
-async function buildSystem({ query = "", useLib = true, useMem = true, extra = "" } = {}) {
+async function buildSystem({ query = "", useLib = true, useMem = true, extra = "", hits: given = null, keinFund = false } = {}) {
   let ctx = "";
-  let hits = [];
+  let hits = given || [];
   if (useMem) ctx += memoryContext() + "\n\n";
-  if (useLib && query && scopeDocs().length) {
-    hits = await scopedSearch(query, { k: 8 });
-    ctx += formatExcerpts(hits);
-  }
+  if (!given && useLib && query && scopeDocs().length) hits = await scopedSearch(query, { k: 8 });
+  ctx += formatExcerpts(hits);
+  if (keinFund) ctx += "In der Bibliothek wurde zu dieser Frage keine passende Stelle gefunden. Sag das offen und zitiere keine Regeln, die du nicht sicher kennst.\n";
   return { system: systemPrompt(ctx + (extra ? "\n\n" + extra : "")), hits };
 }
 
@@ -102,7 +101,7 @@ const VIEWS = {
   willkommen: { title: "Startseite", icon: "start", render: viewWillkommen },
   start: { title: "Kampagnen", icon: "start", render: viewStart },
   live: { title: "Live-Modus", icon: "live", render: viewLive },
-  assistent: { title: "Ideen & Fragen", icon: "assistent", render: viewAssistent },
+  assistent: { title: "KI fragen", icon: "assistent", render: viewAssistent },
   orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
   bibliothek: { title: "Bibliothek", icon: "bibliothek", render: viewBibliothek },
   recherche: { title: "Recherche", icon: "recherche", render: viewRecherche },
@@ -396,7 +395,7 @@ function tabUebersicht(el, main) {
       : `<div class="k-start"><h3>Wie soll es weitergehen?</h3>
         <div class="k-wege">
           <a class="k-weg" href="#orakel"><b>Mit dem Orakel ausarbeiten</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></a>
-          <a class="k-weg" href="#assistent"><b>Mit „Ideen &amp; Fragen“</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
+          <a class="k-weg" href="#assistent"><b>Mit „KI fragen“</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
           <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
   $("[data-to-ab]", el)?.addEventListener("click", (e) => { e.preventDefault(); campTab = "abenteuer"; viewStart(main); });
@@ -588,7 +587,7 @@ async function finishSession(nr, main) {
 function tabWelt(el) {
   const c = state.campaign;
   el.innerHTML = `
-    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen „Ideen &amp; Fragen“, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
+    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen „KI fragen“, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
       <div><button id="e-neu">+ Eintrag</button></div></div>
     <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
       <ul>
@@ -860,84 +859,179 @@ const GENERATORS = [
   { k: "wetter", label: "Wetter & Reise", prompt: "Bestimme Wetter für die nächsten 3 Tage und eine Reisebegegnung (nicht zwingend Kampf) passend zur Region.", type: "notiz" },
 ];
 
+const GEN_GRUPPEN = [["Personen & Orte", ["nsc", "taverne", "ort", "namen"]], ["Im Spiel", ["gegner", "beute", "geruecht", "twist", "wetter"]]];
+const BEISPIELE = ["Welche Schwierigkeit hat Spurenlesen im Regen?", "Die Spieler wollen den Dieb verfolgen – gib mir eine Verfolgungsjagd-Regel", "Fasse zusammen, was die Gruppe bisher über den Gegenspieler weiß"];
+const kiKontext = () => {
+  const adv = Camp.currentAdv?.() || Camp.activeAdv(), docs = scopeDocs().length, welt = state.campaign.entities.length;
+  return `Die KI kennt: ${Camp.adventures().length > 1 ? `Abenteuer „${adv.titel}“, ` : ""}${welt} Welt-Einträge, Sitzungslog und Zusammenfassungen${docs ? `, ${docs} Buch${docs === 1 ? "" : "bücher"}` : ", noch keine Bücher"}.`;
+};
+
+let kiTab = "fragen";
+/** Zu welchem Reiter gehört eine Nachricht? Ältere Einträge ohne Marke: Generator-Antworten samt ihrer Frage → „gen“. */
+const chatMode = (i) => {
+  const m = state.chat[i];
+  if (m.mode) return m.mode;
+  const n = m.role === "user" ? state.chat[i + 1] : m;
+  return n?.role === "assistant" && n.genType ? "gen" : "fragen";
+};
+
 function viewAssistent(main) {
+  const gen = (k) => GENERATORS.find((g) => g.k === k);
   main.innerHTML = `
-    <div class="chat-layout">
-      <section class="karte schnell">
-        <h3>Schnell-Generatoren</h3>
-        <div class="knoepfe">${GENERATORS.map((g) => `<button class="gen" data-k="${g.k}">${g.label}</button>`).join("")}</div>
-        <label class="klein"><input type="checkbox" id="a-lib" checked> Bibliothek durchsuchen (Regeln zitieren)</label>
-        <label class="klein"><input type="checkbox" id="a-mem" checked> Kampagnengedächtnis nutzen</label>
-        <button class="zweit" id="a-leer">Verlauf leeren</button>
-      </section>
-      <section class="karte chat">
-        <div id="a-verlauf" class="verlauf"></div>
-        <div class="eingabe">
-          <textarea id="a-text" rows="2" placeholder="Frag etwas … z. B. „Wie funktioniert Klettern?" oder „Die Gruppe betritt die Schmiede – was passiert?"  (Strg+Enter sendet)"></textarea>
-          <button id="a-senden">Senden</button>
-        </div>
-      </section>
-    </div>`;
-  const verlauf = $("#a-verlauf");
+    <section class="karte ki-seite">
+      <header class="ki-kopf">
+        <div><h2>KI fragen</h2><p class="klein" id="a-kontext">${esc(kiKontext())}</p></div>
+        <button class="zweit" id="a-leer"></button>
+      </header>
+      <nav class="k-reiter ki-reiter" aria-label="KI-Bereiche">
+        <button data-ki="fragen">Fragen &amp; Suchen</button>
+        <button data-ki="gen">Generieren</button>
+      </nav>
+      <div id="ki-inhalt" class="ki-inhalt"></div>
+      <div class="ki-wissen klein"><span>Einbeziehen:</span>
+        <label><input type="checkbox" id="a-mem" checked> Kampagnenwissen</label>
+        <label class="ki-weg" id="a-weg-label">Antwort: <select id="a-weg" aria-label="Reihenfolge Bibliothek und KI">
+          <option value="beide">erst Bibliothek, dann KI</option>
+          <option value="buch">nur Bibliothek (ohne KI)</option>
+          <option value="ki">nur KI</option>
+        </select></label>
+      </div>
+    </section>`;
+  const inhalt = $("#ki-inhalt");
+  let verlauf;
+
   const renderAll = () => {
-    verlauf.innerHTML = state.chat.length
-      ? state.chat.map((m, i) => bubble(m, i)).join("")
-      : `<div class="leer"><p>Ich bin dein Co-Spielleiter. Ich kenne deine geladenen Bücher und das Kampagnengedächtnis.</p>
-         <p>Beispiele: <em>„Welche Schwierigkeit hat Spurenlesen im Regen?"</em>, <em>„Fasse die Motive von Baron Tannfeld zusammen"</em>, <em>„Die Spieler wollen den Dieb verfolgen – gib mir eine Verfolgungsjagd-Regel"</em>.</p></div>`;
+    const idx = state.chat.map((_, i) => i).filter((i) => chatMode(i) === kiTab);
+    verlauf.innerHTML = idx.length
+      ? idx.map((i) => bubble(state.chat[i], i)).join("")
+      : kiTab === "fragen"
+        ? `<div class="leer ki-leer"><p><b>Was willst du wissen?</b> Frag nach Regeln, lass dir die Lage deuten oder suche etwas aus euren Büchern und eurer Kampagne.</p>
+           <p class="klein">Zum Ausprobieren antippen:</p>
+           <div class="ki-beispiele">${BEISPIELE.map((t) => `<button class="zweit bsp">${esc(t)}</button>`).join("")}</div></div>`
+        : `<div class="leer ki-leer"><p class="klein">Hier erscheinen die erzeugten Ergebnisse. Mit „In die Welt speichern“ landen sie in der Kampagne.</p></div>`;
     verlauf.scrollTop = verlauf.scrollHeight;
     $$(".v-platz", verlauf).forEach((el) => {
       const m = state.chat[Number(el.dataset.i)];
       showProposals(el, m.proposals, { st: m.pstate === "offen" ? null : m.pstate, store: (v) => (m.pstate = v) });
     });
   };
-  renderAll();
 
-  const send = async (text, genType) => {
-    if (needKey() || !text.trim()) return;
-    state.chat.push({ role: "user", content: text });
+  const fundOf = (hits) => hits.map((h) => ({ docName: h.docName, page: h.page, text: h.text }));
+  /** Frage stellen: erst die Bibliothek durchsuchen (zeigt die Fundstellen sofort), dann – je nach Wahl – die KI mit genau diesen Stellen. */
+  const send = async (text, { mode = "fragen", label = "", genType, wegWahl = "ki", fund = null, ohneFrage = false } = {}) => {
+    if (!text.trim()) return;
+    if (wegWahl !== "buch" && needKey()) return;
+    if (!ohneFrage) state.chat.push({ role: "user", content: text, mode, ...(label ? { label } : {}) });
+    const same0 = state.chat.filter((_, i) => chatMode(i) === mode);
+    const hatBuecher = scopeDocs().length > 0;
+    let hits = fund;
+    if (!hits && wegWahl !== "ki" && hatBuecher) {
+      renderAll();
+      const t = document.createElement("div"); t.className = "bubble ki"; t.innerHTML = '<p class="denkt">Durchsucht die Bibliothek …</p>'; verlauf.appendChild(t);
+      hits = fundOf(await scopedSearch(text + " " + (mode === "fragen" ? same0.slice(-3, -1).map((m) => m.content).join(" ") : ""), { k: 8 }));
+    }
+    const keinFund = !!hatBuecher && wegWahl !== "ki" && !(hits && hits.length);
+    if (wegWahl === "buch") {
+      state.chat.push({ role: "assistant", content: "", mode, nurBuch: true, fund: hits || [], keinFund: keinFund || !hatBuecher, ...(hatBuecher ? {} : { keineBuecher: true }) });
+      save(); renderAll(); return;
+    }
     renderAll();
     const box = document.createElement("div");
     box.className = "bubble ki";
-    box.innerHTML = '<div class="md"></div>';
+    box.innerHTML = fundHTML({ fund: hits || [], keinFund }) + '<div class="md"></div>';
     verlauf.appendChild(box);
     verlauf.scrollTop = verlauf.scrollHeight;
-    const { system, hits } = await buildSystem({ query: text + " " + state.chat.slice(-3, -1).map((m) => m.content).join(" "), useLib: $("#a-lib").checked, useMem: $("#a-mem").checked, extra: PROPOSE });
+    const same = state.chat.filter((_, i) => chatMode(i) === mode && !state.chat[i].nurBuch);
+    const { system } = await buildSystem({ query: text, useLib: wegWahl !== "ki", useMem: $("#a-mem").checked, extra: PROPOSE, hits: wegWahl === "ki" ? [] : hits, keinFund });
     try {
-      const msgs = state.chat.slice(-16).map((m) => ({ role: m.role, content: m.content }));
+      // Fragen bauen aufeinander auf; Generatoren sind einzelne Aufträge ohne den bisherigen Verlauf
+      const msgs = (mode === "fragen" ? same.slice(-16) : same.slice(-1)).map((m) => ({ role: m.role, content: m.content }));
       const raw = await streamInto(box.querySelector(".md"), { system, messages: msgs });
       const { clean, items } = Camp.parseProposals(raw);
-      state.chat.push({ role: "assistant", content: clean, sources: hits.map((h) => `${h.docName} S. ${h.page}`), genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
+      state.chat.push({ role: "assistant", content: clean, mode, fund: hits || [], keinFund, genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
       save();
       renderAll();
     } catch {
-      state.chat.pop();
+      if (!ohneFrage) state.chat.pop();
+      renderAll();
     }
   };
-  $("#a-senden").onclick = () => { const t = $("#a-text").value; $("#a-text").value = ""; send(t); };
-  $("#a-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#a-senden").click(); });
-  $$(".gen", main).forEach((b) => (b.onclick = () => { const g = GENERATORS.find((x) => x.k === b.dataset.k); send(g.prompt, g.type); }));
-  $("#a-leer").onclick = () => { if (confirm("Chatverlauf leeren?")) { state.chat = []; save(); renderAll(); } };
-  verlauf.addEventListener("click", (ev) => {
-    const b = ev.target.closest("button[data-act]"); if (!b) return;
-    const m = state.chat[Number(b.dataset.i)];
-    if (b.dataset.act === "mem") {
-      const name = (m.content.match(/\*\*([^*]{2,60})\*\*/) || m.content.match(/^#+\s*(.+)$/m) || [, "Notiz"])[1];
-      editEntity({ id: uid(), type: m.genType || "notiz", name, text: m.content }, null, true);
+
+  const showTab = () => {
+    $$(".ki-reiter button", main).forEach((b) => b.classList.toggle("an", b.dataset.ki === kiTab));
+    $("#a-leer").textContent = kiTab === "fragen" ? "Neues Gespräch" : "Ergebnisse leeren";
+    $("#a-weg-label").hidden = kiTab !== "fragen";
+    $("#a-weg").value = state.settings.kiWeg || "beide";
+    $("#a-weg").onchange = () => { state.settings.kiWeg = $("#a-weg").value; save(); };
+    $("#a-leer").title = "Löscht nur diese Liste hier, nichts in der Kampagne";
+    if (kiTab === "fragen") {
+      inhalt.innerHTML = `<div id="a-verlauf" class="verlauf"></div>
+        <div class="eingabe">
+          <textarea id="a-text" rows="2" placeholder="Frag etwas oder beschreibe die Lage …" title="Strg+Enter sendet"></textarea>
+          <button id="a-senden">Senden</button>
+        </div>`;
+      verlauf = $("#a-verlauf");
+      renderAll();
+      $("#a-senden").onclick = () => { const t = $("#a-text").value; $("#a-text").value = ""; send(t, { wegWahl: $("#a-weg").value }); };
+      $("#a-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#a-senden").click(); });
+      verlauf.addEventListener("click", (e) => { const b = e.target.closest(".bsp"); if (b) { $("#a-text").value = b.textContent; $("#a-text").focus(); } });
+    } else {
+      inhalt.innerHTML = `<div class="ki-gen">
+          ${GEN_GRUPPEN.map(([t, ks]) => `<div class="ki-gruppe"><h3>${esc(t)}</h3><div class="knoepfe">${ks.map((k) => `<button class="gen" data-k="${k}">${gen(k).label}</button>`).join("")}</div></div>`).join("")}
+          <label class="ki-wunsch">Besonderer Wunsch (optional)<input id="a-wunsch" placeholder="z. B. „in einem Hafendorf“, „für Stufe 3“, „düster“"></label>
+        </div>
+        <div id="a-verlauf" class="verlauf"></div>`;
+      verlauf = $("#a-verlauf");
+      renderAll();
+      $$(".gen", inhalt).forEach((b) => (b.onclick = () => {
+        const g = gen(b.dataset.k), w = $("#a-wunsch").value.trim();
+        send(g.prompt + (w ? `\nBesonderer Wunsch: ${w}` : ""), { mode: "gen", label: g.label + (w ? ` – ${w}` : ""), genType: g.type, wegWahl: "beide" });
+      }));
     }
-    if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
-    if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
-    if (b.dataset.act === "kampf") chatToCombat(m.content, b);
-    if (b.dataset.act === "live") { const nr = addLiveText(m.content); toast(`Liegt in Sitzung ${nr} im Live-Modus bereit.`); }
-    if (b.dataset.act === "zeigen") shareScene({ kind: "text", text: m.content }, "Text");
-  });
+    verlauf.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-act]"); if (!b) return;
+      const m = state.chat[Number(b.dataset.i)];
+      if (b.dataset.act === "kifrage") {
+        const q = state.chat[Number(b.dataset.i) - 1];
+        if (q?.role === "user") send(q.content, { mode: "fragen", wegWahl: "beide", fund: m.fund || [], ohneFrage: true });
+      }
+      if (b.dataset.act === "mem") {
+        const name = (m.content.match(/\*\*([^*]{2,60})\*\*/) || m.content.match(/^#+\s*(.+)$/m) || [, "Notiz"])[1];
+        editEntity({ id: uid(), type: m.genType || "notiz", name, text: m.content }, null, true);
+      }
+      if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
+      if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
+      if (b.dataset.act === "kampf") chatToCombat(m.content, b);
+      if (b.dataset.act === "live") { const nr = addLiveText(m.content); toast(`Liegt in Sitzung ${nr} im Live-Modus bereit.`); }
+      if (b.dataset.act === "zeigen") shareScene({ kind: "text", text: m.content }, "Text");
+    });
+  };
+  $$(".ki-reiter button", main).forEach((b) => (b.onclick = () => { kiTab = b.dataset.ki; showTab(); }));
+  $("#a-leer").onclick = () => {
+    if (!confirm(kiTab === "fragen" ? "Gespräch leeren?" : "Ergebnisse leeren?")) return;
+    state.chat = state.chat.filter((_, i) => chatMode(i) !== kiTab); save(); renderAll();
+  };
+  showTab();
+}
+
+/** Fundstellen aus der Bibliothek – steht vor der KI-Antwort. */
+function fundHTML(m, offen = false) {
+  if (m.fund?.length) {
+    return `<details class="fund" ${offen ? "open" : ""}><summary>Fundstellen in der Bibliothek (${m.fund.length})</summary>${m.fund.map((h) => `<article class="treffer"><header><b>${esc(h.docName)}</b> · Seite ${h.page}</header><p>${esc(h.text)}</p></article>`).join("")}</details>`;
+  }
+  return m.keinFund ? `<p class="quellen">Keine passende Stelle in den Büchern gefunden.</p>` : "";
 }
 
 function bubble(m, i) {
-  if (m.role === "user") return `<div class="bubble du">${esc(m.content)}</div>`;
-  return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
-    ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
+  if (m.role === "user") return `<div class="bubble du">${esc(m.label || m.content)}</div>`;
+  if (m.nurBuch) {
+    return `<div class="bubble ki">${m.keineBuecher ? `<p class="quellen">Es sind noch keine Bücher geladen oder mit der Kampagne verknüpft (Reiter „Dokumente“ bzw. „Nachschlagen“).</p>` : fundHTML(m, true)}
+      <div class="aktionen"><button class="mini" data-act="kifrage" data-i="${i}">Jetzt die KI dazu fragen</button></div></div>`;
+  }
+  return `<div class="bubble ki">${fundHTML(m)}<div class="md">${md(m.content)}</div>
+    ${!m.fund && m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
-    <div class="aktionen"><details class="mehr"><summary class="mini">Übernehmen ▾</summary><div class="mehr-menue"><button class="mini" data-act="mem" data-i="${i}" title="Die ganze Antwort als Eintrag in die Welt der Kampagne">In die Welt</button><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button><button class="mini" data-act="live" data-i="${i}" title="Liegt in der nächsten Sitzung im Live-Modus zum Vorlesen bereit">In den Live-Modus (Vorlesetext)</button></div></details><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><button class="mini" data-act="zeigen" data-i="${i}" title="Den Spielern zeigen – vorher prüfen, ob nichts Geheimes drinsteht">Zeigen</button></div></div>`;
+    <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die Antwort als Eintrag in die Welt der Kampagne speichern">In die Welt speichern</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><details class="mehr"><summary class="mini">Mehr ▾</summary><div class="mehr-menue"><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button><button class="mini" data-act="live" data-i="${i}" title="Liegt in der nächsten Sitzung im Live-Modus zum Vorlesen bereit">Als Vorlesetext in den Live-Modus</button><button class="mini" data-act="zeigen" data-i="${i}" title="Vorher prüfen, ob nichts Geheimes drinsteht">Den Spielern zeigen</button></div></details></div></div>`;
 }
 
 // ======================================================================
