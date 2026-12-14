@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.12";
+export const VERSION = "1.13";
 export const CHANGELOG = [
+  { v: "1.13", d: "Dezember 2026", t: "Sitzungen im Abenteuer", p: [
+    "Die Sitzungen liegen jetzt im Abenteuer: Öffne in „Abenteuer“ die Karte, darin stehen Sitzungen, Rückblick und Dokumente. Den Reiter „Sitzungen“ gibt es nicht mehr",
+    "Jedes Abenteuer zählt seine Sitzungen selbst („Rabenfluch · Sitzung 1“); mit nur einem Abenteuer bleibt alles wie bisher",
+    "Behoben: Eine vorbereitete Sitzung ohne Plan oder Log verschwand nach dem Neuladen aus der Liste" ] },
   { v: "1.12", d: "Dezember 2026", t: "„KI fragen“ übersichtlicher", p: [
     "Aus „Ideen & Fragen“ wird „KI fragen“ mit zwei Reitern: „Fragen & Suchen“ (Gespräch) und „Generieren“ (NSC, Ort, Gegner … mit optionalem Wunsch)",
     "Oben steht, was die KI gerade kennt (Abenteuer, Welt-Einträge, Bücher); die zwei Schalter heißen jetzt „Regelbücher & Dokumente“ und „Kampagnenwissen“",

@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.13 – Dezember 2026: Sitzungen im Abenteuer
+- Die Sitzungen liegen jetzt im Abenteuer: Öffne in „Abenteuer“ die Karte, darin stehen Sitzungen, Rückblick und Dokumente. Den Reiter „Sitzungen“ gibt es nicht mehr
+- Jedes Abenteuer zählt seine Sitzungen selbst („Rabenfluch · Sitzung 1“); mit nur einem Abenteuer bleibt alles wie bisher
+- Behoben: Eine vorbereitete Sitzung ohne Plan oder Log verschwand nach dem Neuladen aus der Liste
+
 ## 1.12 – Dezember 2026: „KI fragen“ übersichtlicher
 - Aus „Ideen & Fragen“ wird „KI fragen“ mit zwei Reitern: „Fragen & Suchen“ (Gespräch) und „Generieren“ (NSC, Ort, Gegner … mit optionalem Wunsch)
 - Oben steht, was die KI gerade kennt (Abenteuer, Welt-Einträge, Bücher); die zwei Schalter heißen jetzt „Regelbücher & Dokumente“ und „Kampagnenwissen“

@@ -280,3 +280,7 @@ Der Bildschirm war verwirrend: Generatoren und Chat getrennt, zwei unklare Schal
 Nachtrag: Auf Wunsch getrennt in zwei Reiter – „Fragen & Suchen“ (aufeinander aufbauendes Gespräch) und „Generieren“ (einzelne Aufträge mit optionalem Wunsch, eigene Ergebnisliste). Nachrichten tragen eine Marke `mode`; ältere Einträge werden daraus abgeleitet.
 
 Nachtrag 2: Im Reiter „Fragen & Suchen“ sucht die App zuerst in der Bibliothek (kostenlos, Fundstellen sofort sichtbar) und gibt genau diese Stellen an die KI. Wählbar: erst Bibliothek dann KI (Standard), nur Bibliothek mit Knopf „Jetzt die KI dazu fragen“, oder nur KI. Ohne Treffer sagt die App das und die KI soll keine Regeln erfinden. Die Wahl wird in den Einstellungen der App gemerkt.
+
+## 37. Sitzungen im Abenteuer (v1.13)
+Der Reiter „Sitzungen“ ist weg; die Sitzungen stehen in der Karte ihres Abenteuers. Angezeigt wird je Abenteuer eigen gezählt („Rabenfluch · Sitzung 1“, in der Karte kurz „Sitzung 1“), intern bleibt die durchgehende Nummer (`Camp.sessionLabel`). Mit nur einem Abenteuer ändert sich nichts. Die KI-Prompts nennen die lange Form, damit „Sitzung 1 vom Rabenfluch“ zum Kontext passt. Mitgenommen: vorbereitete Sitzungen (prep8, Vorlesetexte) erscheinen auch ohne Plan/Log in der Liste.
+Offen: „nur in diesem Abenteuer“ für Welt-Einträge. Bekannt: ein toter Handler `[data-ende]` und die Tests `liveass.test.js`/`lazy.test.js` (Live-Teil) sind veraltet.

@@ -194,7 +194,7 @@ JSON-Objekt:
  "handouts": [{"art": "${HANDOUT_ARTEN.join('"|"')}", "kopf": string, "datum": string, "titel": string, "untertitel": string, "text": string, "unterschrift": string, "fusszeile": string}],
  "abschluss": "Vorlesetext für das Ende der Sitzung (Cliffhanger)"}`,
   });
-  if (!j?.szenen?.length) throw new Error(`Sitzung ${s.nr} kam unvollständig zurück. Bitte erneut ausarbeiten.`);
+  if (!j?.szenen?.length) throw new Error(`${Camp.sessionLabel(s.nr, { kurz: true })} kam unvollständig zurück. Bitte erneut ausarbeiten.`);
   j.szenen.forEach((x) => {
     x.klang = x.klang || {};
     if (!Sound.MUSIC.some((m) => m.id === x.klang.musik)) x.klang.musik = "";
@@ -252,7 +252,7 @@ function toMarkdown(o) {
   t += "\n\n## NSCs\n" + (b.nscs || []).map((x) => `- **${x.name}** (${x.rolle}) – ${x.beschreibung} *Geheimnis: ${x.geheimnis}*`).join("\n");
   t += `\n\n## Einstieg\n${b.einstieg}\n\n## Finale\n${b.finale}\n`;
   for (const s of o.sessions) {
-    t += `\n---\n\n## Sitzung ${s.nr}: ${s.titel}\n**Ziel:** ${s.ziel}\n\n` + (s.szenen || []).map((x, i) => `${i + 1}. **${x.titel}** (${x.art}) – ${x.beschreibung}`).join("\n");
+    t += `\n---\n\n## ${Camp.sessionLabel(s.nr, { kurz: true })}: ${s.titel}\n**Ziel:** ${s.ziel}\n\n` + (s.szenen || []).map((x, i) => `${i + 1}. **${x.titel}** (${x.art}) – ${x.beschreibung}`).join("\n");
     t += `\n\n**Hinweise**\n` + (s.hinweise || []).map((x) => `- ${x}`).join("\n");
     if (s.begegnungen?.length) t += `\n\n**Begegnungen**\n` + s.begegnungen.map((x) => `- ${x.anzahl}× **${x.name}** (LP ${x.lp}, RS ${x.rs}, INI ${x.iniBonus}) – ${x.werte}`).join("\n");
     t += `\n\n**Belohnung:** ${s.belohnung}\n\n**Cliffhanger:** ${s.cliffhanger}\n`;
@@ -301,7 +301,7 @@ export function prepSection(o, s, { kompakt = false } = {}) {
   if (kompakt) return p ? prepBody(o, s, p) : "";
   return `
       <section class="karte or-karte or-prep">
-        <div class="kopf"><h2>Sitzung ${s.nr}: ${esc(s.titel)}</h2><div class="zeile">${p ? `<span class="or-chip ok">✓ spielfertig</span>` : `<span class="or-chip">offen</span>`}<button class="zweit mini" data-prep="${s.nr}">${p ? "Neu ausarbeiten" : "Ausarbeiten"}</button></div></div>
+        <div class="kopf"><h2>${Camp.sessionLabel(s.nr, { kurz: true })}: ${esc(s.titel)}</h2><div class="zeile">${p ? `<span class="or-chip ok">✓ spielfertig</span>` : `<span class="or-chip">offen</span>`}<button class="zweit mini" data-prep="${s.nr}">${p ? "Neu ausarbeiten" : "Ausarbeiten"}</button></div></div>
         ${!p ? `<p class="klein">${esc(s.ziel)}</p>` : prepBody(o, s, p)}
       </section>`;
 }
@@ -444,7 +444,7 @@ export function viewOrakel(main, ctx) {
       <section class="karte or-karte">
         <div class="kopf"><h2>Sitzungsplan</h2><span class="klein">${o.sessions.length} von ${o.setup.sessions} geplant</span></div>
         <div id="or-sitzungen">${o.sessions.map((s, i) => `
-          <details class="or-sitzung" ${i === 0 ? "open" : ""}><summary><b>Sitzung ${s.nr}: ${esc(s.titel)}</b> <span class="klein">${esc(s.ziel)}</span></summary>
+          <details class="or-sitzung" ${i === 0 ? "open" : ""}><summary><b>${Camp.sessionLabel(s.nr, { kurz: true })}: ${esc(s.titel)}</b> <span class="klein">${esc(s.ziel)}</span></summary>
             <ol>${(s.szenen || []).map((x) => `<li><span class="or-art or-${esc(x.art)}">${esc(x.art)}</span> <b>${esc(x.titel)}</b> – ${esc(x.beschreibung)}</li>`).join("")}</ol>
             ${s.hinweise?.length ? `<p class="klein"><b>Hinweise:</b></p><ul>${s.hinweise.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
             ${s.begegnungen?.length ? `<div class="md klein">${md(s.begegnungen.map((x) => `- **${x.anzahl}× ${x.name}** (LP ${x.lp}, RS ${x.rs}) – ${x.werte}`).join("\n"))}</div><button class="zweit mini" data-kampf="${s.nr}">Begegnungen in den Kampf</button>` : ""}
@@ -502,7 +502,7 @@ export function viewOrakel(main, ctx) {
       $("#or-stopp").hidden = false; btn.disabled = true;
       for (const [k, s] of todo.entries()) {
         if (stop) break;
-        btn.innerHTML = `<span class="or-kugel"></span> Sitzung ${s.nr} wird ausgearbeitet … (${k + 1} von ${todo.length})`;
+        btn.innerHTML = `<span class="or-kugel"></span> ${Camp.sessionLabel(s.nr, { kurz: true })} wird ausgearbeitet … (${k + 1} von ${todo.length})`;
         try { await genPrep(o, s); } catch (e) { toast(errMsg(e), "fehler"); break; }
       }
       rerender();
@@ -514,8 +514,8 @@ export function viewOrakel(main, ctx) {
     $("#or-md6").onclick = () => download(`${o.bible.titel.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.md`, toMarkdown(o), "text/markdown");
     $$("[data-prep]", main).forEach((b) => (b.onclick = (e) => {
       const s = o.sessions.find((x) => x.nr === Number(b.dataset.prep));
-      if (o.prep[s.nr] && !confirm(`Sitzung ${s.nr} neu ausarbeiten? Die bisherige Ausarbeitung wird ersetzt.`)) return;
-      run(e.currentTarget, `Sitzung ${s.nr} wird ausgearbeitet …`, () => genPrep(o, s), 6);
+      if (o.prep[s.nr] && !confirm(`${Camp.sessionLabel(s.nr, { kurz: true })} neu ausarbeiten? Die bisherige Ausarbeitung wird ersetzt.`)) return;
+      run(e.currentTarget, `${Camp.sessionLabel(s.nr, { kurz: true })} wird ausgearbeitet …`, () => genPrep(o, s), 6);
     }));
   }
   if (o.step >= 4 && o.step <= 5 && o.bible) {
