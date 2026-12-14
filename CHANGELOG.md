@@ -2,6 +2,10 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.20 – Dezember 2026: Neues Abenteuer überall, KI-Modus beim Spielen
+- Neues Abenteuer: der Knopf „＋ Neues Abenteuer“ steht in der Reiter-Leiste von „Kampagnen“ (auch auf Orakel, Charaktere, Karten …) – leer, mit dem Orakel oder aus einem Buch
+- Spielen: Die Auswahl der Kampagne bietet jetzt „Die KI leitet“ als anderen Modus (zur KI-Spielleitung)
+
 ## 1.19 – Dezember 2026: Texterkennung auf dem Gerät
 - Eingescannte Bücher lassen sich jetzt auch auf dem Gerät lesen: Texterkennung (Tesseract), kostenlos, ohne Internet – die Seiten verlassen das Gerät nicht (Deutsch, Englisch oder beides)
 - Der Dialog bietet beide Wege: „Auf diesem Gerät“ (kostenlos, 5–15 Sekunden je Seite) oder „Mit der KI“ (genauer, kostet); mit Probe, Pause und Fortsetzen wie bisher
