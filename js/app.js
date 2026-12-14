@@ -361,7 +361,7 @@ function editCampaignDialog(main) {
 
 // ---------- Reiter: Übersicht ----------
 function tabUebersicht(el, main) {
-  const c = state.campaign, o = state.oracle, b = o?.bible;
+  const c = state.campaign, o = Camp.oracle(), b = o?.bible;
   const nr = Camp.nextSession(), s = Camp.sessions().find((x) => x.nr === nr);
   const running = c.current === nr && c.current;
   el.innerHTML = `
@@ -401,7 +401,7 @@ function tabUebersicht(el, main) {
 
 // ---------- Reiter: Sitzungen ----------
 function tabSitzungen(el, main) {
-  const c = state.campaign, o = state.oracle;
+  const c = state.campaign, o = Camp.oracle();
   const list = Camp.sessions();
   // Ohne Plan und Log gibt es trotzdem Sitzung 1 – so kann man sofort mitschreiben
   if (!list.length) list.push({ nr: 1, titel: "", ziel: "", plan: null, prep: null, log: [], summary: "", status: "geplant" });
@@ -440,7 +440,7 @@ function tabSitzungen(el, main) {
   $$("details.k-sitzung", el).forEach((d) => d.addEventListener("toggle", () => { if (d.open) openSession = Number(d.dataset.nr); }));
   $$("[data-start]", el).forEach((b) => (b.onclick = () => { const nr = Number(b.dataset.start); Camp.startSession(nr); openSession = nr; toast(`▶ Sitzung ${nr} läuft.`); viewStart(main); }));
   $$("[data-ende]", el).forEach((b) => (b.onclick = () => finishSession(Number(b.dataset.ende), main)));
-  $$("[data-or6]", el).forEach((a) => (a.onclick = () => { if (state.oracle) { state.oracle.step = 6; save(); } }));
+  $$("[data-or6]", el).forEach((a) => (a.onclick = () => { const nr = Number(a.closest("details").dataset.nr), adv = Camp.advOf(nr); Camp.setActive(adv.id); if (adv.oracle) { adv.oracle.step = 6; save(); } }));
   const addLog = (nr) => { const i = $(`[data-log="${nr}"]`, el); const t = i.value.trim(); if (!t) return; state.log.push({ id: uid(), session: nr, text: t, ts: Date.now() }); save(); openSession = nr; viewStart(main); };
   $$("[data-log]", el).forEach((i) => i.addEventListener("keydown", (e) => e.key === "Enter" && addLog(Number(i.dataset.log))));
   $$("[data-log-add]", el).forEach((b) => (b.onclick = () => addLog(Number(b.dataset.logAdd))));
@@ -458,9 +458,9 @@ function tabSitzungen(el, main) {
   bindWerkbank(el, (nr) => { openSession = nr; viewStart(main); });
   $$("[data-live]", el).forEach((b) => (b.onclick = () => { state.campaign.liveNr = Number(b.dataset.live); save(); (livePicked = true, go("live")); }));
   $$("[data-ausarbeiten]", el).forEach((b) => (b.onclick = async () => {
-    if (needKey()) return; const nr = Number(b.dataset.ausarbeiten), plan = state.oracle.sessions.find((x) => x.nr === nr);
+    if (needKey()) return; const nr = Number(b.dataset.ausarbeiten), orc = Camp.oracleOfNr(nr), plan = orc.sessions.find((x) => x.nr === nr);
     b.disabled = true; b.textContent = "Wird ausgearbeitet …";
-    try { await genPrep(state.oracle, plan); toast(`Sitzung ${nr} ist ausgearbeitet.`); openSession = nr; viewStart(main); }
+    try { await genPrep(orc, plan); toast(`Sitzung ${nr} ist ausgearbeitet.`); openSession = nr; viewStart(main); }
     catch (e) { toast(errMsg(e), "fehler"); b.disabled = false; b.textContent = "Mit KI ausarbeiten"; }
   }));
   bindPrep8(el, (nr) => { openSession = nr; viewStart(main); setTimeout(() => { const d = $(`details.k-sitzung[data-nr="${nr}"] .k-prep8`); if (d) d.open = true; }, 0); });
@@ -671,7 +671,7 @@ function tabMaterial(el) {
     <article class="eintrag k-material"><header><b>${ico} ${title}</b><span class="stat">${n}</span></header>
       ${items.length ? `<ul>${items.slice(0, 6).map((t) => `<li>${esc(t)}</li>`).join("")}${items.length > 6 ? `<li class="klein">… und ${items.length - 6} weitere</li>` : ""}</ul>` : `<p class="klein">Noch nichts.</p>`}
       <a href="${href}" class="knopf zweit">Öffnen</a></article>`;
-  const prepHandouts = Object.values(state.oracle?.prep || {}).flatMap((p) => p.handouts || []);
+  const prepHandouts = Camp.allOracles().flatMap((o) => Object.values(o.prep || {})).flatMap((p) => p.handouts || []);
   el.innerHTML = `<div class="eintraege">
     ${row("", "Handouts", state.handouts.length, "#handouts", state.handouts.map((h) => h.data?.titel || h.data?.kopf || HANDOUT_KINDS[h.kind]?.name || h.kind))}
     ${prepHandouts.length ? row("", "Handouts aus der Ausarbeitung", prepHandouts.length, "#orakel", prepHandouts.map((h) => h.titel || h.kopf || h.art)) : ""}
@@ -1528,7 +1528,7 @@ function bindPrep8(root, rerender) {
   }));
   $$("[data-p8ki]", root).forEach((b) => (b.onclick = async () => {
     if (needKey()) return;
-    const nr = Number(b.dataset.p8ki), plan = state.oracle?.sessions?.find((x) => x.nr === nr), prev = state.summaries.find((x) => x.session === nr - 1);
+    const nr = Number(b.dataset.p8ki), plan = Camp.oracleOfNr(nr)?.sessions?.find((x) => x.nr === nr), prev = state.summaries.find((x) => x.session === nr - 1);
     b.disabled = true; b.textContent = "Die KI bereitet vor …";
     try {
       const j = await askJSON({
@@ -1581,7 +1581,7 @@ function werkbankHTML(s) {
 function bindWerkbank(root, rerender) {
   const texts = (nr) => ((state.campaign.liveTexts ||= {})[nr] ||= []);
   $$("[data-pe]", root).forEach((t) => t.addEventListener("input", () => {
-    const [nr, k, i] = t.dataset.pe.split(":"); const p = state.oracle?.prep?.[nr]; if (!p) return;
+    const [nr, k, i] = t.dataset.pe.split(":"); const p = Camp.oracleOfNr(Number(nr))?.prep?.[nr]; if (!p) return;
     if (k === "szene") p.szenen[Number(i)].vorlesetext = t.value; else p[k] = t.value;
     save();
   }));
@@ -1873,9 +1873,9 @@ function liveNachschlagen(box, nr, s, re) {
 
 /** Alles Erarbeitete der Kampagne als durchsuchbare Liste. */
 function campaignFacts() {
-  const c = state.campaign, b = state.oracle?.bible, out = [];
+  const c = state.campaign, out = [];
   if (c.pitch) out.push({ art: "Prämisse", titel: "Worum es geht", text: c.pitch });
-  if (b) {
+  for (const b of Camp.allOracles().map((o) => o.bible).filter(Boolean)) {
     if (b.geheimnis) out.push({ art: "nur SL", titel: "Das Geheimnis der Kampagne", text: b.geheimnis });
     if (b.gegenspieler) out.push({ art: "Gegenspieler", titel: b.gegenspieler.name || "Gegenspieler", text: `Ziel: ${b.gegenspieler.ziel || ""}. Plan: ${b.gegenspieler.plan || ""}${(b.gegenspieler.zeitleiste || []).length ? "\nZeitleiste: " + b.gegenspieler.zeitleiste.map((t) => `${t.wann}: ${t.ereignis}`).join("; ") : ""}` });
     if (b.finale) out.push({ art: "nur SL", titel: "Finale", text: b.finale });
@@ -1885,7 +1885,7 @@ function campaignFacts() {
     for (const [k, t] of PREP8) if (k !== "geheimnisse" && String(d[k] || "").trim()) out.push({ art: `Sitzung ${nr}`, titel: t, text: d[k] });
     if (d.geheimnisse?.length) out.push({ art: `Sitzung ${nr}`, titel: "Geheimnisse & Hinweise", text: d.geheimnisse.map((g) => (g.ok ? "✓ " : "– ") + g.t).join("\n") });
   }
-  for (const s of state.oracle?.sessions || []) out.push({ art: `Sitzung ${s.nr}`, titel: `Plan: ${s.titel}`, text: `${s.ziel || ""}\n${(s.szenen || []).map((x) => `– ${x.titel}: ${x.beschreibung || ""}`).join("\n")}${(s.begegnungen || []).length ? "\nBegegnungen: " + s.begegnungen.map((x) => `${x.anzahl || 1}× ${x.name}`).join(", ") : ""}` });
+  for (const s of Camp.allOracles().flatMap((o) => o.sessions || [])) out.push({ art: `Sitzung ${s.nr}`, titel: `Plan: ${s.titel}`, text: `${s.ziel || ""}\n${(s.szenen || []).map((x) => `– ${x.titel}: ${x.beschreibung || ""}`).join("\n")}${(s.begegnungen || []).length ? "\nBegegnungen: " + s.begegnungen.map((x) => `${x.anzahl || 1}× ${x.name}`).join(", ") : ""}` });
   for (const x of state.summaries) out.push({ art: `Sitzung ${x.session}`, titel: "Was geschah", text: x.text });
   if (c.notes) out.push({ art: "Notizen", titel: "Deine Notizen", text: c.notes });
   return out;
