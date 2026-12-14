@@ -5,7 +5,7 @@ import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as 
 import * as Camp from "./campaigns.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
-import { importFile, removeDoc, search, formatExcerpts, docText } from "./library.js";
+import { importFile, removeDoc, search, formatExcerpts, docText, KINDS, RULE_KINDS, scopedSearch, scopeDocs, scopeIds, readScan, scanEstimate, scanDone, retryFailed } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
@@ -27,7 +27,7 @@ function memoryContext(limit = 9000) {
   let out = `KAMPAGNE: ${c.name}\n`;
   if (c.pitch) out += `Prämisse: ${c.pitch}\n`;
   if (c.tone) out += `Ton/Stil: ${c.tone}\n`;
-  if (state.docs.length) out += `Geladene Bücher: ${state.docs.map((d) => `${d.name} (${d.kind})`).join(", ")}\n`;
+  if (scopeDocs().length) out += `Bücher dieser Kampagne: ${scopeDocs().map((d) => `${d.name} (${KINDS[d.kind] || d.kind})`).join(", ")}\n`;
   const ents = c.entities.slice().reverse();
   if (ents.length) {
     out += "\nKAMPAGNENGEDÄCHTNIS:\n";
@@ -50,8 +50,8 @@ async function buildSystem({ query = "", useLib = true, useMem = true, extra = "
   let ctx = "";
   let hits = [];
   if (useMem) ctx += memoryContext() + "\n\n";
-  if (useLib && query && state.docs.length) {
-    hits = await search(query, { k: 8 });
+  if (useLib && query && scopeDocs().length) {
+    hits = await scopedSearch(query, { k: 8 });
     ctx += formatExcerpts(hits);
   }
   return { system: systemPrompt(ctx + (extra ? "\n\n" + extra : "")), hits };
@@ -267,7 +267,7 @@ function viewLiveAuswahl(main) {
 // ======================================================================
 // Ansicht: Kampagnen (Startseite) – Liste aller Kampagnen, darunter die aktive mit Reitern
 // ======================================================================
-const CAMP_TABS = [["uebersicht", "Übersicht"], ["sitzungen", "Sitzungen"], ["welt", "Welt"], ["spieler", "Spieler"], ["material", "Material"], ["notizen", "Notizen"]];
+const CAMP_TABS = [["uebersicht", "Übersicht"], ["sitzungen", "Sitzungen"], ["welt", "Welt"], ["spieler", "Spieler"], ["dokumente", "Dokumente"], ["material", "Material"], ["notizen", "Notizen"]];
 let campTab = "uebersicht";
 let openSession = 0; // in „Sitzungen“ aufgeklappte Sitzung
 const dateDE = (ts) => (ts ? new Date(ts).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -302,7 +302,7 @@ function viewStart(main) {
   $("#k-neu").onclick = () => newCampaignDialog(main);
   $("#k-bearb").onclick = () => editCampaignDialog(main);
   $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; viewStart(main); }));
-  const tab = { uebersicht: tabUebersicht, sitzungen: tabSitzungen, welt: tabWelt, spieler: tabSpieler, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
+  const tab = { uebersicht: tabUebersicht, sitzungen: tabSitzungen, welt: tabWelt, spieler: tabSpieler, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
   tab($("#k-inhalt"), main);
 }
 
@@ -343,7 +343,7 @@ function editCampaignDialog(main) {
       <label>Lines – kommt nie vor <input id="d-lines" value="${esc(c.safety?.lines || "")}" placeholder="z. B. Gewalt gegen Kinder, Spinnen"></label>
       <label>Veils – nur angedeutet, nie ausgespielt <input id="d-veils" value="${esc(c.safety?.veils || "")}" placeholder="z. B. Folter, Romantik im Detail"></label>
     </fieldset>
-    <div class="zeile"><button type="button" class="zweit" id="d-export">⬇ Als Datei sichern</button>
+    <div class="zeile"><button type="button" class="zweit" id="d-export" title="Die Datei enthält die Kampagne, aber nicht die verknüpften Bücher – die gehören zur Bibliothek.">⬇ Als Datei sichern</button>
       <label class="datei zweit">⬆ Kampagne importieren<input type="file" id="d-import" accept=".json"></label>
       <button type="button" class="gefahr" id="d-loeschen">Löschen</button></div>`,
     () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; c.safety = { lines: $("#d-lines").value.trim(), veils: $("#d-veils").value.trim() }; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
@@ -516,7 +516,7 @@ function tabWelt(el) {
       ? items.slice().reverse().map((e) => `
         <article class="eintrag" data-id="${e.id}">
           <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "KI" : "eigen"}</span>` : ""}
-          <span class="aktionen"><button class="mini" data-act="edit">✎</button><button class="mini" data-act="del"></button></span></header>
+          <span class="aktionen"><button class="mini" data-act="edit" title="Bearbeiten">✎</button><button class="mini" data-act="del" title="Löschen">✕</button></span></header>
           <div class="md">${md(e.text)}</div>
         </article>`).join("")
       : '<p class="leer">Noch leer – die KI weiß also noch nichts über eure Kampagne. Übernimm NSCs und Orte aus dem Assistenten oder dem Orakel oder lege selbst einen Eintrag an.</p>';
@@ -556,6 +556,113 @@ function tabSpieler(el, main) {
     };
     $("#d-von").onchange = fill; fill();
   });
+}
+
+
+// ======================================================================
+// Dokumente: Rollen, Tabelle, eingescannte Bücher lesen
+// ======================================================================
+const kindOptions = (sel) => Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(v)}</option>`).join("");
+function docRow(d, { bib = false, linked = false } = {}) {
+  const sc = d.scan;
+  const status = sc
+    ? `<br><small class="scan-status">Eingescannt: ${scanDone(d)} von ${sc.total} Seiten gelesen${sc.failed.length ? `, ${sc.failed.length} fehlgeschlagen` : ""}</small>`
+    : d.scanned ? `<br><small class="klein">per KI gelesen</small>` : "";
+  return `<tr data-id="${d.id}"><td>${esc(d.name)}${status}</td>
+    <td><select data-kind aria-label="Rolle">${kindOptions(d.kind)}</select></td><td>${d.pages}</td>
+    <td class="rechts">${sc ? `<button class="mini" data-act="scan" data-id="${d.id}">${scanDone(d) ? "Weiterlesen" : "Seiten lesen"}</button>` : ""}${bib ? `<button class="mini" data-act="sum" data-id="${d.id}">Überblick</button><button class="mini" data-act="del" data-id="${d.id}" title="Aus der Bibliothek entfernen">Entfernen</button>` : ""}${linked ? `<button class="mini" data-act="unlink" data-id="${d.id}" title="Nur aus dieser Kampagne lösen, das Buch bleibt in der Bibliothek">Lösen</button>` : ""}</td></tr>`;
+}
+/** Rolle ändern und Scan-Dialog öffnen (für beide Tabellen). */
+function bindDocTable(root, rerender) {
+  root.addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-kind]"); if (!sel) return;
+    const d = state.docs.find((x) => x.id === sel.closest("tr").dataset.id); if (d) { d.kind = sel.value; save(); }
+  });
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest('[data-act="scan"]'); if (b) scanDialog(b.dataset.id, rerender);
+  });
+}
+
+/** Dialog zum Lesen eines eingescannten Buchs: Probe, alles lesen, pausieren, Kosten vorab. */
+function scanDialog(id, rerender) {
+  const d = state.docs.find((x) => x.id === id); if (!d?.scan) return;
+  if (!usesClaude()) return toast("Eingescannte Seiten lesen geht nur mit Claude als KI-Anbieter (Einstellungen). Mit den kostenlosen Anbietern ist das nicht möglich.", "warn", 7000);
+  if (needKey()) return;
+  const dlg = document.createElement("dialog"); document.body.appendChild(dlg);
+  let ctl = null, probe = null, err = "", probeCost = 0;
+  const draw = () => {
+    const sc = d.scan, busy = !!ctl;
+    if (!sc) { dlg.innerHTML = `<h3>„${esc(d.name)}“ ist fertig gelesen</h3><p>Das Buch ist jetzt durchsuchbar wie jedes andere.</p><div class="zeile rechts"><button type="button" id="sd-zu">Schließen</button></div>`; $("#sd-zu", dlg).onclick = () => dlg.close(); return; }
+    const rest = sc.pending.length, done = scanDone(d);
+    dlg.innerHTML = `<h3>„${esc(d.name)}“ ist ein eingescanntes Buch</h3>
+      <p>Für <b>${sc.total}</b> Seiten gibt es keinen Text, nur Bilder. Die KI liest die Seiten ab, danach ist das Buch durchsuchbar. <b>${done}</b> von ${sc.total} sind schon gelesen${sc.failed.length ? `, ${sc.failed.length} fehlgeschlagen` : ""}.</p>
+      ${busy ? `<progress max="${sc.total}" value="${done}"></progress><p class="klein">Liest … ${done} von ${sc.total} Seiten.</p>` : `
+      <p><b>Kosten:</b> alle verbleibenden ${rest} Seiten etwa ${Costs.usd(scanEstimate(rest))} (Schätzung, Modell Haiku). Eine Probe mit 2 Seiten kostet etwa ${Costs.usd(scanEstimate(2))} – <b>mach die Probe zuerst</b>: Sie zeigt, wie gut die Schrift erkannt wird.</p>`}
+      ${probe ? `<div class="scan-probe"><b>Probe: so hat die KI gelesen</b> <span class="klein">– kostete ${Costs.usd(probeCost)}${probe.read ? `, der Rest (${rest} Seiten) etwa ${Costs.usd((probeCost / probe.read) * rest)}` : ""}</span>${probe.texts.map((t) => `<p class="klein"><b>Seite ${t.page}:</b> ${esc(t.text.slice(0, 700))}${t.text.length > 700 ? " …" : ""}</p>`).join("") || "<p class='klein'>Auf diesen Seiten wurde kein Text gefunden.</p>"}</div>` : ""}
+      ${err ? `<p class="fehler">${esc(err)}</p>` : ""}
+      <p class="klein">Das PDF bleibt bis zum Ende auf diesem Gerät. Die Seiten gehen als Bilder an Anthropic – nur bei Büchern, die du besitzt.</p>
+      <div class="zeile rechts">
+        ${busy ? `<button type="button" id="sd-pause" class="zweit">Pause</button>` : `
+          ${sc.failed.length ? `<button type="button" id="sd-retry" class="zweit">Fehlgeschlagene erneut</button>` : ""}
+          ${rest >= 4 && !probe ? `<button type="button" id="sd-probe" class="zweit">Probe: 2 Seiten lesen</button>` : ""}
+          ${rest ? `<button type="button" id="sd-alle">${probe || done ? "Rest lesen" : "Alle Seiten lesen"}</button>` : ""}
+          <button type="button" id="sd-zu" class="zweit">Schließen</button>`}
+      </div>`;
+    $("#sd-zu", dlg)?.addEventListener("click", () => dlg.close());
+    $("#sd-pause", dlg)?.addEventListener("click", () => ctl?.abort());
+    $("#sd-retry", dlg)?.addEventListener("click", () => { retryFailed(id); draw(); });
+    $("#sd-probe", dlg)?.addEventListener("click", () => run(2));
+    $("#sd-alle", dlg)?.addEventListener("click", () => run(0));
+  };
+  const run = async (limit) => {
+    ctl = new AbortController(); err = ""; draw();
+    try {
+      const c0 = state.costs.total;
+      const r = await readScan(id, { limit, signal: ctl.signal, onProgress: draw });
+      if (limit) { probe = r; probeCost = state.costs.total - c0; }
+      if (r.failed) err = `${r.failed} Seite(n) konnte die KI nicht lesen (abgelehnt oder leer zurückgekommen). Du kannst sie erneut versuchen.`;
+    } catch (e) { err = errMsg(e); }
+    ctl = null; draw(); rerender?.();
+  };
+  dlg.addEventListener("close", () => { ctl?.abort(); dlg.remove(); rerender?.(); });
+  draw(); dlg.showModal();
+}
+
+/** Reiter „Dokumente“ einer Kampagne: Bücher hochladen oder aus der Bibliothek verknüpfen, Suchbereich der KI. */
+function tabDokumente(el, main) {
+  const c = state.campaign;
+  const render = () => {
+    const ids = (c.docIds || []).filter((id) => state.docs.some((d) => d.id === id));
+    const linked = ids.map((id) => state.docs.find((d) => d.id === id));
+    const free = state.docs.filter((d) => !ids.includes(d.id));
+    el.innerHTML = `
+      <p class="klein">Hier liegen die Bücher dieser Kampagne – das Grundregelwerk, Erweiterungen, Hausregeln, Abenteuer, Tabellen. Der Assistent und alle KI-Funktionen suchen <b>nur in diesen</b>, sobald welche verknüpft sind. Sonst durchsuchen sie die ganze Bibliothek.</p>
+      <p class="d-bereich">${linked.length && !c.docAll ? `Suchbereich: <b>${linked.length} Buch${linked.length === 1 ? "" : "er"} dieser Kampagne</b>` : `Suchbereich: <b>ganze Bibliothek</b> (${state.docs.length} Buch${state.docs.length === 1 ? "" : "er"})${linked.length ? " – du hast „immer alles durchsuchen“ gewählt" : " – noch nichts verknüpft"}`}</p>
+      <div class="zeile"><select id="dk-art" aria-label="Rolle">${kindOptions("regelwerk")}</select>
+        <label class="datei">Buch hochladen<input type="file" id="dk-datei" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label>
+        ${free.length ? `<select id="dk-frei" aria-label="Aus der Bibliothek">${free.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select><button class="zweit" id="dk-verknuepfen">Aus der Bibliothek verknüpfen</button>` : ""}</div>
+      <div id="dk-status" class="klein"></div>
+      ${linked.length ? `<div class="tabelle-scroll"><table class="tabelle"><tr><th>Titel</th><th>Rolle</th><th>Seiten</th><th></th></tr>${linked.map((d) => docRow(d, { linked: true })).join("")}</table></div>` : `<p class="leer">Noch kein Buch in dieser Kampagne.</p>`}
+      <label class="klein"><input type="checkbox" id="dk-alle" ${c.docAll ? "checked" : ""}> Immer die ganze Bibliothek durchsuchen, auch wenn Bücher verknüpft sind</label>
+      <p class="klein">Abenteuerbücher sind für dich gedacht. Antworten daraus können Geheimnisse enthalten – prüfe sie vor „Zeigen“ oder Handouts auf Spoiler.</p>`;
+    bindDocTable(el, render);
+    $("#dk-datei").onchange = async (e) => {
+      for (const f of e.target.files) {
+        try {
+          $("#dk-status").textContent = `Lese „${f.name}" …`;
+          const r = await importFile(f, $("#dk-art").value, (i, n) => ($("#dk-status").textContent = `Lese „${f.name}": Seite ${i} von ${n}`));
+          (c.docIds ||= []).push(r.id); save();
+          toast(r.scan ? `„${f.name}" ist eingescannt: ${r.scan} Seiten ohne Text.` : `„${f.name}" ist jetzt Teil dieser Kampagne (${r.pages} Seiten).`);
+          if (r.scan) { render(); scanDialog(r.id, render); }
+        } catch (err) { toast(`${f.name}: ${errMsg(err)}`, "fehler"); }
+      }
+      render();
+    };
+    $("#dk-verknuepfen")?.addEventListener("click", () => { (c.docIds ||= []).push($("#dk-frei").value); save(); render(); });
+    $("#dk-alle").onchange = (e) => { c.docAll = e.target.checked; save(); render(); };
+    el.querySelectorAll('[data-act="unlink"]').forEach((b) => (b.onclick = () => { c.docIds = c.docIds.filter((x) => x !== b.dataset.id); save(); render(); }));
+  };
+  render();
 }
 
 // ---------- Reiter: Material ----------
@@ -737,9 +844,9 @@ function viewBibliothek(main) {
   main.innerHTML = `
     <section class="karte">
       <h2>Regelwerke & Gamebooks laden</h2>
-      <p class="klein">PDF (mit Textebene), TXT, Markdown oder HTML. Die Dateien bleiben in deinem Browser. Bei Fragen schickt die App nur die passenden Abschnitte an die KI.</p>
+      <p class="klein">PDF, TXT, Markdown oder HTML. <b>Eingescannte PDFs</b> erkennt die App und kann sie per KI lesen. Die Dateien bleiben in deinem Browser. Bei Fragen schickt die App nur die passenden Abschnitte an die KI.</p>
       <div class="zeile">
-        <select id="b-art"><option value="regelwerk">Regelwerk</option><option value="gamebook">Gamebook / Abenteuer</option><option value="setting">Weltbeschreibung</option><option value="sonstiges">Sonstiges</option></select>
+        <select id="b-art">${kindOptions("regelwerk")}</select>
         <label class="datei">Dateien wählen<input type="file" id="b-datei" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label>
       </div>
       <div id="b-status" class="klein"></div>
@@ -753,7 +860,7 @@ function viewBibliothek(main) {
     </section>`;
   const renderDocs = () => {
     $("#b-liste").innerHTML = state.docs.length
-      ? `<table class="tabelle"><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>Abschnitte</th><th></th></tr>${state.docs.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.kind)}</td><td>${d.pages}</td><td>${d.chunks}</td><td class="rechts"><button class="mini" data-act="sum" data-id="${d.id}">Überblick</button><button class="mini" data-act="del" data-id="${d.id}"></button></td></tr>`).join("")}</table>`
+      ? `<table class="tabelle"><tr><th>Titel</th><th>Rolle</th><th>Seiten</th><th></th></tr>${state.docs.map((d) => docRow(d, { bib: true })).join("")}</table>`
       : '<p class="leer">Noch keine Bücher geladen.</p>';
   };
   renderDocs();
@@ -762,11 +869,13 @@ function viewBibliothek(main) {
       try {
         $("#b-status").textContent = `Lese „${f.name}" …`;
         const r = await importFile(f, $("#b-art").value, (i, n) => ($("#b-status").textContent = `Lese „${f.name}": Seite ${i} von ${n}`));
-        toast(`„${f.name}" geladen: ${r.pages} Seiten, ${r.chunks} Abschnitte.`);
+        toast(r.scan ? `„${f.name}" ist eingescannt: ${r.scan} Seiten ohne Text.` : `„${f.name}" geladen: ${r.pages} Seiten, ${r.chunks} Abschnitte.`);
+        if (r.scan) { renderDocs(); scanDialog(r.id, renderDocs); }
       } catch (err) { toast(`${f.name}: ${errMsg(err)}`, "fehler"); }
     }
     $("#b-status").textContent = ""; e.target.value = ""; renderDocs();
   };
+  bindDocTable($("#b-liste"), renderDocs);
   $("#b-liste").addEventListener("click", async (ev) => {
     const b = ev.target.closest("button"); if (!b) return;
     const d = state.docs.find((x) => x.id === b.dataset.id);
@@ -1099,7 +1208,7 @@ function viewCharaktere(main) {
       const konzept = $("#d-konzept").value, stufe = $("#d-stufe").value, spieler = $("#d-spieler").value;
       toast("Erzeuge Charakter …");
       try {
-        const hits = state.docs.length ? await search("Charakter Erschaffung Startwerte Ausrüstung " + konzept, { k: 10 }) : [];
+        const hits = scopeDocs().length ? await scopedSearch("Charakter Erschaffung Startwerte Ausrüstung " + konzept, { k: 10 }) : [];
         const fields = tpl().sections.flatMap((s) => s.fields.map((f) => `${f.key} (${f.label}${f.type === "number" ? ", Zahl" : ""})`));
         const j = await askJSON({
           system: systemPrompt(memoryContext(3000) + "\n\n" + formatExcerpts(hits)),
@@ -1117,7 +1226,7 @@ function sheet(c, relist) {
   box.className = "karte bogen";
   box.innerHTML = `
     <div class="kopf"><h2>${esc(c.data.name || "Neuer Charakter")}</h2>
-      <div><button class="zweit" id="s-druck">Drucken</button><button class="zweit" id="s-json">⬇ JSON</button><button class="zweit" id="s-del"></button></div></div>
+      <div><button class="zweit" id="s-druck">Drucken</button><button class="zweit" id="s-json">⬇ JSON</button><button class="zweit" id="s-del">Löschen</button></div></div>
     <div class="klein">${esc(t.system)}</div>
     ${t.sections.map((s) => `<fieldset><legend>${esc(s.title)}</legend><div class="felder">${s.fields.map((f) => field(f, c.data[f.key])).join("")}</div></fieldset>`).join("")}
     ${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).length ? `<fieldset><legend>Weitere Angaben</legend><div class="felder">${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).map((k) => field({ key: k, label: k, type: String(c.data[k]).length > 40 ? "textarea" : "text" }, c.data[k])).join("")}</div></fieldset>` : ""}`;
@@ -1725,7 +1834,7 @@ function liveNachschlagen(box, nr, s, re) {
     if (q.length < 2) { $("#lv-treffer").innerHTML = state.docs.length ? "" : `<p class="klein">Noch kein Regelwerk geladen – unter <a href="#bibliothek">Nachschlagen</a> eins hinzufügen.</p>`; return; }
     const ql = q.toLowerCase();
     const camp = campaignFacts().filter((f) => (f.titel + " " + f.text).toLowerCase().includes(ql)).slice(0, 6);
-    const rules = state.docs.length ? await search(q, { k: 6 }) : [];
+    const rules = scopeDocs().length ? await scopedSearch(q, { k: 6 }) : [];
     if ($("#lv-q")?.value.trim() !== q) return;
     $("#lv-treffer").innerHTML = `
       ${camp.length ? `<h4>Aus der Kampagne</h4>${camp.map((f) => `<div class="treffer"><b>${esc(f.titel)}</b> <span class="tag">${esc(f.art)}</span><p>${highlight(esc(f.text.slice(0, 500)), q)}</p></div>`).join("")}` : ""}
@@ -2174,7 +2283,7 @@ function viewSpielleitung(main) {
   const gmSystem = async (query) => {
     const chars = state.characters.map((c) => `- ${c.data.name}: ${Object.entries(c.data).filter(([k]) => k !== "name").map(([k, v]) => `${k}=${String(v).slice(0, 80)}`).join("; ")}`).join("\n");
     let ctx = memoryContext(6000);
-    const ruleHits = await search(query + " Probe Regel", { k: 5, docIds: state.docs.filter((d) => d.kind === "regelwerk").map((d) => d.id) });
+    const ruleHits = await scopedSearch(query + " Probe Regel", { k: 5, kinds: RULE_KINDS });
     const bookId = $("#g-buch").value;
     const advHits = bookId ? await search(query, { k: 5, docIds: [bookId] }) : [];
     return systemPrompt(`${ctx}\n\nSPIELERCHARAKTERE:\n${chars || "(keine angelegt – frage nach Namen und Konzepten)"}\n\n${formatExcerpts([...ruleHits, ...advHits])}`, ) +
@@ -2436,7 +2545,8 @@ function viewEinstellungen(main) {
     const mb = (n) => (!n ? "–" : n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} MB` : n < 1e3 ? "unter 1 KB" : `${Math.round(n / 1e3)} KB`);
     try {
       const active = size(state), others = size(await Camp.inactiveAll()), books = size(await chunks.all());
-      let audio = 0;
+      let audio = 0, scans = 0;
+      for (const d of state.docs) if (d.scan) scans += (await kv.get("scan:" + d.id))?.size || 0;
       for (const c of state.customSounds || []) { const b = await kv.get("audio:" + c.id); audio += b?.size || 0; }
       const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
       const ohne = active + others, voll = ohne + books;
@@ -2448,7 +2558,8 @@ function viewEinstellungen(main) {
         <tr><td>Weitere Kampagnen (${Math.max(0, state.campaigns.length - 1)})</td><td>${mb(others)}</td></tr>
         <tr><td>Bücher der Bibliothek (${state.docs.length})</td><td>${mb(books)}</td></tr>
         <tr><td>Eigene Sounds (${(state.customSounds || []).length})</td><td>${mb(audio)}</td></tr>
-        <tr><th>Zusammen</th><th>${mb(voll + audio)}</th></tr></tbody></table>
+        ${scans ? `<tr><td>PDFs von Scan-Büchern (bis zum Fertiglesen)</td><td>${mb(scans)}</td></tr>` : ""}
+        <tr><th>Zusammen</th><th>${mb(voll + audio + scans)}</th></tr></tbody></table>
         ${est?.quota ? `<p>Der Browser erlaubt dieser Seite bis zu ca. ${mb(est.quota)}${est.usage ? ` – belegt sind ${mb(est.usage)} (inkl. Offline-Speicher der App)` : ""}.</p>` : ""}
         <p>Eigene Sounds sind in keiner Sicherung enthalten.</p>`;
     } catch (e) { if ($("#g-tabelle")) $("#g-tabelle").textContent = "Größe konnte nicht berechnet werden."; }

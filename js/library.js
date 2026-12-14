@@ -1,5 +1,12 @@
 // Bibliothek: Regelwerke und Gamebooks einlesen, in Abschnitte zerlegen, lokal durchsuchen (BM25).
-import { chunks, state, save, uid } from "./store.js";
+import { chunks, kv, state, save, saveNow, uid } from "./store.js";
+import { costOf } from "./costs.js";
+import { readPages, READ_MODEL } from "./ai.js";
+
+/** Rollen von Dokumenten. Regeln sind die, aus denen die KI Regeln mit Seitenzahl zitiert. */
+export const KINDS = { regelwerk: "Grundregelwerk", erweiterung: "Erweiterung / Monsterbuch", hausregeln: "Hausregeln", setting: "Weltbeschreibung", gamebook: "Abenteuer / Modul", referenz: "Tabellen / Sheets", spieler: "Spielermaterial", sonstiges: "Sonstiges" };
+export const RULE_KINDS = ["regelwerk", "erweiterung", "hausregeln"];
+
 
 const PDFJS = new URL("../vendor/pdf.min.mjs", import.meta.url).href;
 const PDFJS_WORKER = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
@@ -57,11 +64,13 @@ function makeChunks(docId, docName, pages) {
   const out = [];
   let n = 0;
   for (const { page, text } of pages) {
+    n = 0;
     if (!text) continue;
     const paras = text.split(/\n\s*\n|\n(?=[A-ZÄÖÜ0-9][^\n]{0,60}\n)/);
     let buf = "";
     const flush = () => {
-      if (buf.trim().length > 20) out.push({ id: `${docId}:${n++}`, doc: docId, docName, page, text: buf.trim() });
+      // Nummer = Seite*1000 + laufende Nummer: bleibt sortiert, auch wenn Seiten später nachgelesen werden
+      if (buf.trim().length > 20) out.push({ id: `${docId}:${page * 1000 + n++}`, doc: docId, docName, page, text: buf.trim() });
       buf = "";
     };
     for (const p of paras) {
@@ -73,20 +82,111 @@ function makeChunks(docId, docName, pages) {
   return out;
 }
 
+const MIN_TEXT = 40; // Seiten mit weniger Zeichen gelten als ohne Text (Scan, Illustration, leer)
+
+/**
+ * Liest ein Dokument ein. Ist es ein eingescanntes PDF (zu viele Seiten ohne Textebene), wird es trotzdem angelegt:
+ * die Seiten mit Text sind sofort durchsuchbar, der Rest wartet auf „Seiten per KI lesen“ (readScan).
+ * Das Original bleibt dafür in der Datenbank (kv „scan:<id>“), bis alles gelesen ist.
+ */
 export async function importFile(file, kind, onProgress) {
   const pages = await extractPages(file, onProgress);
-  const id = uid();
-  const list = makeChunks(id, file.name.replace(/\.[^.]+$/, ""), pages);
-  if (!list.length) throw new Error("Aus der Datei konnte kein Text gelesen werden (eingescanntes PDF ohne Texterkennung?).");
-  await chunks.putMany(list);
-  state.docs.push({ id, name: file.name.replace(/\.[^.]+$/, ""), kind, pages: pages.length, chunks: list.length, added: Date.now() });
-  save();
+  const isPdf = file.name.toLowerCase().endsWith(".pdf");
+  const empty = isPdf ? pages.filter((p) => p.text.length < MIN_TEXT).map((p) => p.page) : [];
+  const scan = isPdf && empty.length && (empty.length === pages.length || empty.length / pages.length > 0.3) ? empty : [];
+  const id = uid(), name = file.name.replace(/\.[^.]+$/, "");
+  const list = makeChunks(id, name, scan.length ? pages.filter((p) => p.text.length >= MIN_TEXT) : pages);
+  if (!list.length && !scan.length) throw new Error("Aus der Datei konnte kein Text gelesen werden.");
+  if (list.length) await chunks.putMany(list);
+  const doc = { id, name, kind, pages: pages.length, chunks: list.length, added: Date.now() };
+  if (scan.length) { doc.scan = { total: scan.length, pending: scan, failed: [] }; await kv.set("scan:" + id, new Blob([await file.arrayBuffer()], { type: "application/pdf" })); } // echte Kopie, kein Verweis auf die Datei des Browsers
+  state.docs.push(doc);
+  await saveNow(); // sofort, damit Buch und Scan-Original zusammen gespeichert sind
   invalidateIndex();
-  return { id, pages: pages.length, chunks: list.length };
+  return { id, pages: pages.length, chunks: list.length, scan: scan.length };
+}
+
+// ---------- Eingescannte Bücher per KI lesen ----------
+const SCAN_TOKENS = { in: 3000, out: 800 }; // je Seite (Bild ca. 1270×1800 px, wortreiche Seite)
+/** Geschätzte Kosten in USD für n Seiten. */
+export const scanEstimate = (n) => costOf(READ_MODEL, { input_tokens: n * SCAN_TOKENS.in, output_tokens: n * SCAN_TOKENS.out });
+export const scanDone = (d) => (d.scan ? d.scan.total - d.scan.pending.length - d.scan.failed.length : 0);
+
+async function renderPageJpeg(pdf, n) {
+  const page = await pdf.getPage(n);
+  const v1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(3, 1800 / Math.max(v1.width, v1.height)) }); // lange Kante ca. 1800 px
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  await page.render({ canvasContext: cv.getContext("2d"), canvas: cv, viewport: vp }).promise;
+  const data = cv.toDataURL("image/jpeg", 0.82).split(",")[1];
+  page.cleanup(); cv.width = cv.height = 0;
+  return data;
+}
+
+/** Retry: fehlgeschlagene Seiten wieder in die Warteschlange. */
+export function retryFailed(id) {
+  const d = state.docs.find((x) => x.id === id);
+  if (d?.scan) { d.scan.pending.push(...d.scan.failed); d.scan.pending.sort((a, b) => a - b); d.scan.failed = []; save(); }
+}
+
+/**
+ * Liest ausstehende Seiten per KI. limit>0: nur eine Probe mit so vielen Seiten (aus dem vorderen Drittel).
+ * Fortschritt wird nach jedem Stapel gespeichert; Abbruch über signal. Gibt die gelesenen Texte zurück.
+ */
+export async function readScan(id, { limit = 0, onProgress, signal } = {}) {
+  const doc = state.docs.find((d) => d.id === id);
+  if (!doc?.scan) return { read: 0, failed: 0, texts: [] };
+  const blob = await kv.get("scan:" + id);
+  if (!blob) throw new Error("Die Original-Datei dieses Buches fehlt. Bitte das Buch entfernen und neu laden.");
+  const lib = await loadPdfJs();
+  const pdf = await lib.getDocument({ data: await blob.arrayBuffer() }).promise;
+  let todo = doc.scan.pending.slice();
+  if (limit) { const s = Math.floor(todo.length * 0.3); todo = todo.slice(s, s + limit); }
+  const batches = [];
+  for (let i = 0; i < todo.length; i += 3) batches.push(todo.slice(i, i + 3));
+  const texts = [];
+  let next = 0, read = 0, failed = 0, fatal = null;
+  const worker = async () => {
+    while (next < batches.length && !signal?.aborted && !fatal) {
+      const nrs = batches[next++];
+      try {
+        const images = [];
+        for (const n of nrs) images.push({ page: n, data: await renderPageJpeg(pdf, n) });
+        const res = await readPages({ images, signal });
+        const fresh = [];
+        // Antwort abgeschnitten (max_tokens): die letzte Seite ist unvollständig, nachfolgende fehlen – beide bleiben in der Warteschlange.
+        // Bei nur einer Seite wird der Text genommen, wie er ist (sonst käme sie nie durch).
+        const cut = res.truncated && nrs.length > 1;
+        const lastPresent = nrs.filter((n) => res.pages[n] !== undefined).at(-1);
+        for (const n of nrs) {
+          const t = res.pages[n];
+          if (cut && (t === undefined || n === lastPresent)) continue;
+          doc.scan.pending = doc.scan.pending.filter((x) => x !== n);
+          if (t === undefined) { doc.scan.failed.push(n); failed++; continue; } // abgelehnt oder fehlt in der Antwort
+          if (t.length >= 5) { fresh.push(...makeChunks(id, doc.name, [{ page: n, text: cleanup(t) }])); texts.push({ page: n, text: t }); }
+          read++;
+        }
+        if (fresh.length) { await chunks.putMany(fresh); doc.chunks += fresh.length; }
+        await saveNow(); invalidateIndex(); // Fortschritt sofort sichern: Pausieren und Neuladen verlieren nichts
+        onProgress?.({ done: scanDone(doc), total: doc.scan.total, failed: doc.scan.failed.length });
+      } catch (e) {
+        if (signal?.aborted) return;
+        fatal = e; // Netz-/Schlüsselfehler: nichts als „fehlgeschlagen“ markieren, später fortsetzen
+      }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  pdf.destroy?.();
+  if (!doc.scan.pending.length && !doc.scan.failed.length) { doc.scan = null; doc.scanned = true; await kv.del("scan:" + id); save(); }
+  if (fatal) throw fatal;
+  return { read, failed, texts: texts.sort((a, b) => a.page - b.page) };
 }
 
 export async function removeDoc(id) {
   await chunks.deleteDoc(id);
+  await kv.del("scan:" + id);
+  for (const c of [state.campaign]) c.docIds = (c.docIds || []).filter((x) => x !== id);
   state.docs = state.docs.filter((d) => d.id !== id);
   save();
   invalidateIndex();
@@ -129,6 +229,26 @@ async function buildIndex() {
   const avg = docs.reduce((s, d) => s + d.len, 0) / Math.max(1, docs.length);
   index = { docs, df, avg, N: docs.length };
   return index;
+}
+
+// ---------- Suchbereich der Kampagne ----------
+/** IDs der Dokumente, in denen gesucht wird – oder null = ganze Bibliothek (nichts verknüpft oder „ganze Bibliothek“ gewählt). */
+export function scopeIds() {
+  const c = state.campaign;
+  if (c.docAll) return null;
+  const ids = (c.docIds || []).filter((id) => state.docs.some((d) => d.id === id));
+  return ids.length ? ids : null;
+}
+/** Die Dokumente im Suchbereich. */
+export const scopeDocs = () => { const ids = scopeIds(); return ids ? state.docs.filter((d) => ids.includes(d.id)) : state.docs; };
+/** Suche im Suchbereich der Kampagne, optional nur bestimmte Rollen (kinds). */
+export async function scopedSearch(query, { k = 8, kinds = null } = {}) {
+  let ids = scopeIds();
+  if (kinds) {
+    ids = (ids ?? state.docs.map((d) => d.id)).filter((id) => kinds.includes(state.docs.find((d) => d.id === id)?.kind));
+    if (!ids.length) return []; // ein leeres docIds würde sonst alles herausfiltern
+  }
+  return search(query, { k, docIds: ids });
 }
 
 /** Liefert die besten Abschnitte für eine Anfrage. */

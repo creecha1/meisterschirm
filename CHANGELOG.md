@@ -2,6 +2,13 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.10 – Dezember 2026: Dokumente der Kampagne, eingescannte Bücher
+- Neuer Reiter „Dokumente“ in der Kampagne: Bücher hochladen oder aus der Bibliothek verknüpfen – Grundregelwerk, Erweiterungen, Hausregeln, Abenteuer, Tabellen
+- Die KI sucht nur in den Büchern der Kampagne; ist nichts verknüpft, wie bisher in der ganzen Bibliothek
+- Eingescannte PDFs werden erkannt und können per KI gelesen werden – mit Probe, Kostenschätzung, Pause und Fortsetzen
+- Rollen für Dokumente (Grundregelwerk, Erweiterung, Hausregeln, Weltbeschreibung, Abenteuer, Tabellen, Spielermaterial)
+- Behoben: Mehrere Löschen-Knöpfe und der Vollbild-Knopf der Spieleransicht waren seit dem Emoji-Aufräumen leer
+
 ## 1.9 – Dezember 2026: Startseite und Kampagnenwahl
 - Neue Startseite: Begrüßung der Spielleitung, Spruch des Tages, Weiterspielen, Vorbereiten, Orakel
 - „Spielen“ fragt zuerst, welche Kampagne heute gespielt wird – läuft schon eine Sitzung, geht es direkt weiter
