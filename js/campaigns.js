@@ -247,6 +247,7 @@ export function sessions() {
   const c = state.campaign, advs = adventures();
   const nrs = new Set([...state.log.map((l) => l.session), ...state.summaries.map((s) => s.session), ...(c.extraSessions || []).map((s) => s.nr), ...(c.played || [])]);
   for (const a of advs) for (const p of a.oracle?.sessions || []) nrs.add(p.nr);
+  for (const k of [...Object.keys(c.prep8 || {}), ...Object.keys(c.liveTexts || {})]) nrs.add(Number(k)); // vorbereitete Sitzungen gibt es auch ohne Plan oder Log
   if (c.current) nrs.add(c.current);
   const rows = [...nrs].filter((n) => n > 0).map((nr) => {
     const a = advOf(nr);
@@ -259,6 +260,21 @@ export function sessions() {
   });
   const order = (id) => advs.findIndex((a) => a.id === id);
   return rows.sort((x, y) => order(x.adv) - order(y.adv) || x.nr - y.nr);
+}
+
+/**
+ * Anzeigename einer Sitzung. Bei mehreren Abenteuern zählt jedes für sich („Rabenfluch · Sitzung 1“; mit kurz nur „Sitzung 1“,
+ * wenn der Zusammenhang klar ist). Mit einem Abenteuer bleibt es bei der durchgehenden Nummer, damit nichts umnummeriert wird.
+ * Eine noch nicht angelegte Nummer zählt als nächste im angegebenen (sonst aktiven) Abenteuer. Intern gilt immer die durchgehende Nummer.
+ */
+export function sessionLabel(nr, { kurz = false, adv = null } = {}) {
+  const advs = adventures();
+  if (advs.length < 2) return `Sitzung ${nr}`;
+  const all = sessions(), known = all.find((x) => x.nr === nr);
+  const a = known ? advById(known.adv) : (adv && advById(adv)) || activeAdv();
+  const mine = all.filter((x) => x.adv === a.id);
+  const k = known ? mine.findIndex((x) => x.nr === nr) + 1 : mine.length + 1;
+  return kurz ? `Sitzung ${k}` : `${a.titel} · Sitzung ${k}`;
 }
 
 /** Die Sitzung, mit der es weitergeht: die laufende, sonst die erste nicht gespielte, sonst eine neue. */

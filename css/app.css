@@ -982,3 +982,8 @@ dialog progress { width: 100%; height: 14px; accent-color: var(--gold); }
 .fund .treffer { margin: 8px 0; }
 .fund .treffer p { margin: 2px 0 0; font-size: .88rem; max-height: 9em; overflow-y: auto; white-space: pre-wrap; }
 .ki-weg select { width: auto; margin-left: 4px; }
+
+/* Sitzungen liegen in der Karte des Abenteuers */
+.ab-sitzungen { margin: 8px 0; }
+.ab-sitzungen > summary { cursor: pointer; font-weight: 600; }
+.ab-sitz-panel { margin-top: 6px; padding-left: 2px; }

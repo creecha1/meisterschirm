@@ -1,6 +1,13 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.12";
+export const VERSION = "1.14";
 export const CHANGELOG = [
+  { v: "1.14", d: "Dezember 2026", t: "KI fragen leer starten, Menü schließt", p: [
+    "„KI fragen“ ist beim Öffnen leer: Das Ergebnisfenster zeigt nur, was in diesem Besuch gesucht wurde, und die KI bekommt keinen Verlauf aus früheren Besuchen",
+    "Am Handy schließt das Menü, wenn man daneben tippt oder Esc drückt" ] },
+  { v: "1.13", d: "Dezember 2026", t: "Sitzungen im Abenteuer", p: [
+    "Die Sitzungen liegen jetzt im Abenteuer: Öffne in „Abenteuer“ die Karte, darin stehen Sitzungen, Rückblick und Dokumente. Den Reiter „Sitzungen“ gibt es nicht mehr",
+    "Jedes Abenteuer zählt seine Sitzungen selbst („Rabenfluch · Sitzung 1“); mit nur einem Abenteuer bleibt alles wie bisher",
+    "Behoben: Eine vorbereitete Sitzung ohne Plan oder Log verschwand nach dem Neuladen aus der Liste" ] },
   { v: "1.12", d: "Dezember 2026", t: "„KI fragen“ übersichtlicher", p: [
     "Aus „Ideen & Fragen“ wird „KI fragen“ mit zwei Reitern: „Fragen & Suchen“ (Gespräch) und „Generieren“ (NSC, Ort, Gegner … mit optionalem Wunsch)",
     "Oben steht, was die KI gerade kennt (Abenteuer, Welt-Einträge, Bücher); die zwei Schalter heißen jetzt „Regelbücher & Dokumente“ und „Kampagnenwissen“",
