@@ -47,7 +47,7 @@ export function systemPrompt(extra = "", { glossary = true } = {}) {
  * Streamt eine Antwort. onText erhält jeweils den neuen Textschnipsel.
  * Gibt den vollständigen Text zurück.
  */
-export async function ask({ system, messages, onText, maxTokens = 16000, effort, signal }) {
+export async function ask({ system, messages, onText, maxTokens = 16000, effort, signal, model: modelOverride }) {
   if (!usesClaude()) {
     const r = await Compat.chat({ system, messages, onText, maxTokens, signal });
     record({ model: `${Compat.cfg().preset}: ${r.model}`, usage: r.usage || { input_tokens: 0, output_tokens: 0 } }, { free: true });
@@ -56,25 +56,24 @@ export async function ask({ system, messages, onText, maxTokens = 16000, effort,
   }
   const c = getClient();
   const s = state.settings;
-  const model = s.model || "claude-opus-5-5";
+  const model = modelOverride || s.model || "claude-opus-5-5";
   // Serverseitiger Ersatz bei Ablehnung – nur für Modelle, die das unterstützen.
-  const fb = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model)
+  const fb = !modelOverride && /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model)
     ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }
     : {};
-  const stream = c.beta.messages.stream(
-    {
-      model,
-      max_tokens: maxTokens,
-      system,
-      messages,
-      thinking: { type: "adaptive" },
-      output_config: { effort: effort || s.effort || "medium" },
-      ...fb,
-    },
-    { signal }
-  );
-  if (onText) stream.on("text", (t) => onText(t));
-  const msg = await stream.finalMessage();
+  // Mit gewähltem (günstigem) Modell: ohne Nachdenken, niedriger Aufwand; lehnt das Modell die Parameter ab, noch einmal ohne
+  const params = (schlicht) => ({
+    model, max_tokens: maxTokens, system, messages,
+    ...(modelOverride ? (schlicht ? {} : { thinking: { type: "disabled" }, output_config: { effort: "low" } }) : { thinking: { type: "adaptive" }, output_config: { effort: effort || s.effort || "medium" } }),
+    ...fb,
+  });
+  let msg;
+  for (let versuch = 0; ; versuch++) {
+    const stream = c.beta.messages.stream(params(versuch > 0), { signal });
+    if (onText) stream.on("text", (t) => onText(t));
+    try { msg = await stream.finalMessage(); break; }
+    catch (e) { if (modelOverride && versuch === 0 && e?.status === 400 && /thinking|effort|output_config/i.test(String(e.message))) continue; throw e; }
+  }
   record(msg); // Kostenzähler – auch Ablehnungen und abgeschnittene Antworten werden berechnet
   if (msg.stop_reason === "refusal") {
     throw new Error("Die Anfrage wurde vom Modell abgelehnt. Bitte anders formulieren.");
@@ -169,13 +168,15 @@ export async function readPages({ images, signal }) {
 }
 
 /** Fragt nach JSON und parst es robust. */
-export async function askJSON({ system, prompt, maxTokens = 16000, effort, onText }) {
+export async function askJSON({ system, prompt, maxTokens = 16000, effort, onText, signal, model }) {
   const text = await ask({
     system: (system || systemPrompt()) + "\n\nAntworte AUSSCHLIESSLICH mit gültigem JSON, ohne Erklärtext und ohne Markdown-Codeblock.",
     messages: [{ role: "user", content: prompt }],
     maxTokens,
     effort,
     onText,
+    signal,
+    model,
   });
   return parseJSON(text);
 }

@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.18 – Dezember 2026: Abenteuer aus einem Buch
+- Neues Abenteuer „Aus einem Buch“: Ein geladenes Abenteuerbuch wird ausgewertet – Bibel, NSCs, Orte und Sitzungsplan; die NSCs und Orte landen in der Welt
+- Vorher siehst du Abschnitte, Anzahl der KI-Anfragen und die geschätzten Kosten und musst bestätigen; mit Fortschritt und Abbrechen (dann bleibt nichts zurück)
+- Die Abschnitte liest das günstige Lesemodell, Bibel und Plan dein eigenes Modell; der Plan folgt dem Verlauf des Buches, das Buch dient weiter zum Nachschlagen bei der Ausarbeitung
+
 ## 1.17 – Dezember 2026: Geteilter Bildschirm im Live-Modus
 - Live-Modus ab Tablet-Breite: Vorlesen links, rechts die Reiter „Suchen“, „Stöbern“ und „Dokumente“
 - Stöbern: Kategorien (NSCs, Orte, Fraktionen, Fäden, Gegenstände, Geheimnisse, Plan & Verlauf, Notizen) als Schalter, Filter und Bereich „Ganze Kampagne“ oder ein einzelnes Abenteuer; Geheimnisse lassen sich abhaken
