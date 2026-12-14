@@ -3,7 +3,7 @@
 // → 4 Kampagnenbibel → 5 Sitzungsplan. Ergebnisse gehen auf Wunsch ins Gedächtnis und in den Kampf.
 import * as Camp from "./campaigns.js";
 import { state, save, uid } from "./store.js";
-import { askJSON, systemPrompt, usesClaude } from "./ai.js";
+import { askJSON, systemPrompt, usesClaude, READ_MODEL } from "./ai.js";
 import { search, formatExcerpts, docText } from "./library.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
 import * as Costs from "./costs.js";
@@ -132,7 +132,7 @@ JSON-Objekt:
   o.bible = j; o.sessions = [];
 }
 
-async function genSessions(o, onProgress) {
+async function genSessions(o, onProgress, signal) {
   const b = o.bible, n = o.setup.sessions, size = usesClaude() ? 4 : 3;
   const compactBible = JSON.stringify({ titel: b.titel, praemisse: b.praemisse, geheimnis: b.geheimnis, gegenspieler: b.gegenspieler, fraktionen: b.fraktionen?.map((f) => f.name), orte: b.orte?.map((x) => x.name), nscs: b.nscs?.map((x) => `${x.name} (${x.rolle})`), einstieg: b.einstieg, finale: b.finale });
   // Sitzungsnummern sind über die ganze Kampagne eindeutig: gleiche Nummern wie im alten Plan weiterverwenden (Logs bleiben dran),
@@ -146,10 +146,13 @@ async function genSessions(o, onProgress) {
     onProgress?.(`Sitzung ${a}${z > a ? `–${z}` : ""} von ${n} …`);
     const ex = await bookContext(o, `${b.gegenspieler?.name || ""} ${b.orte?.slice(0, 3).map((x) => x.name).join(" ")} Kreatur Gegner Werte Kampf`, 10);
     const before = o.sessions.map((s, i) => `Sitzung ${i + 1}: ${s.titel} – endet mit: ${s.cliffhanger}`).join("\n");
+    if (signal?.aborted) throw new Error("Abgebrochen.");
     const j = await askJSON({
+      signal,
       system: sys(ex),
       prompt: `${setupText(o)}
 KAMPAGNENBIBEL: ${compactBible}
+${o.quelle ? `VORLAGE AUS DEM ABENTEUERBUCH „${o.quelle.name}“ – halte dich an Handlung, Orte und Reihenfolge des Buches und verteile sie sinnvoll auf die Sitzungen:\n${o.quelle.verlauf}\n` : ""}
 ${before ? `BISHER GEPLANT:\n${before}\n` : ""}
 Plane ${n === 1 ? "den One-Shot als eine Sitzung mit 5–7 Szenen" : `die Sitzungen ${a} bis ${z} von insgesamt ${n}`}. Der Spannungsbogen führt zum Finale in Sitzung ${n}. Begegnungen passend zu ${o.setup.players} Spielern (${o.setup.level}), Werte nach dem Regelwerk.
 JSON-Array, ein Objekt pro Sitzung:
@@ -164,6 +167,114 @@ JSON-Array, ein Objekt pro Sitzung:
     list.forEach((s, i) => (s.nr = old[a - 1 + i] !== undefined ? give(old[a - 1 + i]) : alloc()));
     o.sessions.push(...list); save();
   }
+}
+
+// ---------- Abenteuer aus einem Buch ----------
+const PART_CHARS = 24000;
+/** Das Buch in Abschnitte von etwa 24.000 Zeichen teilen (an Seitengrenzen). */
+export async function bookParts(docId) {
+  const pages = new Map();
+  for (const c of await docText(docId)) pages.set(c.page, (pages.get(c.page) ? pages.get(c.page) + "\n\n" : "") + c.text);
+  const nums = [...pages.keys()].sort((x, y) => x - y), parts = [];
+  let cur = null;
+  for (const p of nums) {
+    const t = `[Seite ${p}]\n${pages.get(p)}\n`;
+    if (cur && cur.text.length + t.length > PART_CHARS) { parts.push(cur); cur = null; }
+    if (!cur) cur = { von: p, bis: p, text: "" };
+    cur.text += t; cur.bis = p;
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+const readModel = () => state.settings.readModel || READ_MODEL;
+/** Kosten und Aufwand vorab schätzen. */
+export function bookEstimate(parts, n) {
+  const chars = parts.reduce((a, p) => a + p.text.length, 0), batches = Math.max(1, Math.ceil(n / 4));
+  const requests = parts.length + 1 + batches;
+  if (!usesClaude()) return { parts: parts.length, chars, requests, usd: null };
+  const map = Costs.costOf(readModel(), { input_tokens: chars / 3.3 + parts.length * 600, output_tokens: parts.length * 1800 });
+  const main = state.settings.model || "claude-opus-5-5";
+  const synth = Costs.costOf(main, { input_tokens: parts.length * 1800 + 4000, output_tokens: 5000 }) + batches * Costs.costOf(main, { input_tokens: 9000 + parts.length * 300, output_tokens: 6000 });
+  return { parts: parts.length, chars, requests, usd: [(map + synth) * 0.7, (map + synth) * 1.5] };
+}
+const kurz = (v, n) => String(v ?? "").slice(0, n);
+/**
+ * Aus einem eingelesenen Abenteuerbuch eine Kampagnenbibel und einen Sitzungsplan machen:
+ * 1) jeden Abschnitt mit dem günstigen Lesemodell auswerten, 2) zur Bibel zusammenführen, 3) die Sitzungen planen.
+ * `o` muss schon zu einem Abenteuer gehören (für Sitzungsnummern und Vorgeschichte).
+ */
+export async function fillFromBook(o, docId, { onProgress, signal } = {}) {
+  const doc = state.docs.find((d) => d.id === docId);
+  const parts = await bookParts(docId);
+  if (!parts.length) throw new Error("In diesem Buch steht kein Text.");
+  const extracts = []; let ausgelassen = 0, fertig = 0;
+  const arbeiter = async (queue) => {
+    for (let p = queue.shift(); p; p = queue.shift()) {
+      if (signal?.aborted) throw new Error("Abgebrochen.");
+      onProgress?.(`Abschnitt ${fertig + 1} von ${parts.length} wird gelesen …`);
+      let j = null;
+      for (let versuch = 0; versuch < 2 && !j; versuch++) {
+        try {
+          j = await askJSON({ signal, model: usesClaude() ? readModel() : undefined, maxTokens: 4000,
+            system: "Du liest einen Abschnitt aus einem Pen-&-Paper-Abenteuerbuch und ziehst sachlich heraus, was darin steht. Erfinde nichts dazu; was nicht im Text steht, lass weg.",
+            prompt: `Lies diesen Abschnitt (Seiten ${p.von}–${p.bis}) aus „${doc.name}“.
+JSON-Objekt: {"kapitel": "Name des Kapitels oder Abschnitts", "zusammenfassung": "4–6 Sätze: was geschieht hier, in der Reihenfolge des Buches",
+ "nscs": [{"name": string, "rolle": string, "beschreibung": "1–2 Sätze", "geheimnis": "nur wenn im Text, sonst leer"}],
+ "orte": [{"name": string, "beschreibung": "1–2 Sätze"}],
+ "fraktionen": [{"name": string, "ziel": string, "haltung": string}],
+ "szenen": [{"titel": string, "art": "kampf"|"sozial"|"erkundung"|"raetsel", "beschreibung": "2 Sätze", "seite": Zahl}],
+ "begegnungen": [{"name": string, "anzahl": Zahl, "werte": "kurzer Statblock, falls im Text", "seite": Zahl}],
+ "hinweise": ["Hinweis → wohin er führt"], "geheimnisse": ["Wahrheit, die die Spieler erst spät erfahren"], "gegenspieler": {"name": string, "ziel": string, "plan": string} oder null}
+Leere Listen sind in Ordnung.
+
+TEXT:
+${p.text}` });
+        } catch (e) { if (signal?.aborted) throw e; }
+      }
+      if (j && typeof j === "object") extracts.push({ von: p.von, bis: p.bis, ...j }); else ausgelassen++;
+      fertig++;
+    }
+  };
+  const queue = parts.slice();
+  await Promise.all([arbeiter(queue), arbeiter(queue)]);
+  if (!extracts.length) throw new Error("Das Buch konnte nicht ausgewertet werden. Bitte später erneut versuchen.");
+  extracts.sort((x, y) => x.von - y.von);
+  const compact = extracts.map((e) => ({ seiten: `${e.von}–${e.bis}`, kapitel: kurz(e.kapitel, 80), zusammenfassung: kurz(e.zusammenfassung, 700),
+    nscs: (e.nscs || []).slice(0, 8).map((x) => ({ name: x.name, rolle: kurz(x.rolle, 50), beschreibung: kurz(x.beschreibung, 160), geheimnis: kurz(x.geheimnis, 160) })),
+    orte: (e.orte || []).slice(0, 6).map((x) => ({ name: x.name, beschreibung: kurz(x.beschreibung, 140) })), fraktionen: (e.fraktionen || []).slice(0, 4),
+    hinweise: (e.hinweise || []).slice(0, 4), geheimnisse: (e.geheimnisse || []).slice(0, 4), gegenspieler: e.gegenspieler || null }));
+  o.quelle = { doc: docId, name: doc.name, verlauf: extracts.map((e) => `S. ${e.von}–${e.bis}${e.kapitel ? ` (${kurz(e.kapitel, 60)})` : ""}: ${kurz(e.zusammenfassung, 500)}`).join("\n").slice(0, 9000) };
+  onProgress?.("Die Kampagnenbibel wird geschrieben …");
+  if (signal?.aborted) throw new Error("Abgebrochen.");
+  const bible = await askJSON({
+    signal, system: sys(""),
+    prompt: `${setupText(o)}
+Fasse die Auszüge aus dem Abenteuerbuch „${doc.name}“ zur Abenteuerbibel zusammen. Führe doppelte NSCs und Orte zusammen, bleibe nah am Buch und erfinde nichts Neues dazu außer kurzen Verbindungen.
+AUSZÜGE (nach Seiten geordnet): ${JSON.stringify(compact).slice(0, 70000)}
+
+JSON-Objekt:
+{"titel": string, "praemisse": "3–4 Sätze", "geheimnis": "die Wahrheit hinter allem", "themen": [2–4 Themen],
+ "gegenspieler": {"name": string, "ziel": string, "plan": "wie er vorgeht", "zeitleiste": [{"wann": string, "ereignis": string}] (3–6)},
+ "fraktionen": [{"name": string, "ziel": string, "haltung": "zu den Helden"}] (0–5),
+ "orte": [{"name": string, "beschreibung": "2 Sätze"}] (4–10),
+ "nscs": [{"name": string, "rolle": string, "beschreibung": "1–2 Sätze", "geheimnis": string}] (5–12),
+ "einstieg": "wie die erste Szene beginnt", "finale": "Höhepunkt und mögliche Ausgänge"}`,
+  });
+  if (!bible?.titel) throw new Error("Die Bibel kam unvollständig zurück. Bitte erneut versuchen.");
+  o.bible = bible; o.sessions = []; o.prep = {};
+  await genSessions(o, onProgress, signal);
+  o.step = 6; o.adopted = true;
+  toMemory(o); save();
+  return { teile: parts.length, ausgelassen };
+}
+
+/** Frisches Orakel für ein Abenteuer aus einem Buch (Länge in Sitzungen, das Buch dient zum Nachschlagen). */
+export function oracleForBook(docId, sessions) {
+  const o = fresh();
+  o.setup.sessions = Math.max(1, Math.min(15, Number(sessions) || 4));
+  o.setup.length = o.setup.sessions === 1 ? "oneshot" : o.setup.sessions <= 4 ? "kurz" : o.setup.sessions <= 10 ? "kampagne" : "epos";
+  o.setup.extra = [docId];
+  return o;
 }
 
 /** Arbeitet eine geplante Sitzung zum spielfertigen Skript aus. */

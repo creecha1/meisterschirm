@@ -296,3 +296,6 @@ Fünf Punkte statt drei Ordner. Seitenzuordnung (`PARENT`/`SUBTABS` in app.js): 
 
 ## 41. Geteilter Bildschirm im Live-Modus (v1.17)
 Breite ab 900 px (`wideLive`). Rechts drei Reiter: Suchen (wie bisher, Fundstellen öffnen den Leser), Stöbern (`liveKampagne`: Kategorien-Chips `STOEBER_KAT`, Bereich = Kampagne oder Abenteuer über die `adv`-Marke der Fakten; `campaignFacts({alle})` zeigt der Spielleitung auch „nur hier“-Einträge anderer Abenteuer, die KI-Sicht bleibt gefiltert), Dokumente (`liveDokumente`: Seiten aus `docText`, im Speicher zwischengelegt). Nebenbei: Sitzungsnummern aus `Object.entries` waren Strings und bekamen falsche lokale Namen (jetzt `Number`).
+
+## 42. Abenteuer aus einem Buch (v1.18)
+Dritter Weg im Dialog „Neues Abenteuer“. `bookParts` teilt das Buch an Seitengrenzen (~24.000 Zeichen), `bookEstimate` schätzt Kosten vorab, `fillFromBook` (oracle.js) liest jeden Abschnitt mit `READ_MODEL` (Haiku, ohne Nachdenken, mit Wiederholung ohne die Parameter bei 400), führt die Auszüge zur Bibel zusammen und plant die Sitzungen mit `genSessions` (die bekommt den Buchverlauf als Vorlage). `ask`/`askJSON` haben dafür `model` und `signal`. Ein leeres einziges Abenteuer wird genutzt, sonst ein neues angelegt; bei Abbruch oder Fehler wird zurückgesetzt. Nicht gegen die echte API geprüft: Parameter von Haiku 5.5 (thinking disabled).

@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.17";
+export const VERSION = "1.18";
 export const CHANGELOG = [
+  { v: "1.18", d: "Dezember 2026", t: "Abenteuer aus einem Buch", p: [
+    "Neues Abenteuer „Aus einem Buch“: Ein geladenes Abenteuerbuch wird ausgewertet – Bibel, NSCs, Orte und Sitzungsplan; die NSCs und Orte landen in der Welt",
+    "Vorher siehst du Abschnitte, Anzahl der KI-Anfragen und die geschätzten Kosten und musst bestätigen; mit Fortschritt und Abbrechen (dann bleibt nichts zurück)",
+    "Die Abschnitte liest das günstige Lesemodell, Bibel und Plan dein eigenes Modell; der Plan folgt dem Verlauf des Buches, das Buch dient weiter zum Nachschlagen bei der Ausarbeitung" ] },
   { v: "1.17", d: "Dezember 2026", t: "Geteilter Bildschirm im Live-Modus", p: [
     "Live-Modus ab Tablet-Breite: Vorlesen links, rechts die Reiter „Suchen“, „Stöbern“ und „Dokumente“",
     "Stöbern: Kategorien (NSCs, Orte, Fraktionen, Fäden, Gegenstände, Geheimnisse, Plan & Verlauf, Notizen) als Schalter, Filter und Bereich „Ganze Kampagne“ oder ein einzelnes Abenteuer; Geheimnisse lassen sich abhaken",
