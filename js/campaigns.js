@@ -105,7 +105,7 @@ export function removeAdventure(id) {
   if (i < 0) return false;
   list.splice(i, 1);
   for (const x of state.campaign.extraSessions || []) if (x.adv === id) x.adv = "";
-  for (const e of state.campaign.entities) if (e.adv === id) e.adv = "";
+  for (const e of state.campaign.entities) if (e.adv === id) { e.adv = ""; e.nur = false; } // ohne Abenteuer gäbe es „nur hier“ nicht mehr
   if (state.campaign.advActive === id) state.campaign.advActive = list[0].id;
   save();
   return true;
@@ -337,6 +337,8 @@ export function endSession(nr = state.campaign.current) {
 
 // ---------- Vorschläge der KI für die Welt ----------
 const TYPES = ["nsc", "ort", "fraktion", "faden", "gegenstand", "notiz"];
+/** Einträge der Welt, die die KI im aktuellen Abenteuer sehen darf: alle gemeinsamen plus die „nur in diesem Abenteuer“. */
+export const visibleEntities = () => { const cur = currentAdv().id; return state.campaign.entities.filter((e) => !e.nur || e.adv === cur); };
 export const findEntity = (name) => state.campaign.entities.find((e) => e.name.toLowerCase() === String(name || "").trim().toLowerCase());
 
 /** Holt den Block <kampagne>[…]</kampagne> aus einer KI-Antwort. Gibt den Text ohne Block und die Vorschläge zurück. */

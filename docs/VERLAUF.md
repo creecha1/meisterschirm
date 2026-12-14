@@ -287,3 +287,6 @@ Offen: „nur in diesem Abenteuer“ für Welt-Einträge. Bekannt: ein toter Han
 
 ## 38. KI fragen startet leer, Menü schließt außen (v1.14)
 Nachrichten tragen einen Zeitstempel `ts`; „KI fragen“ zeigt und nutzt nur Nachrichten seit dem Öffnen der Seite (ältere bleiben gespeichert, z. B. für den Live-Modus). Beispieltexte und Platzhalter im Ergebnisfenster entfallen. Das Handy-Menü schließt per Klick daneben oder Esc; geprüft wird der Ereignispfad (`composedPath`), weil das Menü sich beim Klick neu zeichnen kann.
+
+## 39. „Nur in diesem Abenteuer“ für Welt-Einträge (v1.15)
+Eintrag-Feld `nur` (zusammen mit `adv`). `Camp.visibleEntities()` liefert gemeinsame Einträge plus die des aktuellen Abenteuers; genutzt von Gedächtnis-Kontext der KI und Live-Suche. In der Welt-Liste bleibt alles sichtbar (Marke „nur: Abenteuer“). Wird ein Abenteuer gelöscht, werden seine Einträge wieder gemeinsam. Standard bleibt: gemeinsame Welt. KI-Vorschläge setzen den Haken nicht von selbst.
