@@ -1,6 +1,8 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.14";
+export const VERSION = "1.15";
 export const CHANGELOG = [
+  { v: "1.15", d: "Dezember 2026", t: "Welt-Einträge nur im Abenteuer", p: [
+    "Welt-Einträge können „nur in diesem Abenteuer“ gelten (Haken beim Bearbeiten, ab zwei Abenteuern): Die KI kennt sie dann nur dort – gut für Geheimnisse und Wegwerf-NSCs" ] },
   { v: "1.14", d: "Dezember 2026", t: "KI fragen leer starten, Menü schließt", p: [
     "„KI fragen“ ist beim Öffnen leer: Das Ergebnisfenster zeigt nur, was in diesem Besuch gesucht wurde, und die KI bekommt keinen Verlauf aus früheren Besuchen",
     "Am Handy schließt das Menü, wenn man daneben tippt oder Esc drückt" ] },

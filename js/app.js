@@ -30,7 +30,7 @@ function memoryContext(limit = 9000) {
   if (c.pitch) out += `Prämisse: ${c.pitch}\n`;
   if (c.tone) out += `Ton/Stil: ${c.tone}\n`;
   if (scopeDocs().length) out += `Bücher dieser Kampagne: ${scopeDocs().map((d) => `${d.name} (${KINDS[d.kind] || d.kind})`).join(", ")}\n`;
-  const ents = c.entities.slice().reverse();
+  const ents = Camp.visibleEntities().slice().reverse();
   if (ents.length) {
     out += "\nKAMPAGNENGEDÄCHTNIS:\n";
     for (const e of ents) {
@@ -609,7 +609,7 @@ function tabWelt(el) {
     $("#e-liste").innerHTML = items.length
       ? items.slice().reverse().map((e) => `
         <article class="eintrag" data-id="${e.id}">
-          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${advs.length > 1 && e.adv && Camp.advById(e.adv) ? `<span class="tag adv-tag" title="aus diesem Abenteuer">${esc(Camp.advById(e.adv).titel)}</span>` : ""}${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "KI" : "eigen"}</span>` : ""}
+          <header><span class="tag t-${e.type}">${ENTITY_TYPES[e.type] || e.type}</span><b>${esc(e.name)}</b>${advs.length > 1 && e.adv && Camp.advById(e.adv) ? `<span class="tag adv-tag" title="${e.nur ? "nur in diesem Abenteuer – die KI kennt den Eintrag in anderen nicht" : "aus diesem Abenteuer"}">${e.nur ? "nur: " : ""}${esc(Camp.advById(e.adv).titel)}</span>` : ""}${e.src ? `<span class="herkunft" title="${e.src === "ki" ? "von der KI" : "selbst eingetragen"}">${e.src === "ki" ? "KI" : "eigen"}</span>` : ""}
           <span class="aktionen"><button class="mini" data-act="edit" title="Bearbeiten">✎</button><button class="mini" data-act="del" title="Löschen">✕</button></span></header>
           <div class="md">${md(e.text)}</div>
         </article>`).join("")
@@ -824,10 +824,12 @@ function editEntity(e, after, prefilledNew = false) {
     <h3>${isNew ? "Neuer Eintrag" : "Eintrag bearbeiten"}</h3>
     <label>Typ <select id="d-typ">${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}" ${k === e.type ? "selected" : ""}>${v}</option>`).join("")}</select></label>
     <label>Name <input id="d-name" value="${esc(e.name)}"></label>
-    <label>Beschreibung <textarea id="d-text" rows="8">${esc(e.text)}</textarea></label>`,
+    <label>Beschreibung <textarea id="d-text" rows="8">${esc(e.text)}</textarea></label>
+    ${Camp.adventures().length > 1 ? `<label class="klein"><input type="checkbox" id="d-nur" ${e.nur ? "checked" : ""}> Nur in diesem Abenteuer${e.adv && Camp.advById(e.adv) ? ` („${esc(Camp.advById(e.adv).titel)}“)` : ""} – in anderen Abenteuern kennt die KI diesen Eintrag nicht (gut für Geheimnisse und Wegwerf-NSCs)</label>` : ""}`,
     () => {
       const changed = e.text !== $("#d-text").value || e.name !== $("#d-name").value.trim();
       e.type = $("#d-typ").value; e.name = $("#d-name").value.trim() || "Ohne Namen"; e.text = $("#d-text").value;
+      if ($("#d-nur")) { e.nur = $("#d-nur").checked; if (e.nur && !(e.adv && Camp.advById(e.adv))) e.adv = Camp.activeAdv().id; }
       if (isNew && !prefilledNew) e.src = "eigen"; else if (!isNew && changed) e.src = "eigen"; // selbst bearbeitet = eigenes
       if (isNew) state.campaign.entities.push(e);
       save(); after?.();
@@ -2082,7 +2084,7 @@ function campaignFacts() {
     if (b.gegenspieler) out.push({ art: "Gegenspieler", titel: b.gegenspieler.name || "Gegenspieler", text: `Ziel: ${b.gegenspieler.ziel || ""}. Plan: ${b.gegenspieler.plan || ""}${(b.gegenspieler.zeitleiste || []).length ? "\nZeitleiste: " + b.gegenspieler.zeitleiste.map((t) => `${t.wann}: ${t.ereignis}`).join("; ") : ""}` });
     if (b.finale) out.push({ art: "nur SL", titel: multi ? `Finale – ${adv.titel}` : "Finale", text: b.finale });
   }
-  for (const e of c.entities) out.push({ art: ENTITY_TYPES[e.type] || e.type, titel: e.name, text: e.text, typ: e.type });
+  for (const e of Camp.visibleEntities()) out.push({ art: ENTITY_TYPES[e.type] || e.type, titel: e.name, text: e.text, typ: e.type });
   for (const [nr, d] of Object.entries(c.prep8 || {})) {
     for (const [k, t] of PREP8) if (k !== "geheimnisse" && String(d[k] || "").trim()) out.push({ art: `${Camp.sessionLabel(nr)}`, titel: t, text: d[k] });
     if (d.geheimnisse?.length) out.push({ art: `${Camp.sessionLabel(nr)}`, titel: "Geheimnisse & Hinweise", text: d.geheimnisse.map((g) => (g.ok ? "✓ " : "– ") + g.t).join("\n") });
