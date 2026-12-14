@@ -113,16 +113,32 @@ const SCAN_TOKENS = { in: 3000, out: 800 }; // je Seite (Bild ca. 1270×1800 px,
 export const scanEstimate = (n) => costOf(READ_MODEL, { input_tokens: n * SCAN_TOKENS.in, output_tokens: n * SCAN_TOKENS.out });
 export const scanDone = (d) => (d.scan ? d.scan.total - d.scan.pending.length - d.scan.failed.length : 0);
 
-async function renderPageJpeg(pdf, n) {
+async function renderPageCanvas(pdf, n, edge) {
   const page = await pdf.getPage(n);
   const v1 = page.getViewport({ scale: 1 });
-  const vp = page.getViewport({ scale: Math.min(3, 1800 / Math.max(v1.width, v1.height)) }); // lange Kante ca. 1800 px
+  const vp = page.getViewport({ scale: Math.min(4, edge / Math.max(v1.width, v1.height)) }); // lange Kante ca. edge px
   const cv = document.createElement("canvas");
   cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
   await page.render({ canvasContext: cv.getContext("2d"), canvas: cv, viewport: vp }).promise;
+  page.cleanup();
+  return cv;
+}
+async function renderPageJpeg(pdf, n) {
+  const cv = await renderPageCanvas(pdf, n, 1800);
   const data = cv.toDataURL("image/jpeg", 0.82).split(",")[1];
-  page.cleanup(); cv.width = cv.height = 0;
+  cv.width = cv.height = 0;
   return data;
+}
+
+// ---------- Eingescannte Bücher auf dem Gerät lesen (Tesseract, kostenlos, ohne Internet) ----------
+const TESS = new URL("../vendor/tesseract/", import.meta.url).href;
+export const OCR_SPRACHEN = { deu: "Deutsch", eng: "Englisch", "deu+eng": "Deutsch und Englisch" };
+let tessMod;
+async function ocrWorker(lang, logger) {
+  tessMod ||= await import(TESS + "tesseract.esm.min.js");
+  const createWorker = tessMod.createWorker || tessMod.default?.createWorker;
+  // Alles liegt im Ordner vendor/tesseract: Programm, Rechenkern und Sprachdaten – nichts wird aus dem Netz geladen
+  return createWorker(lang, 1, { workerPath: TESS + "worker.min.js", corePath: TESS.replace(/\/$/, ""), langPath: TESS + "lang", gzip: false, workerBlobURL: false, logger });
 }
 
 /** Retry: fehlgeschlagene Seiten wieder in die Warteschlange. */
@@ -135,7 +151,7 @@ export function retryFailed(id) {
  * Liest ausstehende Seiten per KI. limit>0: nur eine Probe mit so vielen Seiten (aus dem vorderen Drittel).
  * Fortschritt wird nach jedem Stapel gespeichert; Abbruch über signal. Gibt die gelesenen Texte zurück.
  */
-export async function readScan(id, { limit = 0, onProgress, signal } = {}) {
+export async function readScan(id, { limit = 0, onProgress, signal, engine = "ki", lang = "deu" } = {}) {
   const doc = state.docs.find((d) => d.id === id);
   if (!doc?.scan) return { read: 0, failed: 0, texts: [] };
   const blob = await kv.get("scan:" + id);
@@ -144,6 +160,7 @@ export async function readScan(id, { limit = 0, onProgress, signal } = {}) {
   const pdf = await lib.getDocument({ data: await blob.arrayBuffer() }).promise;
   let todo = doc.scan.pending.slice();
   if (limit) { const s = Math.floor(todo.length * 0.3); todo = todo.slice(s, s + limit); }
+  if (engine === "lokal") return readScanLokal(doc, pdf, todo, { onProgress, signal, lang });
   const batches = [];
   for (let i = 0; i < todo.length; i += 3) batches.push(todo.slice(i, i + 3));
   const texts = [];
@@ -181,6 +198,32 @@ export async function readScan(id, { limit = 0, onProgress, signal } = {}) {
   pdf.destroy?.();
   if (!doc.scan.pending.length && !doc.scan.failed.length) { doc.scan = null; doc.scanned = true; await kv.del("scan:" + id); save(); }
   if (fatal) throw fatal;
+  return { read, failed, texts: texts.sort((a, b) => a.page - b.page) };
+}
+
+/** Seite für Seite mit Tesseract lesen. Fortschritt wird nach jeder Seite gespeichert; Abbruch über signal (nach der laufenden Seite). */
+async function readScanLokal(doc, pdf, todo, { onProgress, signal, lang }) {
+  const id = doc.id, texts = [];
+  let read = 0, failed = 0, worker = null;
+  try {
+    worker = await ocrWorker(lang, (m) => onProgress?.({ status: m.status, anteil: m.progress, done: scanDone(doc), total: doc.scan.total, failed: doc.scan.failed.length }));
+    for (const n of todo) {
+      if (signal?.aborted) break;
+      let t = "";
+      try {
+        const cv = await renderPageCanvas(pdf, n, 2400);
+        t = (await worker.recognize(cv)).data.text || "";
+        cv.width = cv.height = 0;
+      } catch { doc.scan.pending = doc.scan.pending.filter((x) => x !== n); doc.scan.failed.push(n); failed++; continue; }
+      doc.scan.pending = doc.scan.pending.filter((x) => x !== n);
+      const clean = cleanup(t);
+      if (clean.length >= 5) { const fresh = makeChunks(id, doc.name, [{ page: n, text: clean }]); await chunks.putMany(fresh); doc.chunks += fresh.length; texts.push({ page: n, text: clean }); }
+      read++;
+      await saveNow(); invalidateIndex();
+      onProgress?.({ done: scanDone(doc), total: doc.scan.total, failed: doc.scan.failed.length });
+    }
+  } finally { await worker?.terminate().catch(() => {}); pdf.destroy?.(); }
+  if (!doc.scan.pending.length && !doc.scan.failed.length) { doc.scan = null; doc.scanned = true; await kv.del("scan:" + id); save(); }
   return { read, failed, texts: texts.sort((a, b) => a.page - b.page) };
 }
 
