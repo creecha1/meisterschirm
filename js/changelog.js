@@ -1,6 +1,11 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.16";
+export const VERSION = "1.17";
 export const CHANGELOG = [
+  { v: "1.17", d: "Dezember 2026", t: "Geteilter Bildschirm im Live-Modus", p: [
+    "Live-Modus ab Tablet-Breite: Vorlesen links, rechts die Reiter „Suchen“, „Stöbern“ und „Dokumente“",
+    "Stöbern: Kategorien (NSCs, Orte, Fraktionen, Fäden, Gegenstände, Geheimnisse, Plan & Verlauf, Notizen) als Schalter, Filter und Bereich „Ganze Kampagne“ oder ein einzelnes Abenteuer; Geheimnisse lassen sich abhaken",
+    "Dokumenten-Leser: Buch wählen, blättern, Seitenzahl eintippen, im Buch suchen – ohne eine Suche an die KI zu stellen. Fundstellen der Suche öffnen den Leser auf der Seite",
+    "Behoben: Beschriftung „Sitzung …“ in Spielleitungs-Hinweisen bei Sitzungen mit Vorbereitung" ] },
   { v: "1.16", d: "Dezember 2026", t: "Neues Menü", p: [
     "Neues Menü mit fünf Punkten: Startseite, Spielen, Kampagnen, Bibliothek, Einstellungen",
     "Alles andere sind Reiter auf der Seite: unter „Kampagnen“ Orakel, Charaktere, Handouts, Karten und Klangkulisse; unter „Spielen“ KI-Spielleitung, Würfel & Kampf und Spieleransicht; unter „Bibliothek“ Recherche, Übersetzen und Glossar",

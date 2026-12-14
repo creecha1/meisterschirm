@@ -2,6 +2,12 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.17 – Dezember 2026: Geteilter Bildschirm im Live-Modus
+- Live-Modus ab Tablet-Breite: Vorlesen links, rechts die Reiter „Suchen“, „Stöbern“ und „Dokumente“
+- Stöbern: Kategorien (NSCs, Orte, Fraktionen, Fäden, Gegenstände, Geheimnisse, Plan & Verlauf, Notizen) als Schalter, Filter und Bereich „Ganze Kampagne“ oder ein einzelnes Abenteuer; Geheimnisse lassen sich abhaken
+- Dokumenten-Leser: Buch wählen, blättern, Seitenzahl eintippen, im Buch suchen – ohne eine Suche an die KI zu stellen. Fundstellen der Suche öffnen den Leser auf der Seite
+- Behoben: Beschriftung „Sitzung …“ in Spielleitungs-Hinweisen bei Sitzungen mit Vorbereitung
+
 ## 1.16 – Dezember 2026: Neues Menü
 - Neues Menü mit fünf Punkten: Startseite, Spielen, Kampagnen, Bibliothek, Einstellungen
 - Alles andere sind Reiter auf der Seite: unter „Kampagnen“ Orakel, Charaktere, Handouts, Karten und Klangkulisse; unter „Spielen“ KI-Spielleitung, Würfel & Kampf und Spieleransicht; unter „Bibliothek“ Recherche, Übersetzen und Glossar
