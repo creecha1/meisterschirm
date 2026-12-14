@@ -41,11 +41,11 @@ function memoryContext(limit = 9000) {
   }
   const prior = Camp.priorContext(cur.id); if (prior) out += `\n${prior}`;
   if (c.notes) out += `\nNOTIZEN DER SPIELLEITUNG:\n${c.notes.slice(0, 1500)}\n`;
-  if (c.current) out += `\nGERADE LÄUFT: Sitzung ${c.current}\n`;
+  if (c.current) out += `\nGERADE LÄUFT: ${Camp.sessionLabel(c.current)}\n`;
   // Eigenständige Abenteuer kennen nur ihre eigenen Sitzungen; aufbauende (und die Kampagne mit einem Abenteuer) alle
   const own = multi && !cur.aufbauend ? new Set(Camp.nrsOf(cur.id)) : null;
   const sums = state.summaries.filter((x) => !own || own.has(x.session)).slice(-3);
-  if (sums.length) out += "\nBISHERIGE SITZUNGEN:\n" + sums.map((s) => `Sitzung ${s.session}: ${s.text}`).join("\n");
+  if (sums.length) out += "\nBISHERIGE SITZUNGEN:\n" + sums.map((s) => `${Camp.sessionLabel(s.session)}: ${s.text}`).join("\n");
   const recent = state.log.filter((l) => !own || own.has(l.session)).slice(-15);
   if (recent.length) out += "\nLETZTE LOGEINTRÄGE:\n" + recent.map((l) => `- (S${l.session}) ${l.text}`).join("\n");
   return out;
@@ -111,7 +111,7 @@ const VIEWS = {
   kampf: { title: "Würfel & Kampf", icon: "kampf", render: viewKampf },
   klang: { title: "Klangkulisse", icon: "klang", render: viewKlang },
   teilen: { title: "Spieleransicht", icon: "teilen", render: viewTeilen },
-  log: { title: "Kampagnen", icon: "log", render: (m) => { campTab = "sitzungen"; viewStart(m); } }, // alte Links: Log steckt jetzt in „Sitzungen“
+  log: { title: "Kampagnen", icon: "log", render: (m) => { campTab = "abenteuer"; viewStart(m); } }, // alte Links: Log steckt jetzt in den Abenteuern
   uebersetzen: { title: "Übersetzen", icon: "uebersetzen", render: viewUebersetzen },
   glossar: { title: "Glossar", icon: "glossar", render: viewGlossar },
   spielleitung: { title: "KI-Spielleitung", icon: "spielleitung", render: viewSpielleitung },
@@ -160,7 +160,7 @@ const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${s
 const folderOpen = (id) => { try { const v = localStorage.getItem("ms-nav-" + id); return v ? v === "auf" : id === "vorbereiten"; } catch { return id === "vorbereiten"; } };
 /** Großer Knopf „Spielen“ oben im Menü – zeigt die Sitzung, die als Nächstes dran ist. */
 const playButton = () => { const c = state.campaign, nr = c.current || c.liveNr || Camp.nextSession();
-  return `<a href="#live" data-view="live" class="nav-spielen"><span class="ico">${icon("live")}</span><span><b>Spielen</b><small>${c.current ? `Sitzung ${nr} läuft` : `Sitzung ${nr}`}</small></span></a>`; };
+  return `<a href="#live" data-view="live" class="nav-spielen"><span class="ico">${icon("live")}</span><span><b>Spielen</b><small>${c.current ? `${Camp.sessionLabel(nr)} läuft` : `${Camp.sessionLabel(nr)}`}</small></span></a>`; };
 function renderNav() {
   $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + playButton() + (!profi() ? NAV_EINFACH.map((k) => navLink(k)).join("") : NAV.map((n) => typeof n === "string" ? navLink(n) : `
     <div class="nav-ordner ${folderOpen(n.id) ? "auf" : ""}" data-ordner="${n.id}">
@@ -237,7 +237,7 @@ function viewWillkommen(main) {
       <a class="w-karte w-haupt" href="#live" id="w-spielen">
         <small>${c.current ? "Die Sitzung läuft" : "Weiterspielen"}</small>
         <b>${esc(c.name)}</b>
-        <span>Sitzung ${nr}${sess?.titel ? ` · ${esc(sess.titel)}` : ""}${c.current ? "" : bereit ? " · spielbereit" : " · noch nicht vorbereitet"}</span>
+        <span>${Camp.sessionLabel(nr)}${sess?.titel ? ` · ${esc(sess.titel)}` : ""}${c.current ? "" : bereit ? " · spielbereit" : " · noch nicht vorbereitet"}</span>
         ${prev ? `<em>Zuletzt: ${esc(plain(prev.text).split(/(?<=[.!?])\s/)[0].slice(0, 160))}</em>` : ""}
       </a>
       <a class="w-karte" href="#start"><small>Vorbereiten</small><b>Kampagnen</b><span>Sitzungen planen, Vorlesetexte schreiben, die Welt pflegen</span></a>
@@ -271,7 +271,7 @@ function viewLiveAuswahl(main) {
 // ======================================================================
 // Ansicht: Kampagnen (Startseite) – Liste aller Kampagnen, darunter die aktive mit Reitern
 // ======================================================================
-const CAMP_TABS = [["uebersicht", "Übersicht"], ["abenteuer", "Abenteuer"], ["sitzungen", "Sitzungen"], ["welt", "Welt"], ["spieler", "Spieler"], ["dokumente", "Dokumente"], ["material", "Material"], ["notizen", "Notizen"]];
+const CAMP_TABS = [["uebersicht", "Übersicht"], ["abenteuer", "Abenteuer"], ["welt", "Welt"], ["spieler", "Spieler"], ["dokumente", "Dokumente"], ["material", "Material"], ["notizen", "Notizen"]];
 let campTab = "uebersicht";
 let openSession = 0; // in „Sitzungen“ aufgeklappte Sitzung
 const dateDE = (ts) => (ts ? new Date(ts).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -306,7 +306,7 @@ function viewStart(main) {
   $("#k-neu").onclick = () => newCampaignDialog(main);
   $("#k-bearb").onclick = () => editCampaignDialog(main);
   $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; viewStart(main); }));
-  const tab = { uebersicht: tabUebersicht, abenteuer: tabAbenteuer, sitzungen: tabSitzungen, welt: tabWelt, spieler: tabSpieler, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
+  const tab = { uebersicht: tabUebersicht, abenteuer: tabAbenteuer, welt: tabWelt, spieler: tabSpieler, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
   tab($("#k-inhalt"), main);
 }
 
@@ -374,7 +374,7 @@ function tabUebersicht(el, main) {
     <p class="k-praemisse">${c.pitch ? esc(c.pitch) : `<span class="klein">Noch keine Prämisse – unter „✎ Bearbeiten“ eintragen, dann kennt die KI den Rahmen.</span>`}</p>
     <div class="k-weiter ${running ? "laeuft" : ""}">
       <div><small>${running ? "Läuft gerade" : "Als Nächstes"}</small>
-        <h3>Sitzung ${nr}${s?.titel ? `: ${esc(s.titel)}` : ""}</h3>
+        <h3>${Camp.sessionLabel(nr)}${s?.titel ? `: ${esc(s.titel)}` : ""}</h3>
         ${s?.ziel ? `<p class="klein">${esc(s.ziel)}</p>` : ""}
         ${s?.prep ? `<p class="klein">✓ spielfertig ausgearbeitet</p>` : s?.plan ? `<p class="klein">geplant, noch nicht ausgearbeitet</p>` : ""}</div>
       <div class="zeile">${running
@@ -400,7 +400,7 @@ function tabUebersicht(el, main) {
         </div></div>`}`;
   $("[data-to-ab]", el)?.addEventListener("click", (e) => { e.preventDefault(); campTab = "abenteuer"; viewStart(main); });
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
-  $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); (livePicked = true, go("live")); });
+  $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); toast(`${Camp.sessionLabel(nr)} läuft. Gutes Spiel!`); (livePicked = true, go("live")); });
   $("#k-zur")?.addEventListener("click", () => (livePicked = true, go("live")));
   $("#k-ende")?.addEventListener("click", () => finishSession(nr, main));
 }
@@ -427,7 +427,7 @@ function newAdventureDialog(main) {
 /** Rückblick eines Abenteuers von der KI schreiben lassen – aus Zusammenfassungen und Notizen seiner Sitzungen. */
 async function writeRueckblick(a) {
   const nrs = Camp.nrsOf(a.id);
-  const sums = state.summaries.filter((x) => nrs.includes(x.session)).map((x) => `Sitzung ${x.session}: ${x.text}`).join("\n\n");
+  const sums = state.summaries.filter((x) => nrs.includes(x.session)).map((x) => `${Camp.sessionLabel(x.session)}: ${x.text}`).join("\n\n");
   const notes = state.log.filter((l) => nrs.includes(l.session) && l.text !== "*Sitzung begonnen*").map((l) => `- (S${l.session}) ${l.text}`).join("\n").slice(-6000);
   if (!sums && !notes) throw new Error("In diesem Abenteuer gibt es noch keine Zusammenfassungen oder Notizen.");
   return ask({
@@ -441,6 +441,7 @@ function tabAbenteuer(el, main) {
   el.innerHTML = `
     <p class="klein">Eine Kampagne besteht aus einem oder mehreren Abenteuern. Jedes hat sein eigenes Orakel (Plan und Ausarbeitung), eigene Dokumente und einen Rückblick. Spätere Abenteuer können auf frühere aufbauen – oder eigenständig sein.</p>
     <div class="zeile"><button id="ab-neu">＋ Neues Abenteuer</button></div>
+    <div id="k-ende-box"></div>
     ${advs.map((a, i) => {
       const ss = sess.filter((x) => x.adv === a.id), played = ss.filter((x) => x.status === "gespielt").length, docs = (a.docIds || []).filter((id) => state.docs.some((d) => d.id === id)).length;
       return `<article class="abenteuer ${a === act ? "aktiv" : ""}" data-adv="${a.id}">
@@ -450,10 +451,10 @@ function tabAbenteuer(el, main) {
         <div class="zeile">
           ${a === act ? "" : `<button class="zweit mini" data-ab-aktiv>Hier arbeiten</button>`}
           <button class="zweit mini" data-ab-orakel>Im Orakel öffnen</button>
-          <button class="zweit mini" data-ab-sitz>Sitzungen</button>
           <button class="zweit mini" data-ab-fertig>${a.status === "fertig" ? "Wieder öffnen" : "Abschließen"}</button>
           ${advs.length > 1 ? `<button class="zweit mini" data-ab-del>Löschen</button>` : ""}
         </div>
+        <details class="ab-sitzungen" ${a === act || advs.length < 2 || ss.some((x) => x.nr === openSession) ? "open" : ""}><summary>Sitzungen (${ss.length})</summary><div class="ab-sitz-panel"></div></details>
         <details class="ab-rueck" ${a.rueckblick ? "open" : ""}><summary>Rückblick für spätere Abenteuer</summary>
           <textarea rows="5" data-rueck placeholder="Was geschah, welche Entscheidungen hatten Folgen, was ist offen? Du kannst es selbst schreiben oder von der KI schreiben lassen.">${esc(a.rueckblick || "")}</textarea>
           <div class="zeile"><button class="zweit mini" data-ab-rueck>Von der KI schreiben</button></div></details>
@@ -468,7 +469,6 @@ function tabAbenteuer(el, main) {
     $("[data-rueck]", art).addEventListener("input", (e) => { a.rueckblick = e.target.value; save(); });
     $("[data-ab-aktiv]", art)?.addEventListener("click", () => { Camp.setActive(a.id); viewStart(main); });
     $("[data-ab-orakel]", art).addEventListener("click", () => { Camp.setActive(a.id); go("orakel"); });
-    $("[data-ab-sitz]", art).addEventListener("click", () => { Camp.setActive(a.id); campTab = "sitzungen"; viewStart(main); });
     $("[data-ab-del]", art)?.addEventListener("click", () => {
       if (!confirm(`Abenteuer „${a.titel}“ löschen? Plan, Ausarbeitung und Dokumentzuordnung gehen verloren. Log, Zusammenfassungen und die Welt bleiben erhalten.`)) return;
       Camp.removeAdventure(a.id); Camp.refreshMeta(); viewStart(main);
@@ -486,28 +486,26 @@ function tabAbenteuer(el, main) {
       viewStart(main);
     });
     docPanel($(".ab-dok-panel", art), a);
+    sessionsPanel($(".ab-sitz-panel", art), main, a);
   });
 }
 
-// ---------- Reiter: Sitzungen ----------
-function tabSitzungen(el, main) {
-  const c = state.campaign, o = Camp.oracle();
-  const list = Camp.sessions();
-  // Ohne Plan und Log gibt es trotzdem Sitzung 1 – so kann man sofort mitschreiben
-  if (!list.length) list.push({ nr: Camp.nextNr(), adv: Camp.activeAdv().id, titel: "", ziel: "", plan: null, prep: null, log: [], summary: "", status: "geplant" });
-  const advs = Camp.adventures();
-  // Mehrere Abenteuer: je Abenteuer eine Gruppe mit eigenem „Sitzung anlegen“
-  const groupSessions = (items, fn) => advs.length < 2 ? items.map(fn).join("") : advs.map((a) => `<section class="ab-gruppe"><h3 class="abenteuer-kopf">${esc(a.titel)}${a.status === "fertig" ? ` <small>abgeschlossen</small>` : ""}</h3>${items.filter((x) => x.adv === a.id).map(fn).join("") || '<p class="klein">Noch keine Sitzungen.</p>'}<div class="zeile"><button class="zweit mini" data-s-neu="${a.id}">＋ Sitzung in diesem Abenteuer</button></div></section>`).join("");
-  if (!openSession || !list.some((x) => x.nr === openSession)) openSession = c.current || Camp.nextSession();
+// ---------- Sitzungen eines Abenteuers (liegen in der Karte des Abenteuers) ----------
+function sessionsPanel(el, main, adv) {
+  const c = state.campaign, o = adv.oracle;
+  const all = Camp.sessions();
+  const list = all.filter((x) => x.adv === adv.id);
+  // Ohne Plan und Log gibt es trotzdem eine erste Sitzung – so kann man sofort mitschreiben (nur im aktiven Abenteuer, sonst gäbe es dieselbe Nummer doppelt)
+  if (!all.length && adv.id === Camp.activeAdv().id) list.push({ nr: Camp.nextNr(), adv: adv.id, titel: "", ziel: "", plan: null, prep: null, log: [], summary: "", status: "geplant" });
+  if (!openSession || !all.some((x) => x.nr === openSession)) openSession = c.current || Camp.nextSession();
   const STATUS = { geplant: "geplant", laeuft: "▶ läuft", gespielt: "✓ gespielt" };
   el.innerHTML = `
-    <div class="zeile">${advs.length < 2 ? `<button id="k-s-neu" class="zweit" data-s-neu="${Camp.activeAdv().id}">＋ Sitzung anlegen</button>` : ""}${o?.sessions?.length ? "" : `<a href="#orakel" class="klein">Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
-    <div id="k-ende-box"></div>
-    ${list.length ? groupSessions(list, (s) => {
+    <div class="zeile"><button class="zweit mini" data-s-neu="${adv.id}">＋ Sitzung anlegen</button>${o?.sessions?.length ? "" : `<a href="#orakel" class="klein" data-orakel-adv>Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
+    ${list.length ? list.map((s) => {
       const prev = Camp.prevSummary(s.nr);
       return `
       <details class="k-sitzung s-${s.status}" data-nr="${s.nr}" ${s.nr === openSession ? "open" : ""}>
-        <summary><span class="k-status">${STATUS[s.status]}</span><b>Sitzung ${s.nr}</b>${s.titel ? ` · ${esc(s.titel)}` : ""}${s.status !== "gespielt" && (s.prep || c.liveTexts?.[s.nr]?.length || p8(s.nr)?.start) ? `<span class="k-bereit">spielbereit</span>` : ""}</summary>
+        <summary><span class="k-status">${STATUS[s.status]}</span><b>${Camp.sessionLabel(s.nr, { kurz: true })}</b>${s.titel ? ` · ${esc(s.titel)}` : ""}${s.status !== "gespielt" && (s.prep || c.liveTexts?.[s.nr]?.length || p8(s.nr)?.start) ? `<span class="k-bereit">spielbereit</span>` : ""}</summary>
         <div class="k-sitzung-inhalt">
           <div class="zeile"><button class="${s.status === "gespielt" ? "zweit" : "or-haupt"}" data-live="${s.nr}">Im Live-Modus öffnen</button>
             ${s.plan && !s.prep ? `<button class="zweit" data-ausarbeiten="${s.nr}">Mit KI ausarbeiten</button>` : ""}</div>
@@ -523,15 +521,16 @@ function tabSitzungen(el, main) {
           <div class="zeile"><input data-log="${s.nr}" placeholder="Was ist passiert? (Enter speichert)"><button class="zweit" data-log-add="${s.nr}">+</button></div>
           ${s.log.some((l) => l.text !== "*Sitzung begonnen*") ? `<div class="zeile"><button class="zweit mini" data-sum="${s.nr}">${s.summary ? "Zusammenfassung neu schreiben" : "„Was bisher geschah“ schreiben"}</button><button class="zweit mini" data-welt="${s.nr}">Neues für die Welt vorschlagen</button></div><div class="md" data-ausgabe="${s.nr}"></div>` : ""}
         </div>
-      </details>`; }) : `<p class="leer">Noch keine Sitzungen. Lege eine an oder lass das Orakel einen Plan schreiben.</p>`}`;
+      </details>`; }).join("") : `<p class="klein">Noch keine Sitzungen.</p>`}`;
+  $("[data-orakel-adv]", el)?.addEventListener("click", () => Camp.setActive(adv.id));
   $$("[data-s-neu]", el).forEach((b) => (b.onclick = () => {
     const advId = b.dataset.sNeu, nr = Camp.nextNr();
-    const d = dialog(`<h3>Sitzung ${nr} anlegen</h3><label>Titel <input id="d-titel" placeholder="z. B. Ankunft in Kesselbruck"></label><label>Ziel / Notiz <textarea id="d-ziel" rows="3"></textarea></label>`,
+    const d = dialog(`<h3>${Camp.sessionLabel(nr, { kurz: true, adv: advId })} anlegen</h3><label>Titel <input id="d-titel" placeholder="z. B. Ankunft in Kesselbruck"></label><label>Ziel / Notiz <textarea id="d-ziel" rows="3"></textarea></label>`,
       () => { openSession = Camp.addSession(advId, { titel: $("#d-titel").value.trim(), ziel: $("#d-ziel").value.trim() }); Camp.refreshMeta(); viewStart(main); }, "Anlegen");
     d.querySelector("#d-titel").focus();
   }));
   $$("details.k-sitzung", el).forEach((d) => d.addEventListener("toggle", () => { if (d.open) openSession = Number(d.dataset.nr); }));
-  $$("[data-start]", el).forEach((b) => (b.onclick = () => { const nr = Number(b.dataset.start); Camp.startSession(nr); openSession = nr; toast(`▶ Sitzung ${nr} läuft.`); viewStart(main); }));
+  $$("[data-start]", el).forEach((b) => (b.onclick = () => { const nr = Number(b.dataset.start); Camp.startSession(nr); openSession = nr; toast(`▶ ${Camp.sessionLabel(nr)} läuft.`); viewStart(main); }));
   $$("[data-ende]", el).forEach((b) => (b.onclick = () => finishSession(Number(b.dataset.ende), main)));
   $$("[data-or6]", el).forEach((a) => (a.onclick = () => { const nr = Number(a.closest("details").dataset.nr), adv = Camp.advOf(nr); Camp.setActive(adv.id); if (adv.oracle) { adv.oracle.step = 6; save(); } }));
   const addLog = (nr) => { const i = $(`[data-log="${nr}"]`, el); const t = i.value.trim(); if (!t) return; state.log.push({ id: uid(), session: nr, text: t, ts: Date.now() }); save(); openSession = nr; viewStart(main); };
@@ -553,7 +552,7 @@ function tabSitzungen(el, main) {
   $$("[data-ausarbeiten]", el).forEach((b) => (b.onclick = async () => {
     if (needKey()) return; const nr = Number(b.dataset.ausarbeiten), orc = Camp.oracleOfNr(nr), plan = orc.sessions.find((x) => x.nr === nr);
     b.disabled = true; b.textContent = "Wird ausgearbeitet …";
-    try { await genPrep(orc, plan); toast(`Sitzung ${nr} ist ausgearbeitet.`); openSession = nr; viewStart(main); }
+    try { await genPrep(orc, plan); toast(`${Camp.sessionLabel(nr)} ist ausgearbeitet.`); openSession = nr; viewStart(main); }
     catch (e) { toast(errMsg(e), "fehler"); b.disabled = false; b.textContent = "Mit KI ausarbeiten"; }
   }));
   bindPrep8(el, (nr) => { openSession = nr; viewStart(main); setTimeout(() => { const d = $(`details.k-sitzung[data-nr="${nr}"] .k-prep8`); if (d) d.open = true; }, 0); });
@@ -565,19 +564,19 @@ function tabSitzungen(el, main) {
 /** Sitzung beenden: als gespielt markieren, auf Wunsch Zusammenfassung und Vorschläge für die Welt. */
 async function finishSession(nr, main) {
   Camp.endSession(nr);
-  openSession = nr; campTab = "sitzungen"; viewStart(main);
+  openSession = nr; campTab = "abenteuer"; viewStart(main);
   const entries = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
-  if (!entries.length) return toast(`✓ Sitzung ${nr} beendet.`);
-  if (!hasKey()) return toast(`✓ Sitzung ${nr} beendet. Mit KI-Zugang schreibt die App hier auch die Zusammenfassung.`);
-  if (!confirm(`Sitzung ${nr} beendet. Soll die KI aus dem Log eine Zusammenfassung schreiben und vorschlagen, was sich in der Welt geändert hat?`)) return;
+  if (!entries.length) return toast(`✓ ${Camp.sessionLabel(nr)} beendet.`);
+  if (!hasKey()) return toast(`✓ ${Camp.sessionLabel(nr)} beendet. Mit KI-Zugang schreibt die App hier auch die Zusammenfassung.`);
+  if (!confirm(`${Camp.sessionLabel(nr)} beendet. Soll die KI aus dem Log eine Zusammenfassung schreiben und vorschlagen, was sich in der Welt geändert hat?`)) return;
   const box = $("#k-ende-box");
-  box.innerHTML = `<section class="k-ende"><h3>Sitzung ${nr}: Zusammenfassung</h3><div class="md" id="k-ende-text"></div><div id="k-ende-vorschlag"></div></section>`;
+  box.innerHTML = `<section class="k-ende"><h3>${Camp.sessionLabel(nr)}: Zusammenfassung</h3><div class="md" id="k-ende-text"></div><div id="k-ende-vorschlag"></div></section>`;
   box.scrollIntoView({ block: "start" });
   try {
     await summarizeSession(nr, $("#k-ende-text"));
     $("#k-ende-vorschlag").innerHTML = '<p class="denkt">Die KI prüft, was sich in der Welt geändert hat …</p>';
     const items = await extractWorld(nr);
-    const done = () => { if (location.hash === "#start" && campTab === "sitzungen") viewStart(main); };
+    const done = () => { if (location.hash === "#start" && campTab === "abenteuer") viewStart(main); };
     if (!items.length) { $("#k-ende-vorschlag").innerHTML = '<p class="klein">Keine neuen Einträge für die Welt gefunden.</p>'; return; }
     showProposals($("#k-ende-vorschlag"), items, { onDone: done, session: nr });
   } catch (e) { toast(errMsg(e), "fehler"); }
@@ -1000,7 +999,7 @@ function viewAssistent(main) {
       if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
       if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
       if (b.dataset.act === "kampf") chatToCombat(m.content, b);
-      if (b.dataset.act === "live") { const nr = addLiveText(m.content); toast(`Liegt in Sitzung ${nr} im Live-Modus bereit.`); }
+      if (b.dataset.act === "live") { const nr = addLiveText(m.content); toast(`Liegt in ${Camp.sessionLabel(nr)} im Live-Modus bereit.`); }
       if (b.dataset.act === "zeigen") shareScene({ kind: "text", text: m.content }, "Text");
     });
   };
@@ -1624,7 +1623,7 @@ async function summarizeSession(session, el) {
   const notes = state.log.filter((l) => l.session === session).map((l) => "- " + l.text).join("\n");
   const text = await streamInto(el, {
     system: systemPrompt(memoryContext(5000)),
-    messages: [{ role: "user", content: `Schreibe aus diesen Notizen von Sitzung ${session} eine Zusammenfassung „Was bisher geschah" zum Vorlesen (stimmungsvoll, max. 200 Wörter), danach Stichpunkte: wichtige Entscheidungen, erhaltene Gegenstände/Belohnungen, offene Fragen.\n\n${notes}` }],
+    messages: [{ role: "user", content: `Schreibe aus diesen Notizen von ${Camp.sessionLabel(session)} eine Zusammenfassung „Was bisher geschah" zum Vorlesen (stimmungsvoll, max. 200 Wörter), danach Stichpunkte: wichtige Entscheidungen, erhaltene Gegenstände/Belohnungen, offene Fragen.\n\n${notes}` }],
   });
   state.summaries = state.summaries.filter((s) => s.session !== session);
   state.summaries.push({ session, text }); save();
@@ -1636,7 +1635,7 @@ async function extractWorld(session) {
   const j = await askJSON({
     system: systemPrompt(memoryContext(5000)),
     effort: "low",
-    prompt: `Extrahiere aus den Notizen von Sitzung ${session} neue oder veränderte Einträge für die Welt der Kampagne. JSON-Array: [{"type": "nsc"|"ort"|"fraktion"|"faden"|"gegenstand", "name": string, "text": "1-3 Sätze, inkl. was in Sitzung ${session} passiert ist"}]. Bei bekannten Einträgen denselben Namen verwenden und nur das Neue beschreiben. Erledigte Fäden als „erledigt: …“ melden.\n\n${notes}`,
+    prompt: `Extrahiere aus den Notizen von ${Camp.sessionLabel(session)} neue oder veränderte Einträge für die Welt der Kampagne. JSON-Array: [{"type": "nsc"|"ort"|"fraktion"|"faden"|"gegenstand", "name": string, "text": "1-3 Sätze, inkl. was in ${Camp.sessionLabel(session)} passiert ist"}]. Bei bekannten Einträgen denselben Namen verwenden und nur das Neue beschreiben. Erledigte Fäden als „erledigt: …“ melden.\n\n${notes}`,
   });
   return Camp.parseProposals(`<kampagne>${JSON.stringify(Array.isArray(j) ? j : j?.eintraege || [])}</kampagne>`).items;
 }
@@ -1728,7 +1727,7 @@ function bindPrep8(root, rerender) {
     try {
       const j = await askJSON({
         system: systemPrompt(memoryContext(6000)),
-        prompt: `Bereite Sitzung ${nr} nach den 8 Schritten des „Lazy Dungeon Master“ vor – knapp, am Tisch nutzbar, passend zu Kampagne und Gruppe.
+        prompt: `Bereite ${Camp.sessionLabel(nr)} nach den 8 Schritten des „Lazy Dungeon Master“ vor – knapp, am Tisch nutzbar, passend zu Kampagne und Gruppe.
 ${prev ? `WAS ZULETZT GESCHAH${prev.adv ? ` (Abenteuer „${prev.adv}“)` : ""}: ${prev.text.slice(0, 1500)}\n` : ""}${plan ? `PLAN AUS DEM ORAKEL: ${JSON.stringify(plan).slice(0, 2500)}\n` : ""}
 JSON: {"start": "starker Einstieg, 1–2 Sätze, sofort Handlung", "szenen": ["3–5 mögliche Szenen"], "geheimnisse": ["genau 10 Geheimnisse und Hinweise, je 1 Satz, nicht an Orte gebunden, die die Spieler entdecken können"], "orte": ["2–4 Orte mit je 2–3 starken Details"], "nscs": ["2–4 NSCs: Name – Ziel – Eigenheit"], "monster": ["passende Gegner, mit Werten oder Fundstelle, wenn Regeln vorliegen"], "belohnung": ["2–3 Belohnungen"]}`,
       });
@@ -1738,7 +1737,7 @@ JSON: {"start": "starker Einstieg, 1–2 Sätze, sofort Handlung", "szenen": ["3
         if (k === "geheimnisse") { if (!d.geheimnisse?.length) d.geheimnisse = (j.geheimnisse || []).slice(0, 10).map((t) => ({ t: String(t), ok: false })); }
         else if (!String(d[k] || "").trim()) d[k] = txt(j[k]);
       }
-      save(); toast(`Sitzung ${nr} vorbereitet.`); rerender(nr);
+      save(); toast(`${Camp.sessionLabel(nr)} vorbereitet.`); rerender(nr);
     } catch (e) { toast(errMsg(e), "fehler"); b.disabled = false; b.textContent = "Von der KI vorschlagen lassen"; }
   }));
 }
@@ -1808,7 +1807,7 @@ async function genReadText(nr, wish, el) {
   const { system } = await buildSystem({ query: wish, useLib: false, useMem: true });
   return streamInto(el, {
     system, effort: "low", maxTokens: 1500,
-    messages: [{ role: "user", content: `Schreibe einen Vorlesetext für Sitzung ${nr}: ${wish}\nIn der zweiten Person Plural („Ihr …“), 4–8 Sätze, alle Sinne, atmosphärisch, ohne Entscheidungen für die Spieler und ohne Geheimnisse der Spielleitung. Gib NUR den Vorlesetext aus, ohne Überschrift.` }],
+    messages: [{ role: "user", content: `Schreibe einen Vorlesetext für ${Camp.sessionLabel(nr)}: ${wish}\nIn der zweiten Person Plural („Ihr …“), 4–8 Sätze, alle Sinne, atmosphärisch, ohne Entscheidungen für die Spieler und ohne Geheimnisse der Spielleitung. Gib NUR den Vorlesetext aus, ohne Überschrift.` }],
   });
 }
 
@@ -1913,7 +1912,7 @@ function viewLive(main) {
   const s = list.find((x) => x.nr === nr) || { nr, titel: "", plan: null, prep: null, log: [] };
   const nextNew = list.some((x) => x.nr === Camp.nextSession()) ? 0 : Camp.nextSession(); // eine neue Sitzung am Ende des aktiven Abenteuers
   const advList = Camp.adventures();
-  const optionHTML = (n) => { const x = list.find((y) => y.nr === n); return `<option value="${n}" ${n === nr ? "selected" : ""}>Sitzung ${n}${x?.titel ? `: ${esc(x.titel)}` : ""}${x?.status === "gespielt" ? " (gespielt)" : ""}</option>`; };
+  const optionHTML = (n) => { const x = list.find((y) => y.nr === n); return `<option value="${n}" ${n === nr ? "selected" : ""}>${Camp.sessionLabel(n, { kurz: true })}${x?.titel ? `: ${esc(x.titel)}` : ""}${x?.status === "gespielt" ? " (gespielt)" : ""}</option>`; };
   const sitzungOptionen = advList.length < 2
     ? [...new Set([...list.map((x) => x.nr), ...(nextNew ? [nextNew] : [])])].sort((a, b) => a - b).map(optionHTML).join("")
     : advList.map((a) => `<optgroup label="${esc(a.titel)}">${[...list.filter((x) => x.adv === a.id).map((x) => x.nr), ...(nextNew && a === Camp.activeAdv() ? [nextNew] : [])].map(optionHTML).join("")}</optgroup>`).join("");
@@ -1940,7 +1939,7 @@ function viewLive(main) {
     </div>
     <div class="live-notiz">
       <input id="lv-log" placeholder="Notiz zur Sitzung, z. B. „Mara hat dem Baron das Siegel gegeben“ (Enter)">
-      ${notes.length ? `<details class="live-notizen"><summary>${notes.length} ${notes.length === 1 ? "Notiz" : "Notizen"} in Sitzung ${nr} – gespeichert in der Kampagne unter „Sitzungen“</summary><ul>${notes.slice().reverse().map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span> ${esc(l.text)}</li>`).join("")}</ul></details>` : ""}
+      ${notes.length ? `<details class="live-notizen"><summary>${notes.length} ${notes.length === 1 ? "Notiz" : "Notizen"} in ${Camp.sessionLabel(nr)} – gespeichert in der Kampagne unter „Sitzungen“</summary><ul>${notes.slice().reverse().map((l) => `<li><span class="zeit">${new Date(l.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span> ${esc(l.text)}</li>`).join("")}</ul></details>` : ""}
     </div>`;
   const re = () => viewLive(main);
   $("#lv-kamp").onchange = async (e) => { try { await Camp.switchTo(e.target.value); updateNavCampaign(); liveClosing = 0; re(); } catch (err) { toast(errMsg(err), "fehler"); } };
@@ -1948,7 +1947,7 @@ function viewLive(main) {
   $$("[data-lt]", main).forEach((b) => (b.onclick = () => { liveTab = b.dataset.lt; re(); }));
   $$("[data-tool]", main).forEach((b) => (b.onclick = () => openTool(b.dataset.tool)));
   renderTool();
-  $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); c.liveNr = nr; c.liveStart = Date.now(); liveClosing = 0; save(); toast(`Sitzung ${nr} läuft. Gutes Spiel!`); updateNavCampaign(); re(); });
+  $("#lv-start")?.addEventListener("click", () => { Camp.startSession(nr); c.liveNr = nr; c.liveStart = Date.now(); liveClosing = 0; save(); toast(`${Camp.sessionLabel(nr)} läuft. Gutes Spiel!`); updateNavCampaign(); re(); });
   if (running) {
     const tick = () => { const el = $("#lv-uhr"); if (!el || location.hash !== "#live") return clearInterval(liveTimer); const m = Math.floor((Date.now() - (c.liveStart || c.lastPlayed || Date.now())) / 60000); el.textContent = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h`; };
     tick(); liveTimer = setInterval(tick, 30000);
@@ -1968,7 +1967,7 @@ function viewLive(main) {
 async function closeSession(nr, re) {
   const box = $("#lv-abschluss"); if (!box) return;
   const notes = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
-  const head = `<div class="kopf"><h3>Sitzung ${nr} beendet</h3><button class="zweit mini" id="lv-fertig">Schließen</button></div>`;
+  const head = `<div class="kopf"><h3>${Camp.sessionLabel(nr)} beendet</h3><button class="zweit mini" id="lv-fertig">Schließen</button></div>`;
   const done = () => { liveClosing = 0; state.campaign.liveNr = 0; save(); re(); }; // danach steht die nächste Sitzung bereit
   const bindClose = () => ($("#lv-fertig").onclick = done);
   if (!notes.length || !hasKey()) {
@@ -2054,7 +2053,7 @@ function liveNachschlagen(box, nr, s, re) {
   const ctx = () => {
     const recent = state.log.filter((l) => l.session === nr).slice(-6).map((l) => "- " + l.text).join("\n");
     const offen = (p8(nr)?.geheimnisse || []).filter((g) => !g.ok).map((g) => "- " + g.t).join("\n");
-    return `Die Spielleitung leitet gerade live (Sitzung ${nr}). Antworte kurz und sofort nutzbar, Regeln mit Quelle.${recent ? `\nZULETZT PASSIERT:\n${recent}` : ""}${offen ? `\nNOCH NICHT AUFGEDECKT (nur SL):\n${offen}` : ""}`;
+    return `Die Spielleitung leitet gerade live (${Camp.sessionLabel(nr)}). Antworte kurz und sofort nutzbar, Regeln mit Quelle.${recent ? `\nZULETZT PASSIERT:\n${recent}` : ""}${offen ? `\nNOCH NICHT AUFGEDECKT (nur SL):\n${offen}` : ""}`;
   };
   $("#lv-text").onclick = (e) => {
     const wish = $("#lv-q").value.trim();
@@ -2085,11 +2084,11 @@ function campaignFacts() {
   }
   for (const e of c.entities) out.push({ art: ENTITY_TYPES[e.type] || e.type, titel: e.name, text: e.text, typ: e.type });
   for (const [nr, d] of Object.entries(c.prep8 || {})) {
-    for (const [k, t] of PREP8) if (k !== "geheimnisse" && String(d[k] || "").trim()) out.push({ art: `Sitzung ${nr}`, titel: t, text: d[k] });
-    if (d.geheimnisse?.length) out.push({ art: `Sitzung ${nr}`, titel: "Geheimnisse & Hinweise", text: d.geheimnisse.map((g) => (g.ok ? "✓ " : "– ") + g.t).join("\n") });
+    for (const [k, t] of PREP8) if (k !== "geheimnisse" && String(d[k] || "").trim()) out.push({ art: `${Camp.sessionLabel(nr)}`, titel: t, text: d[k] });
+    if (d.geheimnisse?.length) out.push({ art: `${Camp.sessionLabel(nr)}`, titel: "Geheimnisse & Hinweise", text: d.geheimnisse.map((g) => (g.ok ? "✓ " : "– ") + g.t).join("\n") });
   }
-  for (const s of Camp.allOracles().flatMap((o) => o.sessions || [])) out.push({ art: `Sitzung ${s.nr}`, titel: `Plan: ${s.titel}`, text: `${s.ziel || ""}\n${(s.szenen || []).map((x) => `– ${x.titel}: ${x.beschreibung || ""}`).join("\n")}${(s.begegnungen || []).length ? "\nBegegnungen: " + s.begegnungen.map((x) => `${x.anzahl || 1}× ${x.name}`).join(", ") : ""}` });
-  for (const x of state.summaries) out.push({ art: `Sitzung ${x.session}`, titel: "Was geschah", text: x.text });
+  for (const s of Camp.allOracles().flatMap((o) => o.sessions || [])) out.push({ art: `${Camp.sessionLabel(s.nr)}`, titel: `Plan: ${s.titel}`, text: `${s.ziel || ""}\n${(s.szenen || []).map((x) => `– ${x.titel}: ${x.beschreibung || ""}`).join("\n")}${(s.begegnungen || []).length ? "\nBegegnungen: " + s.begegnungen.map((x) => `${x.anzahl || 1}× ${x.name}`).join(", ") : ""}` });
+  for (const x of state.summaries) out.push({ art: `${Camp.sessionLabel(x.session)}`, titel: "Was geschah", text: x.text });
   if (c.notes) out.push({ art: "Notizen", titel: "Deine Notizen", text: c.notes });
   return out;
 }
@@ -2104,7 +2103,7 @@ function liveKampagne(box, nr, s, re) {
     ["Deine Notizen", facts.filter((f) => f.art === "Notizen")],
   ].filter(([, l]) => l.length);
   box.innerHTML = `
-    ${pp?.geheimnisse?.length ? `<section class="live-geheim-box"><div class="kopf"><h3>Geheimnisse &amp; Hinweise – Sitzung ${nr}</h3><small class="klein">${pp.geheimnisse.filter((g) => g.ok).length}/${pp.geheimnisse.length} aufgedeckt</small></div>
+    ${pp?.geheimnisse?.length ? `<section class="live-geheim-box"><div class="kopf"><h3>Geheimnisse &amp; Hinweise – ${Camp.sessionLabel(nr)}</h3><small class="klein">${pp.geheimnisse.filter((g) => g.ok).length}/${pp.geheimnisse.length} aufgedeckt</small></div>
       <ul class="live-geheim">${pp.geheimnisse.map((g, k) => `<li><label><input type="checkbox" data-geheim="${k}" ${g.ok ? "checked" : ""}> <span>${esc(g.t)}</span></label></li>`).join("")}</ul></section>` : ""}
     <div class="live-suche"><input id="lv-filter" type="search" placeholder="Filtern, z. B. Mira" autocomplete="off"></div>
     ${groups.length ? groups.map(([t, l]) => `<details class="live-gruppe" ${t === "Worum es geht" || t === "NSCs" ? "open" : ""}><summary>${esc(t)} <small>${l.length}</small></summary>
