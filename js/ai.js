@@ -148,7 +148,7 @@ export async function readPages({ images, signal }) {
   const content = [];
   for (const im of images) content.push({ type: "text", text: `Seite ${im.page}:` }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: im.data } });
   content.push({ type: "text", text: `Transkribiere jetzt ${images.length === 1 ? "die Seite" : "die Seiten"} ${images.map((i) => i.page).join(", ")}.` });
-  const params = { model: state.settings.readModel || READ_MODEL, max_tokens: 6000, system: OCR_SYSTEM, messages: [{ role: "user", content }], output_config: { effort: "low" } };
+  const params = { model: state.settings.readModel || READ_MODEL, max_tokens: 8000, system: OCR_SYSTEM, messages: [{ role: "user", content }], output_config: { effort: "low" } };
   let msg;
   try {
     msg = await c.messages.create({ ...params, thinking: { type: "disabled" } }, { signal });

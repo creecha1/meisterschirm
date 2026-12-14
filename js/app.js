@@ -589,7 +589,7 @@ function scanDialog(id, rerender) {
   if (!usesClaude()) return toast("Eingescannte Seiten lesen geht nur mit Claude als KI-Anbieter (Einstellungen). Mit den kostenlosen Anbietern ist das nicht möglich.", "warn", 7000);
   if (needKey()) return;
   const dlg = document.createElement("dialog"); document.body.appendChild(dlg);
-  let ctl = null, probe = null, err = "";
+  let ctl = null, probe = null, err = "", probeCost = 0;
   const draw = () => {
     const sc = d.scan, busy = !!ctl;
     if (!sc) { dlg.innerHTML = `<h3>„${esc(d.name)}“ ist fertig gelesen</h3><p>Das Buch ist jetzt durchsuchbar wie jedes andere.</p><div class="zeile rechts"><button type="button" id="sd-zu">Schließen</button></div>`; $("#sd-zu", dlg).onclick = () => dlg.close(); return; }
@@ -598,7 +598,7 @@ function scanDialog(id, rerender) {
       <p>Für <b>${sc.total}</b> Seiten gibt es keinen Text, nur Bilder. Die KI liest die Seiten ab, danach ist das Buch durchsuchbar. <b>${done}</b> von ${sc.total} sind schon gelesen${sc.failed.length ? `, ${sc.failed.length} fehlgeschlagen` : ""}.</p>
       ${busy ? `<progress max="${sc.total}" value="${done}"></progress><p class="klein">Liest … ${done} von ${sc.total} Seiten.</p>` : `
       <p><b>Kosten:</b> alle verbleibenden ${rest} Seiten etwa ${Costs.usd(scanEstimate(rest))} (Schätzung, Modell Haiku). Eine Probe mit 2 Seiten kostet etwa ${Costs.usd(scanEstimate(2))} – <b>mach die Probe zuerst</b>: Sie zeigt, wie gut die Schrift erkannt wird.</p>`}
-      ${probe ? `<div class="scan-probe"><b>Probe: so hat die KI gelesen</b>${probe.texts.map((t) => `<p class="klein"><b>Seite ${t.page}:</b> ${esc(t.text.slice(0, 700))}${t.text.length > 700 ? " …" : ""}</p>`).join("") || "<p class='klein'>Auf diesen Seiten wurde kein Text gefunden.</p>"}</div>` : ""}
+      ${probe ? `<div class="scan-probe"><b>Probe: so hat die KI gelesen</b> <span class="klein">– kostete ${Costs.usd(probeCost)}${probe.read ? `, der Rest (${rest} Seiten) etwa ${Costs.usd((probeCost / probe.read) * rest)}` : ""}</span>${probe.texts.map((t) => `<p class="klein"><b>Seite ${t.page}:</b> ${esc(t.text.slice(0, 700))}${t.text.length > 700 ? " …" : ""}</p>`).join("") || "<p class='klein'>Auf diesen Seiten wurde kein Text gefunden.</p>"}</div>` : ""}
       ${err ? `<p class="fehler">${esc(err)}</p>` : ""}
       <p class="klein">Das PDF bleibt bis zum Ende auf diesem Gerät. Die Seiten gehen als Bilder an Anthropic – nur bei Büchern, die du besitzt.</p>
       <div class="zeile rechts">
@@ -617,8 +617,9 @@ function scanDialog(id, rerender) {
   const run = async (limit) => {
     ctl = new AbortController(); err = ""; draw();
     try {
+      const c0 = state.costs.total;
       const r = await readScan(id, { limit, signal: ctl.signal, onProgress: draw });
-      if (limit) probe = r;
+      if (limit) { probe = r; probeCost = state.costs.total - c0; }
       if (r.failed) err = `${r.failed} Seite(n) konnte die KI nicht lesen (abgelehnt oder leer zurückgekommen). Du kannst sie erneut versuchen.`;
     } catch (e) { err = errMsg(e); }
     ctl = null; draw(); rerender?.();
@@ -641,9 +642,9 @@ function tabDokumente(el, main) {
         <label class="datei">Buch hochladen<input type="file" id="dk-datei" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label>
         ${free.length ? `<select id="dk-frei" aria-label="Aus der Bibliothek">${free.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select><button class="zweit" id="dk-verknuepfen">Aus der Bibliothek verknüpfen</button>` : ""}</div>
       <div id="dk-status" class="klein"></div>
-      ${linked.length ? `<table class="tabelle"><tr><th>Titel</th><th>Rolle</th><th>Seiten</th><th></th></tr>${linked.map((d) => docRow(d, { linked: true })).join("")}</table>` : `<p class="leer">Noch kein Buch in dieser Kampagne.</p>`}
+      ${linked.length ? `<div class="tabelle-scroll"><table class="tabelle"><tr><th>Titel</th><th>Rolle</th><th>Seiten</th><th></th></tr>${linked.map((d) => docRow(d, { linked: true })).join("")}</table></div>` : `<p class="leer">Noch kein Buch in dieser Kampagne.</p>`}
       <label class="klein"><input type="checkbox" id="dk-alle" ${c.docAll ? "checked" : ""}> Immer die ganze Bibliothek durchsuchen, auch wenn Bücher verknüpft sind</label>
-      <p class="klein">Abenteuerbücher sind nur für dich: Sie erscheinen nie in „Zeigen“ oder Handouts für die Spieler.</p>`;
+      <p class="klein">Abenteuerbücher sind für dich gedacht. Antworten daraus können Geheimnisse enthalten – prüfe sie vor „Zeigen“ oder Handouts auf Spoiler.</p>`;
     bindDocTable(el, render);
     $("#dk-datei").onchange = async (e) => {
       for (const f of e.target.files) {
@@ -2544,7 +2545,8 @@ function viewEinstellungen(main) {
     const mb = (n) => (!n ? "–" : n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} MB` : n < 1e3 ? "unter 1 KB" : `${Math.round(n / 1e3)} KB`);
     try {
       const active = size(state), others = size(await Camp.inactiveAll()), books = size(await chunks.all());
-      let audio = 0;
+      let audio = 0, scans = 0;
+      for (const d of state.docs) if (d.scan) scans += (await kv.get("scan:" + d.id))?.size || 0;
       for (const c of state.customSounds || []) { const b = await kv.get("audio:" + c.id); audio += b?.size || 0; }
       const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
       const ohne = active + others, voll = ohne + books;
@@ -2556,7 +2558,8 @@ function viewEinstellungen(main) {
         <tr><td>Weitere Kampagnen (${Math.max(0, state.campaigns.length - 1)})</td><td>${mb(others)}</td></tr>
         <tr><td>Bücher der Bibliothek (${state.docs.length})</td><td>${mb(books)}</td></tr>
         <tr><td>Eigene Sounds (${(state.customSounds || []).length})</td><td>${mb(audio)}</td></tr>
-        <tr><th>Zusammen</th><th>${mb(voll + audio)}</th></tr></tbody></table>
+        ${scans ? `<tr><td>PDFs von Scan-Büchern (bis zum Fertiglesen)</td><td>${mb(scans)}</td></tr>` : ""}
+        <tr><th>Zusammen</th><th>${mb(voll + audio + scans)}</th></tr></tbody></table>
         ${est?.quota ? `<p>Der Browser erlaubt dieser Seite bis zu ca. ${mb(est.quota)}${est.usage ? ` – belegt sind ${mb(est.usage)} (inkl. Offline-Speicher der App)` : ""}.</p>` : ""}
         <p>Eigene Sounds sind in keiner Sicherung enthalten.</p>`;
     } catch (e) { if ($("#g-tabelle")) $("#g-tabelle").textContent = "Größe konnte nicht berechnet werden."; }

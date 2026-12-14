@@ -195,6 +195,9 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     rendert Seiten (lange Kante 1800 px, JPEG) und schickt 3 je Anfrage an `readPages()` (Haiku 5.5, effort low,
     Denken aus mit Rückfall bei 400). Probe mit 2 Seiten zuerst; Abschnitts-IDs `docId:Seite*1000+n` bleiben nach
     Nachlesen sortiert. Qualität der echten Erkennung nur mit Schlüssel prüfbar – die Probe ist die Qualitätsprüfung.
+    Abgeschnittene Antworten (`max_tokens`) speichern die unvollständige letzte Seite nicht, sie bleibt offen. Fortschritt
+    wird mit `saveNow()` sofort gesichert (mit dem entprellten `save()` gingen Stand und Scan-Original beim schnellen
+    Neuladen auseinander). Probe zeigt die gemessenen Kosten und rechnet den Rest hoch.
     Bekannt: veraltete Tests `home.test.js` (Namensabfrage) und `orakel.js` (🔮-Präfix).
 
 ## Offene Hindernisse

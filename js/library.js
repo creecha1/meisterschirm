@@ -1,5 +1,5 @@
 // Bibliothek: Regelwerke und Gamebooks einlesen, in Abschnitte zerlegen, lokal durchsuchen (BM25).
-import { chunks, kv, state, save, uid } from "./store.js";
+import { chunks, kv, state, save, saveNow, uid } from "./store.js";
 import { costOf } from "./costs.js";
 import { readPages, READ_MODEL } from "./ai.js";
 
@@ -99,9 +99,9 @@ export async function importFile(file, kind, onProgress) {
   if (!list.length && !scan.length) throw new Error("Aus der Datei konnte kein Text gelesen werden.");
   if (list.length) await chunks.putMany(list);
   const doc = { id, name, kind, pages: pages.length, chunks: list.length, added: Date.now() };
-  if (scan.length) { doc.scan = { total: scan.length, pending: scan, failed: [] }; await kv.set("scan:" + id, file); }
+  if (scan.length) { doc.scan = { total: scan.length, pending: scan, failed: [] }; await kv.set("scan:" + id, new Blob([await file.arrayBuffer()], { type: "application/pdf" })); } // echte Kopie, kein Verweis auf die Datei des Browsers
   state.docs.push(doc);
-  save();
+  await saveNow(); // sofort, damit Buch und Scan-Original zusammen gespeichert sind
   invalidateIndex();
   return { id, pages: pages.length, chunks: list.length, scan: scan.length };
 }
@@ -155,15 +155,20 @@ export async function readScan(id, { limit = 0, onProgress, signal } = {}) {
         for (const n of nrs) images.push({ page: n, data: await renderPageJpeg(pdf, n) });
         const res = await readPages({ images, signal });
         const fresh = [];
+        // Antwort abgeschnitten (max_tokens): die letzte Seite ist unvollständig, nachfolgende fehlen – beide bleiben in der Warteschlange.
+        // Bei nur einer Seite wird der Text genommen, wie er ist (sonst käme sie nie durch).
+        const cut = res.truncated && nrs.length > 1;
+        const lastPresent = nrs.filter((n) => res.pages[n] !== undefined).at(-1);
         for (const n of nrs) {
           const t = res.pages[n];
+          if (cut && (t === undefined || n === lastPresent)) continue;
           doc.scan.pending = doc.scan.pending.filter((x) => x !== n);
           if (t === undefined) { doc.scan.failed.push(n); failed++; continue; } // abgelehnt oder fehlt in der Antwort
           if (t.length >= 5) { fresh.push(...makeChunks(id, doc.name, [{ page: n, text: cleanup(t) }])); texts.push({ page: n, text: t }); }
           read++;
         }
         if (fresh.length) { await chunks.putMany(fresh); doc.chunks += fresh.length; }
-        save(); invalidateIndex();
+        await saveNow(); invalidateIndex(); // Fortschritt sofort sichern: Pausieren und Neuladen verlieren nichts
         onProgress?.({ done: scanDone(doc), total: doc.scan.total, failed: doc.scan.failed.length });
       } catch (e) {
         if (signal?.aborted) return;
