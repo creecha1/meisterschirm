@@ -126,6 +126,48 @@ export async function research({ system, prompt, onText, maxSearches = 5, signal
   return { text, sources: list, searches };
 }
 
+const OCR_SYSTEM = `Du bist eine Texterkennung (OCR) für Rollenspiel-Bücher. Du bekommst Fotos oder Scans von Buchseiten.
+Transkribiere den sichtbaren Text jeder Seite vollständig und wortgetreu in der Originalsprache.
+- Mehrspaltige Seiten: Spalte für Spalte in Lesereihenfolge, nicht quer über die Spalten.
+- Tabellen als Markdown-Tabellen. Überschriften als eigene Zeile. Aufzählungen mit „- “.
+- Kopf- und Fußzeilen sowie reine Seitenzahlen weglassen. Bildunterschriften übernehmen, Bilder nicht beschreiben.
+- Unleserliches als [unleserlich]. Nichts übersetzen, nichts ergänzen, nichts kommentieren.
+- Hat eine Seite keinen Text (reine Illustration, leer), schreibe nur die Kopfzeile ohne Text.
+Format: Für jede Seite eine Zeile „=== Seite N ===“ (N = die genannte Seitennummer), danach der Text der Seite.`;
+
+/** Modell zum Lesen eingescannter Seiten: das günstige Haiku (einstellbar über settings.readModel). */
+export const READ_MODEL = "claude-haiku-5-5";
+
+/**
+ * Liest Buchseiten aus Bildern. images: [{page, data}] (JPEG, base64).
+ * Gibt {pages: {nr: text}, refused, truncated} zurück. Seiten, die fehlen, sind fehlgeschlagen.
+ */
+export async function readPages({ images, signal }) {
+  if (!usesClaude()) throw new Error("Eingescannte Seiten lesen geht nur mit Claude als KI-Anbieter (Einstellungen).");
+  const c = getClient();
+  const content = [];
+  for (const im of images) content.push({ type: "text", text: `Seite ${im.page}:` }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: im.data } });
+  content.push({ type: "text", text: `Transkribiere jetzt ${images.length === 1 ? "die Seite" : "die Seiten"} ${images.map((i) => i.page).join(", ")}.` });
+  const params = { model: state.settings.readModel || READ_MODEL, max_tokens: 6000, system: OCR_SYSTEM, messages: [{ role: "user", content }], output_config: { effort: "low" } };
+  let msg;
+  try {
+    msg = await c.messages.create({ ...params, thinking: { type: "disabled" } }, { signal });
+  } catch (e) {
+    // Manche Modelle erlauben das Abschalten des Denkens nicht – dann ohne den Parameter wiederholen
+    if (e?.status === 400 && /thinking/i.test(String(e?.message || e))) msg = await c.messages.create(params, { signal });
+    else throw e;
+  }
+  record(msg);
+  const pages = {};
+  if (msg.stop_reason === "refusal") return { pages, refused: true };
+  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  const marks = [...text.matchAll(/^=== Seite (\d+) ===[ \t]*$/gm)];
+  marks.forEach((m, i) => {
+    pages[Number(m[1])] = text.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : undefined).trim();
+  });
+  return { pages, truncated: msg.stop_reason === "max_tokens" };
+}
+
 /** Fragt nach JSON und parst es robust. */
 export async function askJSON({ system, prompt, maxTokens = 16000, effort, onText }) {
   const text = await ask({

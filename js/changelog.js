@@ -1,6 +1,12 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.9";
+export const VERSION = "1.10";
 export const CHANGELOG = [
+  { v: "1.10", d: "Dezember 2026", t: "Dokumente der Kampagne, eingescannte Bücher", p: [
+    "Neuer Reiter „Dokumente“ in der Kampagne: Bücher hochladen oder aus der Bibliothek verknüpfen – Grundregelwerk, Erweiterungen, Hausregeln, Abenteuer, Tabellen",
+    "Die KI sucht nur in den Büchern der Kampagne; ist nichts verknüpft, wie bisher in der ganzen Bibliothek",
+    "Eingescannte PDFs werden erkannt und können per KI gelesen werden – mit Probe, Kostenschätzung, Pause und Fortsetzen",
+    "Rollen für Dokumente (Grundregelwerk, Erweiterung, Hausregeln, Weltbeschreibung, Abenteuer, Tabellen, Spielermaterial)",
+    "Behoben: Mehrere Löschen-Knöpfe und der Vollbild-Knopf der Spieleransicht waren seit dem Emoji-Aufräumen leer" ] },
   { v: "1.9", d: "Dezember 2026", t: "Startseite und Kampagnenwahl", p: [
     "Neue Startseite: Begrüßung der Spielleitung, Spruch des Tages, Weiterspielen, Vorbereiten, Orakel",
     "„Spielen“ fragt zuerst, welche Kampagne heute gespielt wird – läuft schon eine Sitzung, geht es direkt weiter",

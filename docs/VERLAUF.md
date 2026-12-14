@@ -186,6 +186,16 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     zuerst die Kampagnenwahl (`livePicked`), außer eine Sitzung läuft oder man kommt aus der Kampagne. Fehlende Symbole
     nach Updates: HTTP-Cache mischte alte `icons.js` mit neuer `app.js` – Service Worker holt jetzt mit
     `cache: "no-cache"` (Neuvalidierung), unbekannte Symbole fallen auf ein Ersatzsymbol zurück.
+34. **Dokumente der Kampagne und Scan-Lesen (1.10, Paket 1 des Umbaus „Abenteuer in Kampagnen“).** Plan: Kampagne →
+    Abenteuer → Sitzungen, Dokumente auf jeder Ebene (Paket 2–5 folgen: Abenteuer, neues Menü, Splitscreen mit
+    Stöber-Reitern, Dokument analysieren). Hier: `campaign.docIds`/`docAll`, `scopeIds()`/`scopedSearch()` in library.js
+    (kein Verknüpftes = ganze Bibliothek; leeres `docIds` filtert in `search()` alles weg, darum nie durchreichen).
+    `kind` um Rollen erweitert (`KINDS`, `RULE_KINDS`). Eingescannte PDFs: Seiten unter 40 Zeichen; >30 % davon =
+    Scan-Buch. Original in kv `scan:<id>` bis alles gelesen ist; `doc.scan = {total, pending, failed}`. `readScan()`
+    rendert Seiten (lange Kante 1800 px, JPEG) und schickt 3 je Anfrage an `readPages()` (Haiku 5.5, effort low,
+    Denken aus mit Rückfall bei 400). Probe mit 2 Seiten zuerst; Abschnitts-IDs `docId:Seite*1000+n` bleiben nach
+    Nachlesen sortiert. Qualität der echten Erkennung nur mit Schlüssel prüfbar – die Probe ist die Qualitätsprüfung.
+    Bekannt: veraltete Tests `home.test.js` (Namensabfrage) und `orakel.js` (🔮-Präfix).
 
 ## Offene Hindernisse
 
