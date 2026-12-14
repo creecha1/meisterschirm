@@ -2,6 +2,10 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.14 – Dezember 2026: KI fragen leer starten, Menü schließt
+- „KI fragen“ ist beim Öffnen leer: Das Ergebnisfenster zeigt nur, was in diesem Besuch gesucht wurde, und die KI bekommt keinen Verlauf aus früheren Besuchen
+- Am Handy schließt das Menü, wenn man daneben tippt oder Esc drückt
+
 ## 1.13 – Dezember 2026: Sitzungen im Abenteuer
 - Die Sitzungen liegen jetzt im Abenteuer: Öffne in „Abenteuer“ die Karte, darin stehen Sitzungen, Rückblick und Dokumente. Den Reiter „Sitzungen“ gibt es nicht mehr
 - Jedes Abenteuer zählt seine Sitzungen selbst („Rabenfluch · Sitzung 1“); mit nur einem Abenteuer bleibt alles wie bisher
