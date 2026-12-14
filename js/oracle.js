@@ -532,8 +532,11 @@ export function viewOrakel(main, ctx) {
     };
     $("#or-hier")?.addEventListener("click", adopt);
     $("#or-neu-kamp")?.addEventListener("click", async () => {
-      const moved = Camp.oracle();
+      const moved = Camp.oracle(), from = Camp.activeAdv();
       Camp.setOracle(null);              // bleibt nicht doppelt in der bisherigen Kampagne
+      // Bleibt in der alten Kampagne ein leeres Abenteuer zurück, verschwindet es – das einzige behält seinen Platz, aber nicht den Titel
+      if (Camp.adventures().length > 1 && !Camp.nrsOf(from.id).length && !(from.rueckblick || "").trim() && !from.docIds?.length) Camp.removeAdventure(from.id);
+      else if (from.titel === moved.bible?.titel) from.titel = "Abenteuer 1";
       await Camp.create({ name: o.bible.titel });
       Camp.setOracle(moved); adopt();
     });

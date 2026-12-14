@@ -265,9 +265,31 @@ export function sessions() {
 export function nextSession() {
   const c = state.campaign;
   if (c.current) return c.current;
-  const open = sessions().find((s) => s.status === "geplant");
-  if (open) return open.nr;
-  return nextNr();
+  const all = sessions(), advs = adventures(), act = activeAdv().id;
+  // Zuerst eine offene Sitzung im aktiven Abenteuer, dann in einem noch nicht abgeschlossenen, sonst eine neue
+  const open = all.find((s) => s.status === "geplant" && s.adv === act && activeAdv().status !== "fertig") || all.find((s) => s.status === "geplant" && advs.find((a) => a.id === s.adv)?.status !== "fertig");
+  return open ? open.nr : nextNr();
+}
+
+/**
+ * „Was bisher geschah“ vor einer Sitzung: die letzte Zusammenfassung im selben Abenteuer; gibt es keine und baut das Abenteuer
+ * auf frühere auf, der Rückblick des vorigen Abenteuers. Sonst null. Eine noch nicht angelegte Sitzung zählt zum aktiven Abenteuer.
+ */
+export function prevSummary(nr) {
+  const all = sessions(), advs = adventures();
+  const a = all.some((s) => s.nr === nr) ? advOf(nr) : activeAdv();
+  const own = all.filter((s) => s.adv === a.id && s.nr < nr && s.summary).sort((x, y) => y.nr - x.nr)[0];
+  if (own) return { text: own.summary, nr: own.nr };
+  const i = advs.findIndex((x) => x.id === a.id);
+  if (i > 0 && a.aufbauend) {
+    for (let j = i - 1; j >= 0; j--) {
+      const b = advs[j];
+      if ((b.rueckblick || "").trim()) return { text: b.rueckblick, nr: 0, adv: b.titel };
+      const last = all.filter((s) => s.adv === b.id && s.summary).at(-1);
+      if (last) return { text: last.summary, nr: last.nr, adv: b.titel };
+    }
+  }
+  return null;
 }
 
 export function startSession(nr) {

@@ -226,7 +226,7 @@ function viewWillkommen(main) {
   const nr = c.current || Camp.nextSession();
   const sess = Camp.sessions().find((x) => x.nr === nr);
   const bereit = sess && (sess.prep || c.liveTexts?.[nr]?.length || p8(nr)?.start);
-  const prev = state.summaries.filter((x) => x.session < nr).sort((a, b) => b.session - a.session)[0];
+  const prev = Camp.prevSummary(nr);
   main.innerHTML = `
     <section class="willkommen">
       <img src="icon.svg" alt="" class="willkommen-wappen">
@@ -505,7 +505,7 @@ function tabSitzungen(el, main) {
     <div class="zeile">${advs.length < 2 ? `<button id="k-s-neu" class="zweit" data-s-neu="${Camp.activeAdv().id}">＋ Sitzung anlegen</button>` : ""}${o?.sessions?.length ? "" : `<a href="#orakel" class="klein">Sitzungsplan vom Orakel erstellen lassen →</a>`}</div>
     <div id="k-ende-box"></div>
     ${list.length ? groupSessions(list, (s) => {
-      const prev = state.summaries.find((x) => x.session === s.nr - 1);
+      const prev = Camp.prevSummary(s.nr);
       return `
       <details class="k-sitzung s-${s.status}" data-nr="${s.nr}" ${s.nr === openSession ? "open" : ""}>
         <summary><span class="k-status">${STATUS[s.status]}</span><b>Sitzung ${s.nr}</b>${s.titel ? ` · ${esc(s.titel)}` : ""}${s.status !== "gespielt" && (s.prep || c.liveTexts?.[s.nr]?.length || p8(s.nr)?.start) ? `<span class="k-bereit">spielbereit</span>` : ""}</summary>
@@ -1631,13 +1631,13 @@ function bindPrep8(root, rerender) {
   }));
   $$("[data-p8ki]", root).forEach((b) => (b.onclick = async () => {
     if (needKey()) return;
-    const nr = Number(b.dataset.p8ki), plan = Camp.oracleOfNr(nr)?.sessions?.find((x) => x.nr === nr), prev = state.summaries.find((x) => x.session === nr - 1);
+    const nr = Number(b.dataset.p8ki), plan = Camp.oracleOfNr(nr)?.sessions?.find((x) => x.nr === nr), prev = Camp.prevSummary(nr);
     b.disabled = true; b.textContent = "Die KI bereitet vor …";
     try {
       const j = await askJSON({
         system: systemPrompt(memoryContext(6000)),
         prompt: `Bereite Sitzung ${nr} nach den 8 Schritten des „Lazy Dungeon Master“ vor – knapp, am Tisch nutzbar, passend zu Kampagne und Gruppe.
-${prev ? `WAS ZULETZT GESCHAH (Sitzung ${nr - 1}): ${prev.text.slice(0, 1500)}\n` : ""}${plan ? `PLAN AUS DEM ORAKEL: ${JSON.stringify(plan).slice(0, 2500)}\n` : ""}
+${prev ? `WAS ZULETZT GESCHAH${prev.adv ? ` (Abenteuer „${prev.adv}“)` : ""}: ${prev.text.slice(0, 1500)}\n` : ""}${plan ? `PLAN AUS DEM ORAKEL: ${JSON.stringify(plan).slice(0, 2500)}\n` : ""}
 JSON: {"start": "starker Einstieg, 1–2 Sätze, sofort Handlung", "szenen": ["3–5 mögliche Szenen"], "geheimnisse": ["genau 10 Geheimnisse und Hinweise, je 1 Satz, nicht an Orte gebunden, die die Spieler entdecken können"], "orte": ["2–4 Orte mit je 2–3 starken Details"], "nscs": ["2–4 NSCs: Name – Ziel – Eigenheit"], "monster": ["passende Gegner, mit Werten oder Fundstelle, wenn Regeln vorliegen"], "belohnung": ["2–3 Belohnungen"]}`,
       });
       const all = (state.campaign.prep8 ||= {}); const d = (all[nr] ||= {});
@@ -1817,6 +1817,7 @@ function viewLive(main) {
   let nr = c.current || c.liveNr || Camp.nextSession();
   if (!c.current && list.length && !list.some((x) => x.nr === nr) && nr !== Camp.nextSession()) nr = Camp.nextSession();
   const running = c.current === nr;
+  if (list.some((x) => x.nr === nr) && Camp.activeAdv().id !== Camp.advOf(nr).id) Camp.setActive(Camp.advOf(nr).id); // Vorlesetexte und Suchbereich der KI passen zusammen
   const s = list.find((x) => x.nr === nr) || { nr, titel: "", plan: null, prep: null, log: [] };
   const nextNew = list.some((x) => x.nr === Camp.nextSession()) ? 0 : Camp.nextSession(); // eine neue Sitzung am Ende des aktiven Abenteuers
   const advList = Camp.adventures();
@@ -1902,7 +1903,7 @@ function liveVorlesen(box, nr, s, re) {
   const c = state.campaign, p = s.prep, pp = p8(nr), texts = c.liveTexts?.[nr] || [];
   const read = (t) => `<div class="vorlese"><p>${esc(t).replace(/\n+/g, "</p><p>")}</p><button class="mini zweit" data-zeig="${encodeURIComponent(t)}">Den Spielern zeigen</button></div>`;
   const note = (t) => (t ? `<p class="fuer-dich"><b>Für dich:</b> ${esc(t)}</p>` : "");
-  const prev = state.summaries.filter((x) => x.session < nr).sort((a, b) => b.session - a.session)[0];
+  const prev = Camp.prevSummary(nr);
   let html = "";
   if (prev) html += `<h3>Was bisher geschah</h3>${read(plain(prev.text.split(/\n\s*(?:\*\*|#|- )/)[0]))}`;
   else if (p?.rueckblick) html += `<h3>Rückblick</h3>${read(p.rueckblick)}`;
@@ -1983,10 +1984,12 @@ function liveNachschlagen(box, nr, s, re) {
 function campaignFacts() {
   const c = state.campaign, out = [];
   if (c.pitch) out.push({ art: "Prämisse", titel: "Worum es geht", text: c.pitch });
-  for (const b of Camp.allOracles().map((o) => o.bible).filter(Boolean)) {
-    if (b.geheimnis) out.push({ art: "nur SL", titel: "Das Geheimnis der Kampagne", text: b.geheimnis });
+  const multi = Camp.adventures().length > 1;
+  for (const adv of Camp.adventures()) {
+    const b = adv.oracle?.bible; if (!b) continue;
+    if (b.geheimnis) out.push({ art: "nur SL", titel: multi ? `Geheimnis – ${adv.titel}` : "Das Geheimnis der Kampagne", text: b.geheimnis });
     if (b.gegenspieler) out.push({ art: "Gegenspieler", titel: b.gegenspieler.name || "Gegenspieler", text: `Ziel: ${b.gegenspieler.ziel || ""}. Plan: ${b.gegenspieler.plan || ""}${(b.gegenspieler.zeitleiste || []).length ? "\nZeitleiste: " + b.gegenspieler.zeitleiste.map((t) => `${t.wann}: ${t.ereignis}`).join("; ") : ""}` });
-    if (b.finale) out.push({ art: "nur SL", titel: "Finale", text: b.finale });
+    if (b.finale) out.push({ art: "nur SL", titel: multi ? `Finale – ${adv.titel}` : "Finale", text: b.finale });
   }
   for (const e of c.entities) out.push({ art: ENTITY_TYPES[e.type] || e.type, titel: e.name, text: e.text, typ: e.type });
   for (const [nr, d] of Object.entries(c.prep8 || {})) {
