@@ -265,10 +265,16 @@ export function sessions() {
 export function nextSession() {
   const c = state.campaign;
   if (c.current) return c.current;
-  const all = sessions(), advs = adventures(), act = activeAdv().id;
-  // Zuerst eine offene Sitzung im aktiven Abenteuer, dann in einem noch nicht abgeschlossenen, sonst eine neue
-  const open = all.find((s) => s.status === "geplant" && s.adv === act && activeAdv().status !== "fertig") || all.find((s) => s.status === "geplant" && advs.find((a) => a.id === s.adv)?.status !== "fertig");
-  return open ? open.nr : nextNr();
+  const all = sessions(), act = activeAdv();
+  // Eine offene Sitzung im aktiven Abenteuer; ist dieses abgeschlossen, die erste offene eines noch laufenden; sonst eine neue Nummer
+  const mine = act.status !== "fertig" && all.find((s) => s.status === "geplant" && s.adv === act.id);
+  if (mine) return mine.nr;
+  if (act.status === "fertig") {
+    const advs = adventures();
+    const other = all.find((s) => s.status === "geplant" && advs.find((a) => a.id === s.adv)?.status !== "fertig");
+    if (other) return other.nr;
+  }
+  return nextNr();
 }
 
 /**
