@@ -139,7 +139,8 @@ function route() {
   if (tabs && name === "live" && state.campaign.current) tabs = null;
   if (tabs) tabs = tabs.filter(([k]) => profi() || !FORTGESCHRITTEN.has(k) || k === name);
   if (tabs) {
-    main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}</nav><div id="seite"></div>`;
+    main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}${top === "start" ? `<button class="tab-aktion" id="neu-abenteuer" title="Leer, mit dem Orakel oder aus einem Buch">＋ Neues Abenteuer</button>` : ""}</nav><div id="seite"></div>`;
+    $("#neu-abenteuer")?.addEventListener("click", () => newAdventureDialog($("#seite")));
     v.render($("#seite"));
   } else v.render(main);
   const dsel = $("#design"); if (dsel) dsel.value = document.documentElement.dataset.theme;
@@ -248,6 +249,8 @@ function viewLiveAuswahl(main) {
           <b>${esc(m.name)}</b>
           <span>${m.total ? `${m.played} von ${m.total} Sitzungen gespielt` : "noch keine Sitzung"}${m.tone ? ` · ${esc(m.tone)}` : ""}</span>
         </button>`).join("")}</div>
+      <h3 class="live-modus-titel">Oder ein anderer Modus</h3>
+      <div class="live-auswahl-liste"><a class="w-karte" href="#spielleitung"><small>Beta</small><b>Die KI leitet</b><span>Ihr spielt, die KI erzählt, spielt die Figuren und fordert Würfe an.</span></a></div>
       <p class="klein"><a href="#start">Neue Kampagne anlegen oder vorbereiten →</a></p>
     </section>`;
   $$("[data-spiel]", main).forEach((b) => (b.onclick = async () => {
@@ -394,6 +397,8 @@ function tabUebersicht(el, main) {
 }
 
 // ---------- Reiter: Abenteuer ----------
+/** Zur Abenteuer-Ansicht der Kampagne – auch wenn der Dialog von einer anderen Seite (z. B. Orakel) aus aufging. */
+function zuAbenteuern(main) { campTab = "abenteuer"; if (location.hash === "#start") viewStart(main); else go("start"); }
 function newAdventureDialog(main) {
   const first = Camp.adventures().length === 0;
   const books = state.docs.filter((d) => d.chunks > 0).sort((x, y) => (y.kind === "abenteuer") - (x.kind === "abenteuer"));
@@ -418,7 +423,7 @@ function newAdventureDialog(main) {
       const a = Camp.addAdventure({ titel: $("#d-name", d).value, aufbauend: $("#d-aufb", d).checked });
       Camp.refreshMeta(); save();
       if (weg === "orakel") { toast(`„${a.titel}“ angelegt – das Orakel legt los.`); go("orakel"); }
-      else { toast(`„${a.titel}“ angelegt.`); viewStart(main); }
+      else { toast(`„${a.titel}“ angelegt.`); zuAbenteuern(main); }
     }, "Anlegen");
   // Kostenschätzung für das gewählte Buch
   const schaetzen = async () => {
@@ -460,7 +465,7 @@ async function adventureFromBook(main, { docId, n, titel, aufbauend }) {
     if (alt) a.oracle = null; else Camp.removeAdventure(a.id);
     Camp.refreshMeta(); save();
     toast(ctrl.signal.aborted ? "Abgebrochen – es wurde nichts angelegt." : errMsg(e), ctrl.signal.aborted ? "info" : "fehler");
-    viewStart(main);
+    zuAbenteuern(main);
   }
 }
 
@@ -571,7 +576,6 @@ function sessionsPanel(el, main, adv) {
   }));
   $$("details.k-sitzung", el).forEach((d) => d.addEventListener("toggle", () => { if (d.open) openSession = Number(d.dataset.nr); }));
   $$("[data-start]", el).forEach((b) => (b.onclick = () => { const nr = Number(b.dataset.start); Camp.startSession(nr); openSession = nr; toast(`▶ ${Camp.sessionLabel(nr)} läuft.`); viewStart(main); }));
-  $$("[data-ende]", el).forEach((b) => (b.onclick = () => finishSession(Number(b.dataset.ende), main)));
   $$("[data-or6]", el).forEach((a) => (a.onclick = () => { const nr = Number(a.closest("details").dataset.nr), adv = Camp.advOf(nr); Camp.setActive(adv.id); if (adv.oracle) { adv.oracle.step = 6; save(); } }));
   const addLog = (nr) => { const i = $(`[data-log="${nr}"]`, el); const t = i.value.trim(); if (!t) return; state.log.push({ id: uid(), session: nr, text: t, ts: Date.now() }); save(); openSession = nr; viewStart(main); };
   $$("[data-log]", el).forEach((i) => i.addEventListener("keydown", (e) => e.key === "Enter" && addLog(Number(i.dataset.log))));

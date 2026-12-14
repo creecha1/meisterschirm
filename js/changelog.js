@@ -1,6 +1,9 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.19";
+export const VERSION = "1.20";
 export const CHANGELOG = [
+  { v: "1.20", d: "Dezember 2026", t: "Neues Abenteuer überall, KI-Modus beim Spielen", p: [
+    "Neues Abenteuer: der Knopf „＋ Neues Abenteuer“ steht in der Reiter-Leiste von „Kampagnen“ (auch auf Orakel, Charaktere, Karten …) – leer, mit dem Orakel oder aus einem Buch",
+    "Spielen: Die Auswahl der Kampagne bietet jetzt „Die KI leitet“ als anderen Modus (zur KI-Spielleitung)" ] },
   { v: "1.19", d: "Dezember 2026", t: "Texterkennung auf dem Gerät", p: [
     "Eingescannte Bücher lassen sich jetzt auch auf dem Gerät lesen: Texterkennung (Tesseract), kostenlos, ohne Internet – die Seiten verlassen das Gerät nicht (Deutsch, Englisch oder beides)",
     "Der Dialog bietet beide Wege: „Auf diesem Gerät“ (kostenlos, 5–15 Sekunden je Seite) oder „Mit der KI“ (genauer, kostet); mit Probe, Pause und Fortsetzen wie bisher",
