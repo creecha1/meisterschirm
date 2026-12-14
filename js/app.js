@@ -5,7 +5,7 @@ import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as 
 import * as Camp from "./campaigns.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
-import { importFile, removeDoc, search, formatExcerpts, docText, KINDS, RULE_KINDS, scopedSearch, scopeDocs, scopeIds, readScan, scanEstimate, scanDone, retryFailed } from "./library.js";
+import { importFile, removeDoc, search, formatExcerpts, docText, OCR_SPRACHEN, KINDS, RULE_KINDS, scopedSearch, scopeDocs, scopeIds, readScan, scanEstimate, scanDone, retryFailed } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
@@ -669,21 +669,26 @@ function bindDocTable(root, rerender) {
 /** Dialog zum Lesen eines eingescannten Buchs: Probe, alles lesen, pausieren, Kosten vorab. */
 function scanDialog(id, rerender) {
   const d = state.docs.find((x) => x.id === id); if (!d?.scan) return;
-  if (!usesClaude()) return toast("Eingescannte Seiten lesen geht nur mit Claude als KI-Anbieter (Einstellungen). Mit den kostenlosen Anbietern ist das nicht möglich.", "warn", 7000);
-  if (needKey()) return;
   const dlg = document.createElement("dialog"); document.body.appendChild(dlg);
   let ctl = null, probe = null, err = "", probeCost = 0;
+  // Zwei Wege: die KI (genau, kostet) oder die Texterkennung auf dem Gerät (kostenlos, langsamer, Qualität je nach Scan)
+  let engine = usesClaude() && state.settings.apiKey ? "ki" : "lokal", lang = state.settings.ocrSprache || "deu", lokalInfo = "";
   const draw = () => {
     const sc = d.scan, busy = !!ctl;
     if (!sc) { dlg.innerHTML = `<h3>„${esc(d.name)}“ ist fertig gelesen</h3><p>Das Buch ist jetzt durchsuchbar wie jedes andere.</p><div class="zeile rechts"><button type="button" id="sd-zu">Schließen</button></div>`; $("#sd-zu", dlg).onclick = () => dlg.close(); return; }
     const rest = sc.pending.length, done = scanDone(d);
+    const ki = engine === "ki";
     dlg.innerHTML = `<h3>„${esc(d.name)}“ ist ein eingescanntes Buch</h3>
-      <p>Für <b>${sc.total}</b> Seiten gibt es keinen Text, nur Bilder. Die KI liest die Seiten ab, danach ist das Buch durchsuchbar. <b>${done}</b> von ${sc.total} sind schon gelesen${sc.failed.length ? `, ${sc.failed.length} fehlgeschlagen` : ""}.</p>
-      ${busy ? `<progress max="${sc.total}" value="${done}"></progress><p class="klein">Liest … ${done} von ${sc.total} Seiten.</p>` : `
-      <p><b>Kosten:</b> alle verbleibenden ${rest} Seiten etwa ${Costs.usd(scanEstimate(rest))} (Schätzung, Modell Haiku). Eine Probe mit 2 Seiten kostet etwa ${Costs.usd(scanEstimate(2))} – <b>mach die Probe zuerst</b>: Sie zeigt, wie gut die Schrift erkannt wird.</p>`}
-      ${probe ? `<div class="scan-probe"><b>Probe: so hat die KI gelesen</b> <span class="klein">– kostete ${Costs.usd(probeCost)}${probe.read ? `, der Rest (${rest} Seiten) etwa ${Costs.usd((probeCost / probe.read) * rest)}` : ""}</span>${probe.texts.map((t) => `<p class="klein"><b>Seite ${t.page}:</b> ${esc(t.text.slice(0, 700))}${t.text.length > 700 ? " …" : ""}</p>`).join("") || "<p class='klein'>Auf diesen Seiten wurde kein Text gefunden.</p>"}</div>` : ""}
+      <p>Für <b>${sc.total}</b> Seiten gibt es keinen Text, nur Bilder. Sie müssen erst gelesen werden, danach ist das Buch durchsuchbar. <b>${done}</b> von ${sc.total} sind schon gelesen${sc.failed.length ? `, ${sc.failed.length} fehlgeschlagen` : ""}.</p>
+      ${busy ? "" : `<div class="scan-wege">
+        <label class="k-weg"><input type="radio" name="sd-weg" value="lokal" ${ki ? "" : "checked"}><b>Auf diesem Gerät</b><small>Kostenlos und ohne Internet, die Seiten verlassen dein Gerät nicht. Langsamer (etwa 5–15 Sekunden je Seite); bei schlechten Scans oder Spalten und Tabellen weniger genau.</small></label>
+        <label class="k-weg"><input type="radio" name="sd-weg" value="ki" ${ki ? "checked" : ""} ${usesClaude() ? "" : "disabled"}><b>Mit der KI</b><small>${usesClaude() ? `Genauer, auch bei Spalten und Handschrift. Alle verbleibenden ${rest} Seiten etwa ${Costs.usd(scanEstimate(rest))} (Haiku); die Seiten gehen als Bilder an Anthropic.` : "Nur mit Claude als KI-Anbieter (Einstellungen)."}</small></label>
+      </div>
+      ${ki ? "" : `<label class="klein">Sprache des Buches <select id="sd-sprache">${Object.entries(OCR_SPRACHEN).map(([k, v]) => `<option value="${k}" ${k === lang ? "selected" : ""}>${v}</option>`).join("")}</select></label>`}`}
+      ${busy ? `<progress max="${sc.total}" value="${done}"></progress><p class="klein">${lokalInfo || "Liest …"} ${done} von ${sc.total} Seiten.</p>` : ""}
+      ${probe ? `<div class="scan-probe"><b>Probe: so wurde gelesen</b> <span class="klein">${ki ? `– kostete ${Costs.usd(probeCost)}${probe.read ? `, der Rest (${rest} Seiten) etwa ${Costs.usd((probeCost / probe.read) * rest)}` : ""}` : "– kostenlos"}</span>${probe.texts.map((t) => `<p class="klein"><b>Seite ${t.page}:</b> ${esc(t.text.slice(0, 700))}${t.text.length > 700 ? " …" : ""}</p>`).join("") || "<p class='klein'>Auf diesen Seiten wurde kein Text gefunden.</p>"}</div>` : ""}
       ${err ? `<p class="fehler">${esc(err)}</p>` : ""}
-      <p class="klein">Das PDF bleibt bis zum Ende auf diesem Gerät. Die Seiten gehen als Bilder an Anthropic – nur bei Büchern, die du besitzt.</p>
+      <p class="klein">Das PDF bleibt bis zum Ende auf diesem Gerät.${ki ? " Mit der KI gehen die Seiten als Bilder an Anthropic – nur bei Büchern, die du besitzt." : ""}</p>
       <div class="zeile rechts">
         ${busy ? `<button type="button" id="sd-pause" class="zweit">Pause</button>` : `
           ${sc.failed.length ? `<button type="button" id="sd-retry" class="zweit">Fehlgeschlagene erneut</button>` : ""}
@@ -691,6 +696,8 @@ function scanDialog(id, rerender) {
           ${rest ? `<button type="button" id="sd-alle">${probe || done ? "Rest lesen" : "Alle Seiten lesen"}</button>` : ""}
           <button type="button" id="sd-zu" class="zweit">Schließen</button>`}
       </div>`;
+    $$("[name=sd-weg]", dlg).forEach((r) => (r.onchange = () => { engine = r.value; probe = null; draw(); }));
+    $("#sd-sprache", dlg)?.addEventListener("change", (e) => { lang = e.target.value; state.settings.ocrSprache = lang; save(); });
     $("#sd-zu", dlg)?.addEventListener("click", () => dlg.close());
     $("#sd-pause", dlg)?.addEventListener("click", () => ctl?.abort());
     $("#sd-retry", dlg)?.addEventListener("click", () => { retryFailed(id); draw(); });
@@ -698,12 +705,13 @@ function scanDialog(id, rerender) {
     $("#sd-alle", dlg)?.addEventListener("click", () => run(0));
   };
   const run = async (limit) => {
-    ctl = new AbortController(); err = ""; draw();
+    if (engine === "ki" && needKey()) return;
+    ctl = new AbortController(); err = ""; lokalInfo = engine === "lokal" ? "Die Texterkennung wird gestartet …" : ""; draw();
     try {
       const c0 = state.costs.total;
-      const r = await readScan(id, { limit, signal: ctl.signal, onProgress: draw });
+      const r = await readScan(id, { limit, signal: ctl.signal, engine, lang, onProgress: (p) => { if (engine === "lokal" && p?.status) lokalInfo = p.status === "recognizing text" ? `Liest Seite (${Math.round((p.anteil || 0) * 100)} %) …` : "Lädt die Texterkennung …"; draw(); } });
       if (limit) { probe = r; probeCost = state.costs.total - c0; }
-      if (r.failed) err = `${r.failed} Seite(n) konnte die KI nicht lesen (abgelehnt oder leer zurückgekommen). Du kannst sie erneut versuchen.`;
+      if (r.failed) err = `${r.failed} Seite(n) konnten nicht gelesen werden (leer oder unlesbar). Du kannst sie erneut versuchen${engine === "lokal" ? " – oder mit der KI lesen lassen" : ""}.`;
     } catch (e) { err = errMsg(e); }
     ctl = null; draw(); rerender?.();
   };
