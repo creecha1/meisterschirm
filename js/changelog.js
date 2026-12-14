@@ -1,6 +1,12 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.15";
+export const VERSION = "1.16";
 export const CHANGELOG = [
+  { v: "1.16", d: "Dezember 2026", t: "Neues Menü", p: [
+    "Neues Menü mit fünf Punkten: Startseite, Spielen, Kampagnen, Bibliothek, Einstellungen",
+    "Alles andere sind Reiter auf der Seite: unter „Kampagnen“ Orakel, Charaktere, Handouts, Karten und Klangkulisse; unter „Spielen“ KI-Spielleitung, Würfel & Kampf und Spieleransicht; unter „Bibliothek“ Recherche, Übersetzen und Glossar",
+    "„KI fragen“ ist ein Knopf oben, der auf jeder Seite ein Fenster öffnet (immer leer beim Öffnen; im Live-Modus gibt es weiter die Frage-Zeile dort)",
+    "Die Design-Auswahl ist in die Einstellungen gezogen; „Weniger zeigen (Einsteiger)“ blendet die fortgeschrittenen Reiter aus",
+    "Alle bisherigen Adressen funktionieren weiter" ] },
   { v: "1.15", d: "Dezember 2026", t: "Welt-Einträge nur im Abenteuer", p: [
     "Welt-Einträge können „nur in diesem Abenteuer“ gelten (Haken beim Bearbeiten, ab zwei Abenteuern): Die KI kennt sie dann nur dort – gut für Geheimnisse und Wegwerf-NSCs" ] },
   { v: "1.14", d: "Dezember 2026", t: "KI fragen leer starten, Menü schließt", p: [
