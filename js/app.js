@@ -1789,7 +1789,7 @@ function bindWerkbank(root, rerender) {
 }
 
 let liveTab = "nachschlagen", liveQuery = "", liveAnswer = "", liveAnswerKind = "", liveClosing = 0, liveTimer = null;
-const wideLive = () => matchMedia("(min-width: 1100px)").matches;
+const wideLive = () => matchMedia("(min-width: 900px)").matches; // Tablet quer und größer: Vorlesen links, Stöbern rechts
 matchMedia("(min-width: 1100px)").addEventListener("change", () => { if (location.hash === "#live") route(); });
 
 /** Vorlesetext erzeugen lassen (für Werkbank und Live-Modus). */
@@ -1909,7 +1909,7 @@ function viewLive(main) {
     : advList.map((a) => `<optgroup label="${esc(a.titel)}">${[...list.filter((x) => x.adv === a.id).map((x) => x.nr), ...(nextNew && a === Camp.activeAdv() ? [nextNew] : [])].map(optionHTML).join("")}</optgroup>`).join("");
   const wide = wideLive();
   if (wide && liveTab === "vorlesen") liveTab = "nachschlagen";
-  const TABS = wide ? [["nachschlagen", "Nachschlagen"], ["kampagne", "Kampagne"]] : [["vorlesen", "Vorlesen"], ["nachschlagen", "Nachschlagen"], ["kampagne", "Kampagne"]];
+  const TABS = [...(wide ? [] : [["vorlesen", "Vorlesen"]]), ["nachschlagen", "Suchen"], ["kampagne", "Stöbern"], ["dokumente", "Dokumente"]];
   const notes = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
   main.innerHTML = `
     <div class="live-kopf">
@@ -1951,7 +1951,7 @@ function viewLive(main) {
     $("#lv-log").focus();
   });
   if (wide) liveVorlesen($("#lv-vorlesen"), nr, s, re);
-  ({ vorlesen: liveVorlesen, nachschlagen: liveNachschlagen, kampagne: liveKampagne }[liveTab] || liveNachschlagen)($("#lv-inhalt"), nr, s, re);
+  ({ vorlesen: liveVorlesen, nachschlagen: liveNachschlagen, kampagne: liveKampagne, dokumente: liveDokumente }[liveTab] || liveNachschlagen)($("#lv-inhalt"), nr, s, re);
 }
 
 /** Abschluss nach „Stop“: Zusammenfassung für das nächste Mal und Vorschläge für die Welt. */
@@ -2029,9 +2029,10 @@ function liveNachschlagen(box, nr, s, re) {
     if ($("#lv-q")?.value.trim() !== q) return;
     $("#lv-treffer").innerHTML = `
       ${camp.length ? `<h4>Aus der Kampagne</h4>${camp.map((f) => `<div class="treffer"><b>${esc(f.titel)}</b> <span class="tag">${esc(f.art)}</span><p>${highlight(esc(f.text.slice(0, 500)), q)}</p></div>`).join("")}` : ""}
-      ${rules.length ? `<h4>Aus den Regeln</h4>${rules.map((h) => `<div class="treffer"><span class="quelle">${esc(h.docName)} S. ${h.page}</span><p>${highlight(esc(h.text.slice(0, 700)), q)}${h.text.length > 700 ? " …" : ""}</p></div>`).join("")}` : ""}
+      ${rules.length ? `<h4>Aus den Regeln</h4>${rules.map((h) => `<div class="treffer"><button class="quelle quelle-link" data-doc="${h.doc}" data-seite="${h.page}" title="Im Dokumenten-Leser öffnen">${esc(h.docName)} S. ${h.page} ↗</button><p>${highlight(esc(h.text.slice(0, 700)), q)}${h.text.length > 700 ? " …" : ""}</p></div>`).join("")}` : ""}
       ${!camp.length && !rules.length ? `<p class="klein">Nichts gefunden – anders formulieren oder die KI fragen.</p>` : ""}`;
   };
+  $("#lv-treffer").addEventListener("click", (e) => { const b = e.target.closest(".quelle-link"); if (b) { liveDoc = b.dataset.doc; livePage = Number(b.dataset.seite); liveTab = "dokumente"; re(); } });
   $("#lv-q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(find, 250); });
   $("#lv-q").addEventListener("keydown", (e) => e.key === "Enter" && find());
   find();
@@ -2063,53 +2064,112 @@ function liveNachschlagen(box, nr, s, re) {
 }
 
 /** Alles Erarbeitete der Kampagne als durchsuchbare Liste. */
-function campaignFacts() {
+/** Alles, was die Kampagne weiß. `alle`: auch Einträge, die nur in anderen Abenteuern gelten (Blick der Spielleitung statt Wissen der KI). */
+function campaignFacts({ alle = false } = {}) {
   const c = state.campaign, out = [];
   if (c.pitch) out.push({ art: "Prämisse", titel: "Worum es geht", text: c.pitch });
   const multi = Camp.adventures().length > 1;
   for (const adv of Camp.adventures()) {
     const b = adv.oracle?.bible; if (!b) continue;
-    if (b.geheimnis) out.push({ art: "nur SL", titel: multi ? `Geheimnis – ${adv.titel}` : "Das Geheimnis der Kampagne", text: b.geheimnis });
-    if (b.gegenspieler) out.push({ art: "Gegenspieler", titel: b.gegenspieler.name || "Gegenspieler", text: `Ziel: ${b.gegenspieler.ziel || ""}. Plan: ${b.gegenspieler.plan || ""}${(b.gegenspieler.zeitleiste || []).length ? "\nZeitleiste: " + b.gegenspieler.zeitleiste.map((t) => `${t.wann}: ${t.ereignis}`).join("; ") : ""}` });
-    if (b.finale) out.push({ art: "nur SL", titel: multi ? `Finale – ${adv.titel}` : "Finale", text: b.finale });
+    if (b.geheimnis) out.push({ art: "nur SL", titel: multi ? `Geheimnis – ${adv.titel}` : "Das Geheimnis der Kampagne", text: b.geheimnis, adv: adv.id });
+    if (b.gegenspieler) out.push({ art: "Gegenspieler", adv: adv.id, titel: b.gegenspieler.name || "Gegenspieler", text: `Ziel: ${b.gegenspieler.ziel || ""}. Plan: ${b.gegenspieler.plan || ""}${(b.gegenspieler.zeitleiste || []).length ? "\nZeitleiste: " + b.gegenspieler.zeitleiste.map((t) => `${t.wann}: ${t.ereignis}`).join("; ") : ""}` });
+    if (b.finale) out.push({ art: "nur SL", titel: multi ? `Finale – ${adv.titel}` : "Finale", text: b.finale, adv: adv.id });
   }
-  for (const e of Camp.visibleEntities()) out.push({ art: ENTITY_TYPES[e.type] || e.type, titel: e.name, text: e.text, typ: e.type });
+  for (const e of alle ? c.entities : Camp.visibleEntities()) out.push({ art: ENTITY_TYPES[e.type] || e.type, titel: e.name, text: e.text, typ: e.type, adv: e.adv || "" });
   for (const [nr, d] of Object.entries(c.prep8 || {})) {
-    for (const [k, t] of PREP8) if (k !== "geheimnisse" && String(d[k] || "").trim()) out.push({ art: `${Camp.sessionLabel(nr)}`, titel: t, text: d[k] });
-    if (d.geheimnisse?.length) out.push({ art: `${Camp.sessionLabel(nr)}`, titel: "Geheimnisse & Hinweise", text: d.geheimnisse.map((g) => (g.ok ? "✓ " : "– ") + g.t).join("\n") });
+    for (const [k, t] of PREP8) if (k !== "geheimnisse" && String(d[k] || "").trim()) out.push({ art: `${Camp.sessionLabel(Number(nr))}`, titel: t, text: d[k], adv: Camp.advOf(Number(nr)).id });
+    if (d.geheimnisse?.length) out.push({ art: `${Camp.sessionLabel(Number(nr))}`, titel: "Geheimnisse & Hinweise", adv: Camp.advOf(Number(nr)).id, text: d.geheimnisse.map((g) => (g.ok ? "✓ " : "– ") + g.t).join("\n") });
   }
-  for (const s of Camp.allOracles().flatMap((o) => o.sessions || [])) out.push({ art: `${Camp.sessionLabel(s.nr)}`, titel: `Plan: ${s.titel}`, text: `${s.ziel || ""}\n${(s.szenen || []).map((x) => `– ${x.titel}: ${x.beschreibung || ""}`).join("\n")}${(s.begegnungen || []).length ? "\nBegegnungen: " + s.begegnungen.map((x) => `${x.anzahl || 1}× ${x.name}`).join(", ") : ""}` });
-  for (const x of state.summaries) out.push({ art: `${Camp.sessionLabel(x.session)}`, titel: "Was geschah", text: x.text });
+  for (const s of Camp.allOracles().flatMap((o) => o.sessions || [])) out.push({ art: `${Camp.sessionLabel(s.nr)}`, adv: Camp.advOf(s.nr).id, titel: `Plan: ${s.titel}`, text: `${s.ziel || ""}\n${(s.szenen || []).map((x) => `– ${x.titel}: ${x.beschreibung || ""}`).join("\n")}${(s.begegnungen || []).length ? "\nBegegnungen: " + s.begegnungen.map((x) => `${x.anzahl || 1}× ${x.name}`).join(", ") : ""}` });
+  for (const x of state.summaries) out.push({ art: `${Camp.sessionLabel(x.session)}`, adv: Camp.advOf(x.session).id, titel: "Was geschah", text: x.text });
   if (c.notes) out.push({ art: "Notizen", titel: "Deine Notizen", text: c.notes });
   return out;
 }
 
-/** Reiter „Kampagne“: alles Erarbeitete übersichtlich in Gruppen, mit Filter. */
+// Stöbern am Tisch: Kategorien als Schalter, wahlweise für die ganze Kampagne oder ein einzelnes Abenteuer
+let stoeberScope = "", stoeberKat = "alle", stoeberQ = "";
+const STOEBER_KAT = [["alle", "Alles"], ["nsc", "NSCs"], ["ort", "Orte"], ["fraktion", "Fraktionen"], ["faden", "Fäden"], ["gegenstand", "Gegenstände"], ["geheim", "Geheimnisse"], ["plan", "Plan & Verlauf"], ["notiz", "Notizen"]];
+const katOf = (f) => (["nsc", "ort", "fraktion", "faden", "gegenstand"].includes(f.typ) ? f.typ : f.art === "nur SL" || f.art === "Gegenspieler" || f.art === "Prämisse" ? "geheim" : f.typ === "notiz" || f.art === "Notizen" ? "notiz" : "plan");
 function liveKampagne(box, nr, s, re) {
-  const c = state.campaign, pp = p8(nr), facts = campaignFacts();
-  const groups = [
-    ["Worum es geht", facts.filter((f) => ["Prämisse", "nur SL", "Gegenspieler"].includes(f.art))],
-    ...Object.entries({ nsc: "NSCs", ort: "Orte", fraktion: "Fraktionen", faden: "Offene Fäden", gegenstand: "Gegenstände", notiz: "Notizen aus der Welt" }).map(([k, t]) => [t, facts.filter((f) => f.typ === k)]),
-    ["Sitzungen", facts.filter((f) => f.art.startsWith("Sitzung"))],
-    ["Deine Notizen", facts.filter((f) => f.art === "Notizen")],
-  ].filter(([, l]) => l.length);
+  const c = state.campaign, pp = p8(nr), advs = Camp.adventures();
+  if (stoeberScope && !Camp.advById(stoeberScope)) stoeberScope = "";
+  const facts = campaignFacts({ alle: !stoeberScope }).filter((f) => !stoeberScope || !f.adv || f.adv === stoeberScope);
+  const count = (k) => facts.filter((f) => k === "alle" || katOf(f) === k).length;
+  const showGeheim = (stoeberKat === "alle" || stoeberKat === "geheim") && pp?.geheimnisse?.length;
+  const items = facts.filter((f) => stoeberKat === "alle" || katOf(f) === stoeberKat);
   box.innerHTML = `
-    ${pp?.geheimnisse?.length ? `<section class="live-geheim-box"><div class="kopf"><h3>Geheimnisse &amp; Hinweise – ${Camp.sessionLabel(nr)}</h3><small class="klein">${pp.geheimnisse.filter((g) => g.ok).length}/${pp.geheimnisse.length} aufgedeckt</small></div>
+    <div class="stoeber-kopf">
+      ${advs.length > 1 ? `<select id="st-scope" aria-label="Bereich"><option value="">Ganze Kampagne</option>${advs.map((a) => `<option value="${a.id}" ${a.id === stoeberScope ? "selected" : ""}>${esc(a.titel)}</option>`).join("")}</select>` : ""}
+      <input id="lv-filter" type="search" placeholder="Filtern, z. B. Mira" value="${esc(stoeberQ)}" autocomplete="off">
+    </div>
+    <div class="stoeber-chips" role="group" aria-label="Kategorie">${STOEBER_KAT.filter(([k]) => k === "alle" || count(k) || (k === "geheim" && showGeheim)).map(([k, t]) => `<button class="chip ${stoeberKat === k ? "an" : ""}" data-kat="${k}">${t}${k === "alle" ? "" : ` <small>${count(k)}</small>`}</button>`).join("")}</div>
+    ${showGeheim ? `<section class="live-geheim-box"><div class="kopf"><h3>Geheimnisse &amp; Hinweise – ${Camp.sessionLabel(nr)}</h3><small class="klein">${pp.geheimnisse.filter((g) => g.ok).length}/${pp.geheimnisse.length} aufgedeckt</small></div>
       <ul class="live-geheim">${pp.geheimnisse.map((g, k) => `<li><label><input type="checkbox" data-geheim="${k}" ${g.ok ? "checked" : ""}> <span>${esc(g.t)}</span></label></li>`).join("")}</ul></section>` : ""}
-    <div class="live-suche"><input id="lv-filter" type="search" placeholder="Filtern, z. B. Mira" autocomplete="off"></div>
-    ${groups.length ? groups.map(([t, l]) => `<details class="live-gruppe" ${t === "Worum es geht" || t === "NSCs" ? "open" : ""}><summary>${esc(t)} <small>${l.length}</small></summary>
-      ${l.map((f) => `<div class="live-fakt" data-such="${esc((f.titel + " " + f.text).toLowerCase())}"><b>${esc(f.titel)}</b>${f.art !== t ? ` <span class="tag">${esc(f.art)}</span>` : ""}<div class="md">${md(f.text)}</div></div>`).join("")}</details>`).join("")
-      : `<p class="leer">Noch nichts erarbeitet. Die Kampagne füllt sich über das <a href="#orakel">Orakel</a>, den <a href="#assistent">Assistenten</a> oder die Seite <a href="#start">Kampagnen</a> → Welt.</p>`}`;
+    <div class="stoeber-liste">${items.length
+      ? items.map((f) => `<details class="live-fakt" data-such="${esc((f.titel + " " + f.text + " " + f.art).toLowerCase())}"><summary><b>${esc(f.titel)}</b> <span class="tag">${esc(f.art)}</span></summary><div class="md">${md(f.text)}</div></details>`).join("")
+      : `<p class="leer">${facts.length ? "Nichts in dieser Kategorie." : `Noch nichts erarbeitet. Die Kampagne füllt sich über das <a href="#orakel">Orakel</a>, <a href="#assistent">KI fragen</a> oder <a href="#start">Kampagnen</a> → Welt.`}</p>`}</div>`;
   $$("[data-geheim]", box).forEach((cbx) => (cbx.onchange = () => {
     const g = pp.geheimnisse[Number(cbx.dataset.geheim)]; g.ok = cbx.checked;
     if (g.ok) { if (c.current !== nr) Camp.startSession(nr); state.log.push({ id: uid(), session: nr, text: `Aufgedeckt: ${g.t}`, ts: Date.now() }); }
     save(); re();
   }));
-  $("#lv-filter").addEventListener("input", (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    $$(".live-fakt", box).forEach((d) => (d.hidden = !!q && !d.dataset.such.includes(q)));
-    $$(".live-gruppe", box).forEach((g) => { const any = $$(".live-fakt:not([hidden])", g).length; g.hidden = !any; if (q) g.open = true; });
-  });
+  $$("[data-kat]", box).forEach((b) => (b.onclick = () => { stoeberKat = b.dataset.kat; re(); }));
+  $("#st-scope")?.addEventListener("change", (e) => { stoeberScope = e.target.value; re(); });
+  const filter = () => {
+    const q = $("#lv-filter").value.trim().toLowerCase(); stoeberQ = $("#lv-filter").value;
+    $$(".live-fakt", box).forEach((d) => { d.hidden = !!q && !d.dataset.such.includes(q); if (q && !d.hidden) d.open = true; });
+  };
+  $("#lv-filter").addEventListener("input", filter);
+  if (stoeberQ) filter();
+}
+
+// Dokumenten-Leser: die Bücher der Kampagne neben dem Spiel lesen, ohne Suche
+let liveDoc = "", livePage = 1, liveDocQ = "";
+const pagesCache = new Map(); // docId → Map(Seite → Text)
+async function pagesOf(id) {
+  if (!pagesCache.has(id)) {
+    const m = new Map();
+    for (const c of await docText(id)) m.set(c.page, (m.get(c.page) ? m.get(c.page) + "\n\n" : "") + c.text);
+    pagesCache.set(id, m);
+  }
+  return pagesCache.get(id);
+}
+async function liveDokumente(box, nr, s, re) {
+  const docs = scopeDocs();
+  if (!docs.length) { box.innerHTML = `<p class="leer">Noch keine Bücher für diese Kampagne. Unter <a href="#start">Kampagnen</a> → Dokumente oder in der <a href="#bibliothek">Bibliothek</a> hinzufügen.</p>`; return; }
+  if (!docs.some((d) => d.id === liveDoc)) { liveDoc = docs[0].id; livePage = 1; }
+  const doc = docs.find((d) => d.id === liveDoc), pages = await pagesOf(liveDoc);
+  const max = Math.max(doc.pages || 0, ...pages.keys(), 1);
+  livePage = Math.min(Math.max(1, Number(livePage) || 1), max);
+  const text = pages.get(livePage);
+  box.innerHTML = `
+    <div class="dk-leiste">
+      <select id="dk-doc" aria-label="Dokument">${docs.map((d) => `<option value="${d.id}" ${d.id === liveDoc ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>
+      <div class="dk-blaettern"><button class="zweit mini" id="dk-zurueck" ${livePage <= 1 ? "disabled" : ""} aria-label="Vorige Seite">‹</button>
+        <label>Seite <input id="dk-nr" type="number" min="1" max="${max}" value="${livePage}"> von ${max}</label>
+        <button class="zweit mini" id="dk-vor" ${livePage >= max ? "disabled" : ""} aria-label="Nächste Seite">›</button></div>
+    </div>
+    <div class="live-suche"><input id="dk-q" type="search" placeholder="In diesem Buch suchen" value="${esc(liveDocQ)}" autocomplete="off"></div>
+    <div id="dk-treffer"></div>
+    <article class="dk-seite">${text ? `<div class="dk-text">${esc(text)}</div>` : `<p class="leer">${doc.scan?.pending?.length ? "Diese Seite ist noch nicht gelesen (eingescanntes Buch)." : "Auf dieser Seite steht kein Text."}</p>`}</article>`;
+  const goPage = (n) => { livePage = n; re(); };
+  $("#dk-doc").onchange = (e) => { liveDoc = e.target.value; livePage = 1; liveDocQ = ""; re(); };
+  $("#dk-zurueck").onclick = () => goPage(livePage - 1);
+  $("#dk-vor").onclick = () => goPage(livePage + 1);
+  $("#dk-nr").onchange = (e) => goPage(Number(e.target.value));
+  let timer;
+  const find = async () => {
+    const q = $("#dk-q").value.trim(); liveDocQ = $("#dk-q").value;
+    if (q.length < 2) { $("#dk-treffer").innerHTML = ""; return; }
+    const hits = await search(q, { k: 8, docIds: [liveDoc] });
+    if ($("#dk-q")?.value.trim() !== q) return;
+    $("#dk-treffer").innerHTML = hits.length
+      ? `<div class="dk-treffer">${hits.map((h) => `<button class="treffer-zeile" data-seite="${h.page}"><b>S. ${h.page}</b> ${highlight(esc(h.text.slice(0, 140)), q)} …</button>`).join("")}</div>`
+      : `<p class="klein">Nichts gefunden.</p>`;
+  };
+  $("#dk-treffer").addEventListener("click", (e) => { const b = e.target.closest("[data-seite]"); if (b) goPage(Number(b.dataset.seite)); });
+  $("#dk-q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(find, 250); });
+  if (liveDocQ) find();
 }
 
 // ======================================================================

@@ -999,3 +999,24 @@ dialog progress { width: 100%; height: 14px; accent-color: var(--gold); }
 .ki-schublade .ki-kopf { padding-right: 90px; }
 .seiten-reiter { margin-top: 0; }
 @media (max-width: 900px) { .ki-knopf span { display: none; } .ki-knopf { padding: 6px 12px; } }
+
+/* ===== Live: Stöbern und Dokumenten-Leser (rechte Seite des geteilten Bildschirms) ===== */
+.stoeber-kopf { display: flex; gap: 8px; margin-bottom: 8px; }
+.stoeber-kopf select { width: auto; max-width: 45%; flex: none; }
+.stoeber-kopf input { flex: 1; min-width: 0; }
+.stoeber-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { background: var(--knopf2); color: var(--tinte); border: 1px solid var(--feld-rand); border-radius: 16px; padding: 4px 12px; font-size: .85rem; }
+.chip.an { background: var(--knopf); color: var(--knopf-text); border-color: var(--knopf); }
+.chip small { opacity: .7; }
+.stoeber-liste .live-fakt { border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; margin: 6px 0; background: var(--flaeche); }
+.stoeber-liste .live-fakt > summary { cursor: pointer; }
+.dk-leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.dk-leiste select { flex: 1 1 160px; min-width: 0; }
+.dk-blaettern { display: flex; align-items: center; gap: 6px; }
+.dk-blaettern label { display: flex; align-items: center; gap: 4px; margin: 0; white-space: nowrap; }
+.dk-blaettern input { width: 4.5em; }
+.dk-treffer { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; max-height: 11em; overflow-y: auto; }
+.treffer-zeile { text-align: left; background: var(--flaeche); color: var(--tinte); border: 1px solid var(--linie); border-radius: 6px; padding: 4px 8px; font-weight: 400; font-size: .85rem; }
+.dk-seite { margin-top: 8px; padding: 12px 14px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
+.dk-text { white-space: pre-wrap; font-family: var(--serif); font-size: 1.02rem; line-height: 1.55; overflow-wrap: anywhere; }
+.quelle-link { background: none; border: 0; color: var(--link, inherit); text-decoration: underline; padding: 0; font: inherit; cursor: pointer; }
