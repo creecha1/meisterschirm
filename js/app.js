@@ -51,14 +51,13 @@ function memoryContext(limit = 9000) {
   return out;
 }
 
-async function buildSystem({ query = "", useLib = true, useMem = true, extra = "" } = {}) {
+async function buildSystem({ query = "", useLib = true, useMem = true, extra = "", hits: given = null, keinFund = false } = {}) {
   let ctx = "";
-  let hits = [];
+  let hits = given || [];
   if (useMem) ctx += memoryContext() + "\n\n";
-  if (useLib && query && scopeDocs().length) {
-    hits = await scopedSearch(query, { k: 8 });
-    ctx += formatExcerpts(hits);
-  }
+  if (!given && useLib && query && scopeDocs().length) hits = await scopedSearch(query, { k: 8 });
+  ctx += formatExcerpts(hits);
+  if (keinFund) ctx += "In der Bibliothek wurde zu dieser Frage keine passende Stelle gefunden. Sag das offen und zitiere keine Regeln, die du nicht sicher kennst.\n";
   return { system: systemPrompt(ctx + (extra ? "\n\n" + extra : "")), hits };
 }
 
@@ -889,9 +888,13 @@ function viewAssistent(main) {
         <button data-ki="gen">Generieren</button>
       </nav>
       <div id="ki-inhalt" class="ki-inhalt"></div>
-      <div class="ki-wissen klein"><span>Die KI schaut in:</span>
-        <label><input type="checkbox" id="a-lib" checked> Regelbücher &amp; Dokumente</label>
+      <div class="ki-wissen klein"><span>Einbeziehen:</span>
         <label><input type="checkbox" id="a-mem" checked> Kampagnenwissen</label>
+        <label class="ki-weg" id="a-weg-label">Antwort: <select id="a-weg" aria-label="Reihenfolge Bibliothek und KI">
+          <option value="beide">erst Bibliothek, dann KI</option>
+          <option value="buch">nur Bibliothek (ohne KI)</option>
+          <option value="ki">nur KI</option>
+        </select></label>
       </div>
     </section>`;
   const inhalt = $("#ki-inhalt");
@@ -913,27 +916,43 @@ function viewAssistent(main) {
     });
   };
 
-  const send = async (text, { mode = "fragen", label = "", genType } = {}) => {
-    if (needKey() || !text.trim()) return;
-    state.chat.push({ role: "user", content: text, mode, ...(label ? { label } : {}) });
+  const fundOf = (hits) => hits.map((h) => ({ docName: h.docName, page: h.page, text: h.text }));
+  /** Frage stellen: erst die Bibliothek durchsuchen (zeigt die Fundstellen sofort), dann – je nach Wahl – die KI mit genau diesen Stellen. */
+  const send = async (text, { mode = "fragen", label = "", genType, wegWahl = "ki", fund = null, ohneFrage = false } = {}) => {
+    if (!text.trim()) return;
+    if (wegWahl !== "buch" && needKey()) return;
+    if (!ohneFrage) state.chat.push({ role: "user", content: text, mode, ...(label ? { label } : {}) });
+    const same0 = state.chat.filter((_, i) => chatMode(i) === mode);
+    const hatBuecher = scopeDocs().length > 0;
+    let hits = fund;
+    if (!hits && wegWahl !== "ki" && hatBuecher) {
+      renderAll();
+      const t = document.createElement("div"); t.className = "bubble ki"; t.innerHTML = '<p class="denkt">Durchsucht die Bibliothek …</p>'; verlauf.appendChild(t);
+      hits = fundOf(await scopedSearch(text + " " + (mode === "fragen" ? same0.slice(-3, -1).map((m) => m.content).join(" ") : ""), { k: 8 }));
+    }
+    const keinFund = !!hatBuecher && wegWahl !== "ki" && !(hits && hits.length);
+    if (wegWahl === "buch") {
+      state.chat.push({ role: "assistant", content: "", mode, nurBuch: true, fund: hits || [], keinFund: keinFund || !hatBuecher, ...(hatBuecher ? {} : { keineBuecher: true }) });
+      save(); renderAll(); return;
+    }
     renderAll();
     const box = document.createElement("div");
     box.className = "bubble ki";
-    box.innerHTML = '<div class="md"></div>';
+    box.innerHTML = fundHTML({ fund: hits || [], keinFund }) + '<div class="md"></div>';
     verlauf.appendChild(box);
     verlauf.scrollTop = verlauf.scrollHeight;
-    const same = state.chat.filter((_, i) => chatMode(i) === mode);
-    const { system, hits } = await buildSystem({ query: text + " " + (mode === "fragen" ? same.slice(-3, -1).map((m) => m.content).join(" ") : ""), useLib: $("#a-lib").checked, useMem: $("#a-mem").checked, extra: PROPOSE });
+    const same = state.chat.filter((_, i) => chatMode(i) === mode && !state.chat[i].nurBuch);
+    const { system } = await buildSystem({ query: text, useLib: wegWahl !== "ki", useMem: $("#a-mem").checked, extra: PROPOSE, hits: wegWahl === "ki" ? [] : hits, keinFund });
     try {
       // Fragen bauen aufeinander auf; Generatoren sind einzelne Aufträge ohne den bisherigen Verlauf
       const msgs = (mode === "fragen" ? same.slice(-16) : same.slice(-1)).map((m) => ({ role: m.role, content: m.content }));
       const raw = await streamInto(box.querySelector(".md"), { system, messages: msgs });
       const { clean, items } = Camp.parseProposals(raw);
-      state.chat.push({ role: "assistant", content: clean, mode, sources: hits.map((h) => `${h.docName} S. ${h.page}`), genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
+      state.chat.push({ role: "assistant", content: clean, mode, fund: hits || [], keinFund, genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
       save();
       renderAll();
     } catch {
-      state.chat.pop();
+      if (!ohneFrage) state.chat.pop();
       renderAll();
     }
   };
@@ -941,6 +960,9 @@ function viewAssistent(main) {
   const showTab = () => {
     $$(".ki-reiter button", main).forEach((b) => b.classList.toggle("an", b.dataset.ki === kiTab));
     $("#a-leer").textContent = kiTab === "fragen" ? "Neues Gespräch" : "Ergebnisse leeren";
+    $("#a-weg-label").hidden = kiTab !== "fragen";
+    $("#a-weg").value = state.settings.kiWeg || "beide";
+    $("#a-weg").onchange = () => { state.settings.kiWeg = $("#a-weg").value; save(); };
     $("#a-leer").title = "Löscht nur diese Liste hier, nichts in der Kampagne";
     if (kiTab === "fragen") {
       inhalt.innerHTML = `<div id="a-verlauf" class="verlauf"></div>
@@ -950,7 +972,7 @@ function viewAssistent(main) {
         </div>`;
       verlauf = $("#a-verlauf");
       renderAll();
-      $("#a-senden").onclick = () => { const t = $("#a-text").value; $("#a-text").value = ""; send(t); };
+      $("#a-senden").onclick = () => { const t = $("#a-text").value; $("#a-text").value = ""; send(t, { wegWahl: $("#a-weg").value }); };
       $("#a-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#a-senden").click(); });
       verlauf.addEventListener("click", (e) => { const b = e.target.closest(".bsp"); if (b) { $("#a-text").value = b.textContent; $("#a-text").focus(); } });
     } else {
@@ -963,12 +985,16 @@ function viewAssistent(main) {
       renderAll();
       $$(".gen", inhalt).forEach((b) => (b.onclick = () => {
         const g = gen(b.dataset.k), w = $("#a-wunsch").value.trim();
-        send(g.prompt + (w ? `\nBesonderer Wunsch: ${w}` : ""), { mode: "gen", label: g.label + (w ? ` – ${w}` : ""), genType: g.type });
+        send(g.prompt + (w ? `\nBesonderer Wunsch: ${w}` : ""), { mode: "gen", label: g.label + (w ? ` – ${w}` : ""), genType: g.type, wegWahl: "beide" });
       }));
     }
     verlauf.addEventListener("click", (ev) => {
       const b = ev.target.closest("button[data-act]"); if (!b) return;
       const m = state.chat[Number(b.dataset.i)];
+      if (b.dataset.act === "kifrage") {
+        const q = state.chat[Number(b.dataset.i) - 1];
+        if (q?.role === "user") send(q.content, { mode: "fragen", wegWahl: "beide", fund: m.fund || [], ohneFrage: true });
+      }
       if (b.dataset.act === "mem") {
         const name = (m.content.match(/\*\*([^*]{2,60})\*\*/) || m.content.match(/^#+\s*(.+)$/m) || [, "Notiz"])[1];
         editEntity({ id: uid(), type: m.genType || "notiz", name, text: m.content }, null, true);
@@ -988,10 +1014,22 @@ function viewAssistent(main) {
   showTab();
 }
 
+/** Fundstellen aus der Bibliothek – steht vor der KI-Antwort. */
+function fundHTML(m, offen = false) {
+  if (m.fund?.length) {
+    return `<details class="fund" ${offen ? "open" : ""}><summary>Fundstellen in der Bibliothek (${m.fund.length})</summary>${m.fund.map((h) => `<article class="treffer"><header><b>${esc(h.docName)}</b> · Seite ${h.page}</header><p>${esc(h.text)}</p></article>`).join("")}</details>`;
+  }
+  return m.keinFund ? `<p class="quellen">Keine passende Stelle in den Büchern gefunden.</p>` : "";
+}
+
 function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble du">${esc(m.label || m.content)}</div>`;
-  return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
-    ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
+  if (m.nurBuch) {
+    return `<div class="bubble ki">${m.keineBuecher ? `<p class="quellen">Es sind noch keine Bücher geladen oder mit der Kampagne verknüpft (Reiter „Dokumente“ bzw. „Nachschlagen“).</p>` : fundHTML(m, true)}
+      <div class="aktionen"><button class="mini" data-act="kifrage" data-i="${i}">Jetzt die KI dazu fragen</button></div></div>`;
+  }
+  return `<div class="bubble ki">${fundHTML(m)}<div class="md">${md(m.content)}</div>
+    ${!m.fund && m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
     <div class="aktionen"><button class="mini" data-act="mem" data-i="${i}" title="Die Antwort als Eintrag in die Welt der Kampagne speichern">In die Welt speichern</button><button class="mini" data-act="copy" data-i="${i}">⧉ Kopieren</button><details class="mehr"><summary class="mini">Mehr ▾</summary><div class="mehr-menue"><button class="mini" data-act="log" data-i="${i}">Ins Sitzungslog</button><button class="mini" data-act="kampf" data-i="${i}">Gegner in den Kampf</button><button class="mini" data-act="live" data-i="${i}" title="Liegt in der nächsten Sitzung im Live-Modus zum Vorlesen bereit">Als Vorlesetext in den Live-Modus</button><button class="mini" data-act="zeigen" data-i="${i}" title="Vorher prüfen, ob nichts Geheimes drinsteht">Den Spielern zeigen</button></div></details></div></div>`;
 }

@@ -278,3 +278,5 @@ Wunsch: musikalische Untermalung am Tisch, Effekte und Hintergrundmusik per Knop
 Der Bildschirm war verwirrend: Generatoren und Chat getrennt, zwei unklare Schalter, viele versteckte Aktionen. Jetzt ein Gespräch mit Kontextzeile („Die KI kennt …“), Schnell-Knöpfe über der Eingabe, beschriftete Schalter und zwei sichtbare Hauptaktionen pro Antwort. Das ist der Vorläufer des geplanten „KI fragen“-Fensters, das überall im Menü erreichbar sein soll (Paket 3).
 
 Nachtrag: Auf Wunsch getrennt in zwei Reiter – „Fragen & Suchen“ (aufeinander aufbauendes Gespräch) und „Generieren“ (einzelne Aufträge mit optionalem Wunsch, eigene Ergebnisliste). Nachrichten tragen eine Marke `mode`; ältere Einträge werden daraus abgeleitet.
+
+Nachtrag 2: Im Reiter „Fragen & Suchen“ sucht die App zuerst in der Bibliothek (kostenlos, Fundstellen sofort sichtbar) und gibt genau diese Stellen an die KI. Wählbar: erst Bibliothek dann KI (Standard), nur Bibliothek mit Knopf „Jetzt die KI dazu fragen“, oder nur KI. Ohne Treffer sagt die App das und die KI soll keine Regeln erfinden. Die Wahl wird in den Einstellungen der App gemerkt.
