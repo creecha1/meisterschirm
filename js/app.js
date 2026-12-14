@@ -1,7 +1,7 @@
 import { state, loadState, save, uid, replaceState, chunks, defaultState, kv, wipeAll } from "./store.js";
 import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } from "./ai.js";
 import * as Compat from "./compat.js";
-import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as speakText } from "./oracle.js";
+import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as speakText, bookParts, bookEstimate, fillFromBook, oracleForBook } from "./oracle.js";
 import * as Camp from "./campaigns.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
@@ -396,20 +396,72 @@ function tabUebersicht(el, main) {
 // ---------- Reiter: Abenteuer ----------
 function newAdventureDialog(main) {
   const first = Camp.adventures().length === 0;
+  const books = state.docs.filter((d) => d.chunks > 0).sort((x, y) => (y.kind === "abenteuer") - (x.kind === "abenteuer"));
+  const lesbar = (d) => !(d.scan?.pending?.length);
   const d = dialog(`
     <h3>Neues Abenteuer</h3>
-    <label>Titel <input id="d-name" placeholder="z. B. Der Rabenfluch"></label>
+    <label>Titel <input id="d-name" placeholder="z. B. Der Rabenfluch (leer lassen bei „Aus einem Buch“)"></label>
     <div class="k-wege">
       <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>Leer anlegen</b><small>Du planst und schreibst selbst – oder nutzt die Vorbereitung in 8 Schritten.</small></label>
       <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel</b><small>Stimmung, Idee, Bibel, Sitzungsplan und Vorlesetexte – für dieses Abenteuer.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="buch" ${books.some(lesbar) ? "" : "disabled"}><b>Aus einem Buch</b><small>${books.some(lesbar) ? "Ein geladenes Abenteuerbuch wird ausgewertet: Bibel, NSCs, Orte und Sitzungsplan. Die Kosten siehst du vorher." : "Dafür zuerst ein Buch laden (Kampagnen → Dokumente oder Bibliothek)."}</small></label>
+    </div>
+    <div id="d-buch" hidden>
+      <label>Buch <select id="d-doc">${books.map((x) => `<option value="${x.id}" ${lesbar(x) ? "" : "disabled"}>${esc(x.name)}${x.kind === "abenteuer" ? " (Abenteuer)" : ""}${lesbar(x) ? "" : " – Scan noch nicht gelesen"}</option>`).join("")}</select></label>
+      <label>Wie viele Sitzungen? <input id="d-n" type="number" min="1" max="15" value="4" style="width:5em"></label>
+      <p id="d-schaetz" class="klein"></p>
     </div>
     <label class="klein"><input type="checkbox" id="d-aufb" ${first ? "" : "checked"}> Baut auf den früheren Abenteuern auf (die KI kennt deren Rückblick)</label>`,
     () => {
-      const a = Camp.addAdventure({ titel: $("#d-name").value, aufbauend: $("#d-aufb").checked });
+      const weg = d.querySelector("[name=weg]:checked").value;
+      if (weg === "buch") return adventureFromBook(main, { docId: $("#d-doc", d).value, n: Number($("#d-n", d).value), titel: $("#d-name", d).value.trim(), aufbauend: $("#d-aufb", d).checked });
+      const a = Camp.addAdventure({ titel: $("#d-name", d).value, aufbauend: $("#d-aufb", d).checked });
       Camp.refreshMeta(); save();
-      if (d.querySelector("[name=weg]:checked").value === "orakel") { toast(`„${a.titel}“ angelegt – das Orakel legt los.`); go("orakel"); }
+      if (weg === "orakel") { toast(`„${a.titel}“ angelegt – das Orakel legt los.`); go("orakel"); }
       else { toast(`„${a.titel}“ angelegt.`); viewStart(main); }
     }, "Anlegen");
+  // Kostenschätzung für das gewählte Buch
+  const schaetzen = async () => {
+    const box = $("#d-buch", d); box.hidden = d.querySelector("[name=weg]:checked").value !== "buch";
+    if (box.hidden) return;
+    const id = $("#d-doc", d).value, n = Math.max(1, Math.min(15, Number($("#d-n", d).value) || 4));
+    const doc = state.docs.find((x) => x.id === id), parts = await bookParts(id), est = bookEstimate(parts, n);
+    if ($("#d-doc", d)?.value !== id || !$("#d-schaetz", d)) return;
+    $("#d-schaetz", d).innerHTML = `${doc.pages || "?"} Seiten, ${est.parts} Abschnitte, ${est.requests} KI-Anfragen. ${est.usd ? `<b>Geschätzte Kosten: ${Costs.usd(est.usd[0])} bis ${Costs.usd(est.usd[1])}</b> (Lesemodell für die Abschnitte, dein Modell für Bibel und Plan).` : "Beim kostenlosen Anbieter zählen Tageslimits; das kann dauern."}`;
+  };
+  d.addEventListener("change", (e) => { if (e.target.name === "weg" || e.target.id === "d-doc" || e.target.id === "d-n") schaetzen(); });
+  const erstes = books.find(lesbar); if (erstes) { $("#d-doc", d).value = erstes.id; $("#d-n", d).value = Math.max(1, Math.min(8, Math.round((erstes.pages || 40) / 12))); }
+}
+
+/** Ein Buch auswerten und als Abenteuer anlegen – mit Fortschritt und Abbruch. Bei Abbruch oder Fehler bleibt nichts zurück. */
+async function adventureFromBook(main, { docId, n, titel, aufbauend }) {
+  const doc = state.docs.find((x) => x.id === docId);
+  if (!doc) return toast("Das Buch gibt es nicht mehr.", "warn");
+  if (needKey()) return;
+  const parts = await bookParts(docId), est = bookEstimate(parts, n);
+  if (!confirm(`„${doc.name}“ auswerten?\n\n${est.parts} Abschnitte, ${est.requests} KI-Anfragen${est.usd ? `, geschätzt ${Costs.usd(est.usd[0])} bis ${Costs.usd(est.usd[1])}` : ""}.\nDas Ergebnis wird als neues Abenteuer mit ${n} Sitzung${n === 1 ? "" : "en"} angelegt. Du kannst jederzeit abbrechen; dann bleibt nichts zurück (bereits gelaufene Anfragen werden trotzdem berechnet).`)) return;
+  // Ein leeres einziges Abenteuer wird genutzt, sonst ein neues angelegt
+  const advs = Camp.adventures(), alt = advs.length === 1 && !advs[0].oracle && !Camp.nrsOf(advs[0].id).length && !(advs[0].rueckblick || "").trim() ? advs[0] : null;
+  const a = alt || Camp.addAdventure({ titel: titel || doc.name, aufbauend });
+  const o = oracleForBook(docId, n); a.oracle = o;
+  const dlg = document.createElement("dialog");
+  dlg.innerHTML = `<form method="dialog"><h3>„${esc(doc.name)}“ wird ausgewertet</h3><p class="klein" id="bk-status">Startet …</p><div class="zeile rechts"><button value="abbrechen" class="zweit" id="bk-abbruch">Abbrechen</button></div></form>`;
+  document.body.appendChild(dlg); dlg.showModal();
+  const ctrl = new AbortController(), stop = (e) => { e?.preventDefault(); ctrl.abort(); $("#bk-status", dlg).textContent = "Bricht ab …"; };
+  $("#bk-abbruch", dlg).onclick = stop; dlg.addEventListener("cancel", stop);
+  try {
+    const r = await fillFromBook(o, docId, { signal: ctrl.signal, onProgress: (t) => { const el = $("#bk-status", dlg); if (el) el.textContent = t; } });
+    a.titel = titel || o.bible.titel; if (!alt) a.aufbauend = !!aufbauend;
+    Camp.setActive(a.id); Camp.refreshMeta(); save(); dlg.remove();
+    toast(`„${a.titel}“ ist fertig: ${o.sessions.length} Sitzungen geplant${r.ausgelassen ? `, ${r.ausgelassen} Abschnitt(e) ließen sich nicht lesen` : ""}. NSCs und Orte stehen in der Welt.`);
+    go("orakel");
+  } catch (e) {
+    dlg.remove();
+    if (alt) a.oracle = null; else Camp.removeAdventure(a.id);
+    Camp.refreshMeta(); save();
+    toast(ctrl.signal.aborted ? "Abgebrochen – es wurde nichts angelegt." : errMsg(e), ctrl.signal.aborted ? "info" : "fehler");
+    viewStart(main);
+  }
 }
 
 /** Rückblick eines Abenteuers von der KI schreiben lassen – aus Zusammenfassungen und Notizen seiner Sitzungen. */
