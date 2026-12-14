@@ -877,6 +877,7 @@ const chatMode = (i) => {
 
 function viewAssistent(main) {
   const gen = (k) => GENERATORS.find((g) => g.k === k);
+  const seit = Date.now(); // beim Öffnen der Seite ist alles leer – gezeigt wird nur, was in diesem Besuch gesucht wurde
   main.innerHTML = `
     <section class="karte ki-seite">
       <header class="ki-kopf">
@@ -901,14 +902,10 @@ function viewAssistent(main) {
   let verlauf;
 
   const renderAll = () => {
-    const idx = state.chat.map((_, i) => i).filter((i) => chatMode(i) === kiTab);
+    const idx = state.chat.map((_, i) => i).filter((i) => chatMode(i) === kiTab && (state.chat[i].ts || 0) >= seit);
     verlauf.innerHTML = idx.length
       ? idx.map((i) => bubble(state.chat[i], i)).join("")
-      : kiTab === "fragen"
-        ? `<div class="leer ki-leer"><p><b>Was willst du wissen?</b> Frag nach Regeln, lass dir die Lage deuten oder suche etwas aus euren Büchern und eurer Kampagne.</p>
-           <p class="klein">Zum Ausprobieren antippen:</p>
-           <div class="ki-beispiele">${BEISPIELE.map((t) => `<button class="zweit bsp">${esc(t)}</button>`).join("")}</div></div>`
-        : `<div class="leer ki-leer"><p class="klein">Hier erscheinen die erzeugten Ergebnisse. Mit „In die Welt speichern“ landen sie in der Kampagne.</p></div>`;
+      : "";
     verlauf.scrollTop = verlauf.scrollHeight;
     $$(".v-platz", verlauf).forEach((el) => {
       const m = state.chat[Number(el.dataset.i)];
@@ -921,8 +918,9 @@ function viewAssistent(main) {
   const send = async (text, { mode = "fragen", label = "", genType, wegWahl = "ki", fund = null, ohneFrage = false } = {}) => {
     if (!text.trim()) return;
     if (wegWahl !== "buch" && needKey()) return;
-    if (!ohneFrage) state.chat.push({ role: "user", content: text, mode, ...(label ? { label } : {}) });
-    const same0 = state.chat.filter((_, i) => chatMode(i) === mode);
+    if (!ohneFrage) state.chat.push({ role: "user", content: text, mode, ts: Date.now(), ...(label ? { label } : {}) });
+    const sichtbar = (_, i) => chatMode(i) === mode && (state.chat[i].ts || 0) >= seit;
+    const same0 = state.chat.filter(sichtbar);
     const hatBuecher = scopeDocs().length > 0;
     let hits = fund;
     if (!hits && wegWahl !== "ki" && hatBuecher) {
@@ -932,7 +930,7 @@ function viewAssistent(main) {
     }
     const keinFund = !!hatBuecher && wegWahl !== "ki" && !(hits && hits.length);
     if (wegWahl === "buch") {
-      state.chat.push({ role: "assistant", content: "", mode, nurBuch: true, fund: hits || [], keinFund: keinFund || !hatBuecher, ...(hatBuecher ? {} : { keineBuecher: true }) });
+      state.chat.push({ role: "assistant", content: "", mode, ts: Date.now(), nurBuch: true, fund: hits || [], keinFund: keinFund || !hatBuecher, ...(hatBuecher ? {} : { keineBuecher: true }) });
       save(); renderAll(); return;
     }
     renderAll();
@@ -941,14 +939,14 @@ function viewAssistent(main) {
     box.innerHTML = fundHTML({ fund: hits || [], keinFund }) + '<div class="md"></div>';
     verlauf.appendChild(box);
     verlauf.scrollTop = verlauf.scrollHeight;
-    const same = state.chat.filter((_, i) => chatMode(i) === mode && !state.chat[i].nurBuch);
+    const same = state.chat.filter((m, i) => sichtbar(m, i) && !m.nurBuch);
     const { system } = await buildSystem({ query: text, useLib: wegWahl !== "ki", useMem: $("#a-mem").checked, extra: PROPOSE, hits: wegWahl === "ki" ? [] : hits, keinFund });
     try {
       // Fragen bauen aufeinander auf; Generatoren sind einzelne Aufträge ohne den bisherigen Verlauf
       const msgs = (mode === "fragen" ? same.slice(-16) : same.slice(-1)).map((m) => ({ role: m.role, content: m.content }));
       const raw = await streamInto(box.querySelector(".md"), { system, messages: msgs });
       const { clean, items } = Camp.parseProposals(raw);
-      state.chat.push({ role: "assistant", content: clean, mode, fund: hits || [], keinFund, genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
+      state.chat.push({ role: "assistant", content: clean, mode, ts: Date.now(), fund: hits || [], keinFund, genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
       save();
       renderAll();
     } catch {
@@ -3060,6 +3058,9 @@ $("#design").onchange = (e) => { state.settings.design = e.target.value; save();
 renderNav();
 window.addEventListener("hashchange", route);
 $("#menue").onclick = () => document.body.classList.toggle("nav-offen");
+// Menü am Handy schließt, wenn man daneben tippt (oder Esc drückt)
+document.addEventListener("click", (e) => { if (document.body.classList.contains("nav-offen") && !e.composedPath().some((n) => n.id === "nav" || n.id === "menue")) document.body.classList.remove("nav-offen"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.body.classList.remove("nav-offen"); });
 route();
 announceUpdate();
 Share.onXCard(() => toast("X-Card: Jemand am Tisch möchte die aktuelle Szene nicht weiterspielen. Bitte überspringen oder ändern – ohne nachzufragen, wer.", "warn", 12000));
