@@ -969,3 +969,11 @@ dialog progress { width: 100%; height: 14px; accent-color: var(--gold); }
   .ki-seite .bubble { max-width: 100%; padding: 10px 12px; }
   .ki-seite .eingabe textarea { min-height: 44px; }
 }
+.ki-reiter { margin: 4px 0 8px; }
+.ki-inhalt { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ki-gen { padding: 4px 0 8px; }
+.ki-gruppe h3 { margin: 6px 0 4px; font-size: .9rem; }
+.ki-gruppe .knoepfe { margin-bottom: 6px; }
+.ki-gruppe .gen { width: auto; flex: 0 0 auto; padding: 8px 16px; }
+.ki-wunsch { display: block; margin-top: 8px; font-size: .85rem; }
+.ki-wunsch input { width: 100%; margin-top: 3px; }

@@ -867,86 +867,129 @@ const kiKontext = () => {
   return `Die KI kennt: ${Camp.adventures().length > 1 ? `Abenteuer „${adv.titel}“, ` : ""}${welt} Welt-Einträge, Sitzungslog und Zusammenfassungen${docs ? `, ${docs} Buch${docs === 1 ? "" : "bücher"}` : ", noch keine Bücher"}.`;
 };
 
+let kiTab = "fragen";
+/** Zu welchem Reiter gehört eine Nachricht? Ältere Einträge ohne Marke: Generator-Antworten samt ihrer Frage → „gen“. */
+const chatMode = (i) => {
+  const m = state.chat[i];
+  if (m.mode) return m.mode;
+  const n = m.role === "user" ? state.chat[i + 1] : m;
+  return n?.role === "assistant" && n.genType ? "gen" : "fragen";
+};
+
 function viewAssistent(main) {
   const gen = (k) => GENERATORS.find((g) => g.k === k);
   main.innerHTML = `
     <section class="karte ki-seite">
       <header class="ki-kopf">
         <div><h2>KI fragen</h2><p class="klein" id="a-kontext">${esc(kiKontext())}</p></div>
-        <button class="zweit" id="a-leer" title="Löscht nur das Gespräch hier, nichts in der Kampagne">Neues Gespräch</button>
+        <button class="zweit" id="a-leer"></button>
       </header>
-      <div id="a-verlauf" class="verlauf"></div>
-      <div class="ki-schnell" role="group" aria-label="Schnell erzeugen">
-        <span class="klein">Schnell erzeugen:</span>
-        ${GEN_GRUPPEN.map(([t, ks]) => ks.map((k) => `<button class="gen" data-k="${k}" title="${esc(t)}">${gen(k).label}</button>`).join("")).join("")}
-      </div>
-      <div class="eingabe">
-        <textarea id="a-text" rows="2" placeholder="Frag etwas oder beschreibe die Lage …" title="Strg+Enter sendet"></textarea>
-        <button id="a-senden">Senden</button>
-      </div>
+      <nav class="k-reiter ki-reiter" aria-label="KI-Bereiche">
+        <button data-ki="fragen">Fragen &amp; Suchen</button>
+        <button data-ki="gen">Generieren</button>
+      </nav>
+      <div id="ki-inhalt" class="ki-inhalt"></div>
       <div class="ki-wissen klein"><span>Die KI schaut in:</span>
         <label><input type="checkbox" id="a-lib" checked> Regelbücher &amp; Dokumente</label>
         <label><input type="checkbox" id="a-mem" checked> Kampagnenwissen</label>
       </div>
     </section>`;
-  const verlauf = $("#a-verlauf");
+  const inhalt = $("#ki-inhalt");
+  let verlauf;
+
   const renderAll = () => {
-    verlauf.innerHTML = state.chat.length
-      ? state.chat.map((m, i) => bubble(m, i)).join("")
-      : `<div class="leer ki-leer"><p><b>Was brauchst du gerade?</b> Frag nach Regeln, lass dir Ideen für die Lage geben oder erzeuge mit den Knöpfen unten schnell einen NSC, Ort oder Gegner.</p>
-         <p class="klein">Zum Ausprobieren antippen:</p>
-         <div class="ki-beispiele">${BEISPIELE.map((t) => `<button class="zweit bsp">${esc(t)}</button>`).join("")}</div></div>`;
+    const idx = state.chat.map((_, i) => i).filter((i) => chatMode(i) === kiTab);
+    verlauf.innerHTML = idx.length
+      ? idx.map((i) => bubble(state.chat[i], i)).join("")
+      : kiTab === "fragen"
+        ? `<div class="leer ki-leer"><p><b>Was willst du wissen?</b> Frag nach Regeln, lass dir die Lage deuten oder suche etwas aus euren Büchern und eurer Kampagne.</p>
+           <p class="klein">Zum Ausprobieren antippen:</p>
+           <div class="ki-beispiele">${BEISPIELE.map((t) => `<button class="zweit bsp">${esc(t)}</button>`).join("")}</div></div>`
+        : `<div class="leer ki-leer"><p class="klein">Hier erscheinen die erzeugten Ergebnisse. Mit „In die Welt speichern“ landen sie in der Kampagne.</p></div>`;
     verlauf.scrollTop = verlauf.scrollHeight;
     $$(".v-platz", verlauf).forEach((el) => {
       const m = state.chat[Number(el.dataset.i)];
       showProposals(el, m.proposals, { st: m.pstate === "offen" ? null : m.pstate, store: (v) => (m.pstate = v) });
     });
   };
-  renderAll();
-  verlauf.addEventListener("click", (e) => { const b = e.target.closest(".bsp"); if (b) { $("#a-text").value = b.textContent; $("#a-text").focus(); } });
 
-  const send = async (text, genType) => {
+  const send = async (text, { mode = "fragen", label = "", genType } = {}) => {
     if (needKey() || !text.trim()) return;
-    state.chat.push({ role: "user", content: text });
+    state.chat.push({ role: "user", content: text, mode, ...(label ? { label } : {}) });
     renderAll();
     const box = document.createElement("div");
     box.className = "bubble ki";
     box.innerHTML = '<div class="md"></div>';
     verlauf.appendChild(box);
     verlauf.scrollTop = verlauf.scrollHeight;
-    const { system, hits } = await buildSystem({ query: text + " " + state.chat.slice(-3, -1).map((m) => m.content).join(" "), useLib: $("#a-lib").checked, useMem: $("#a-mem").checked, extra: PROPOSE });
+    const same = state.chat.filter((_, i) => chatMode(i) === mode);
+    const { system, hits } = await buildSystem({ query: text + " " + (mode === "fragen" ? same.slice(-3, -1).map((m) => m.content).join(" ") : ""), useLib: $("#a-lib").checked, useMem: $("#a-mem").checked, extra: PROPOSE });
     try {
-      const msgs = state.chat.slice(-16).map((m) => ({ role: m.role, content: m.content }));
+      // Fragen bauen aufeinander auf; Generatoren sind einzelne Aufträge ohne den bisherigen Verlauf
+      const msgs = (mode === "fragen" ? same.slice(-16) : same.slice(-1)).map((m) => ({ role: m.role, content: m.content }));
       const raw = await streamInto(box.querySelector(".md"), { system, messages: msgs });
       const { clean, items } = Camp.parseProposals(raw);
-      state.chat.push({ role: "assistant", content: clean, sources: hits.map((h) => `${h.docName} S. ${h.page}`), genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
+      state.chat.push({ role: "assistant", content: clean, mode, sources: hits.map((h) => `${h.docName} S. ${h.page}`), genType, ...(items.length ? { proposals: items, pstate: "offen" } : {}) });
       save();
       renderAll();
     } catch {
       state.chat.pop();
+      renderAll();
     }
   };
-  $("#a-senden").onclick = () => { const t = $("#a-text").value; $("#a-text").value = ""; send(t); };
-  $("#a-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#a-senden").click(); });
-  $$(".gen", main).forEach((b) => (b.onclick = () => { const g = GENERATORS.find((x) => x.k === b.dataset.k); send(g.prompt, g.type); }));
-  $("#a-leer").onclick = () => { if (confirm("Chatverlauf leeren?")) { state.chat = []; save(); renderAll(); } };
-  verlauf.addEventListener("click", (ev) => {
-    const b = ev.target.closest("button[data-act]"); if (!b) return;
-    const m = state.chat[Number(b.dataset.i)];
-    if (b.dataset.act === "mem") {
-      const name = (m.content.match(/\*\*([^*]{2,60})\*\*/) || m.content.match(/^#+\s*(.+)$/m) || [, "Notiz"])[1];
-      editEntity({ id: uid(), type: m.genType || "notiz", name, text: m.content }, null, true);
+
+  const showTab = () => {
+    $$(".ki-reiter button", main).forEach((b) => b.classList.toggle("an", b.dataset.ki === kiTab));
+    $("#a-leer").textContent = kiTab === "fragen" ? "Neues Gespräch" : "Ergebnisse leeren";
+    $("#a-leer").title = "Löscht nur diese Liste hier, nichts in der Kampagne";
+    if (kiTab === "fragen") {
+      inhalt.innerHTML = `<div id="a-verlauf" class="verlauf"></div>
+        <div class="eingabe">
+          <textarea id="a-text" rows="2" placeholder="Frag etwas oder beschreibe die Lage …" title="Strg+Enter sendet"></textarea>
+          <button id="a-senden">Senden</button>
+        </div>`;
+      verlauf = $("#a-verlauf");
+      renderAll();
+      $("#a-senden").onclick = () => { const t = $("#a-text").value; $("#a-text").value = ""; send(t); };
+      $("#a-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#a-senden").click(); });
+      verlauf.addEventListener("click", (e) => { const b = e.target.closest(".bsp"); if (b) { $("#a-text").value = b.textContent; $("#a-text").focus(); } });
+    } else {
+      inhalt.innerHTML = `<div class="ki-gen">
+          ${GEN_GRUPPEN.map(([t, ks]) => `<div class="ki-gruppe"><h3>${esc(t)}</h3><div class="knoepfe">${ks.map((k) => `<button class="gen" data-k="${k}">${gen(k).label}</button>`).join("")}</div></div>`).join("")}
+          <label class="ki-wunsch">Besonderer Wunsch (optional)<input id="a-wunsch" placeholder="z. B. „in einem Hafendorf“, „für Stufe 3“, „düster“"></label>
+        </div>
+        <div id="a-verlauf" class="verlauf"></div>`;
+      verlauf = $("#a-verlauf");
+      renderAll();
+      $$(".gen", inhalt).forEach((b) => (b.onclick = () => {
+        const g = gen(b.dataset.k), w = $("#a-wunsch").value.trim();
+        send(g.prompt + (w ? `\nBesonderer Wunsch: ${w}` : ""), { mode: "gen", label: g.label + (w ? ` – ${w}` : ""), genType: g.type });
+      }));
     }
-    if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
-    if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
-    if (b.dataset.act === "kampf") chatToCombat(m.content, b);
-    if (b.dataset.act === "live") { const nr = addLiveText(m.content); toast(`Liegt in Sitzung ${nr} im Live-Modus bereit.`); }
-    if (b.dataset.act === "zeigen") shareScene({ kind: "text", text: m.content }, "Text");
-  });
+    verlauf.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-act]"); if (!b) return;
+      const m = state.chat[Number(b.dataset.i)];
+      if (b.dataset.act === "mem") {
+        const name = (m.content.match(/\*\*([^*]{2,60})\*\*/) || m.content.match(/^#+\s*(.+)$/m) || [, "Notiz"])[1];
+        editEntity({ id: uid(), type: m.genType || "notiz", name, text: m.content }, null, true);
+      }
+      if (b.dataset.act === "log") { state.log.push({ id: uid(), session: currentSession(), text: m.content.slice(0, 2000), ts: Date.now() }); save(); toast("Ins Sitzungslog übernommen."); }
+      if (b.dataset.act === "copy") { navigator.clipboard.writeText(m.content); toast("Kopiert."); }
+      if (b.dataset.act === "kampf") chatToCombat(m.content, b);
+      if (b.dataset.act === "live") { const nr = addLiveText(m.content); toast(`Liegt in Sitzung ${nr} im Live-Modus bereit.`); }
+      if (b.dataset.act === "zeigen") shareScene({ kind: "text", text: m.content }, "Text");
+    });
+  };
+  $$(".ki-reiter button", main).forEach((b) => (b.onclick = () => { kiTab = b.dataset.ki; showTab(); }));
+  $("#a-leer").onclick = () => {
+    if (!confirm(kiTab === "fragen" ? "Gespräch leeren?" : "Ergebnisse leeren?")) return;
+    state.chat = state.chat.filter((_, i) => chatMode(i) !== kiTab); save(); renderAll();
+  };
+  showTab();
 }
 
 function bubble(m, i) {
-  if (m.role === "user") return `<div class="bubble du">${esc(m.content)}</div>`;
+  if (m.role === "user") return `<div class="bubble du">${esc(m.label || m.content)}</div>`;
   return `<div class="bubble ki"><div class="md">${md(m.content)}</div>
     ${m.sources?.length ? `<div class="quellen">Durchsucht: ${esc([...new Set(m.sources)].slice(0, 6).join(" · "))}</div>` : ""}
     ${m.proposals?.length ? `<div class="v-platz" data-i="${i}"></div>` : ""}
