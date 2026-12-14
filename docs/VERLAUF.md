@@ -199,6 +199,20 @@ Seit Dezember 2026 hat sie dieses eigene Repository.
     wird mit `saveNow()` sofort gesichert (mit dem entprellten `save()` gingen Stand und Scan-Original beim schnellen
     Neuladen auseinander). Probe zeigt die gemessenen Kosten und rechnet den Rest hoch.
     Bekannt: veraltete Tests `home.test.js` (Namensabfrage) und `orakel.js` (🔮-Präfix).
+35. **Abenteuer in Kampagnen (1.11, Paket 2).** `campaign.adventures[] = {id, titel, start, oracle, aufbauend, rueckblick,
+    docIds, status}` und `campaign.advActive`; jede Kampagne hat immer mindestens eins. Das Orakel liegt im Abenteuer;
+    `state.oracle` gibt es nicht mehr (nur Zugriffsfunktionen `Camp.oracle()/setOracle()/oracleOfNr()/allOracles()`).
+    Migration `Camp.migrate(rec)`: idempotent, läuft beim Start (aktive Kampagne), in `load()` (Wechsel, Import,
+    inaktive Kampagnen) und liest im alten Format; `metaOf()` versteht beide Formate. Sitzungsnummern bleiben über die
+    Kampagne eindeutig (`Camp.nextNr()`), die Zugehörigkeit ist ausdrücklich (Plan des Abenteuers oder
+    `extraSessions[].adv`), sonst nach `start`. Ein Plan reserviert Nummern: bei Neuplanung dieselben wieder, neue ab
+    `nextNr()` (keine Kollision mit anderen Abenteuern, Logs bleiben dran). Prompts rechnen lokal („Sitzung 2 von 6“).
+    „Baut auf“: `Camp.priorContext()` (Rückblicke früherer Abenteuer) in Orakel- und Assistenten-Prompts; eigenständige
+    Abenteuer sehen nur eigene Zusammenfassungen und Logs. Suchbereich der KI = Kampagnenbücher + Bücher des aktuellen
+    Abenteuers (`Camp.currentAdv()`). Welt-Einträge tragen `adv` (Herkunft, Filter). Reiter „Abenteuer“, Sitzungen nach
+    Abenteuern gruppiert, Live-Auswahl mit `<optgroup>`. Tests: `kamp2.js` (Altformat aktiv + inaktiv, Export/Sicherung
+    auch mit alten Dateien), `abenteuer.test.js` (41 Prüfungen). Noch offen: Menü (Paket 3), Splitscreen mit
+    Stöber-Reitern (4), Dokument analysieren (5).
 
 ## Offene Hindernisse
 

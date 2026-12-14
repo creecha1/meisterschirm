@@ -20,17 +20,126 @@ function load(rec) {
     const v = rec?.[k];
     state[k] = v === undefined ? def[k] : def[k] && typeof def[k] === "object" && !Array.isArray(def[k]) && v && typeof v === "object" ? deepMerge(def[k], clone(v)) : clone(v);
   }
+  migrate(state);
+}
+
+// ---------- Abenteuer ----------
+// Eine Kampagne besteht aus mindestens einem Abenteuer. Jedes hat sein eigenes Orakel (Plan und Ausarbeitung) und
+// eigene Dokumente. Sitzungsnummern sind über die ganze Kampagne eindeutig; jede Sitzung gehört zu genau einem Abenteuer.
+export function newAdventure({ titel = "Abenteuer 1", oracle = null, start = 1, aufbauend = false } = {}) {
+  return { id: uid(), titel, start, oracle, aufbauend, rueckblick: "", docIds: [], status: "aktiv", created: Date.now() };
+}
+
+/** Altes Format (ein Orakel pro Kampagne, oben im Datensatz) → ein Abenteuer. Idempotent. rec: state oder gespeicherte Kampagne. */
+export function migrate(rec = state) {
+  const c = rec.campaign;
+  if (c.adventures?.length) return false;
+  const o = rec.oracle || null;
+  const adv = newAdventure({ titel: o?.bible?.titel || "Abenteuer 1", oracle: o });
+  c.adventures = [adv]; c.advActive = adv.id; rec.oracle = null;
+  return true;
+}
+/** Nur lesend: die Abenteuer eines Datensatzes, auch im alten Format (für die Kampagnenliste inaktiver Kampagnen). */
+const advListOf = (d) => (d.campaign?.adventures?.length ? d.campaign.adventures : [{ oracle: d.oracle || null }]);
+
+export const adventures = () => { if (!state.campaign.adventures?.length) migrate(state); return state.campaign.adventures; };
+export const advById = (id) => adventures().find((a) => a.id === id) || null;
+/** Das Abenteuer, an dem gerade gearbeitet wird (Orakel, Dokumente, neue Sitzungen). */
+export function activeAdv() {
+  const list = adventures();
+  let a = list.find((x) => x.id === state.campaign.advActive);
+  if (!a) { a = list[0]; state.campaign.advActive = a.id; }
+  return a;
+}
+export function setActive(id) { if (advById(id)) { state.campaign.advActive = id; save(); } }
+/** Orakel des aktiven Abenteuers (oder null). */
+export const oracle = () => activeAdv().oracle;
+export function setOracle(o) { activeAdv().oracle = o; save(); return o; }
+/** Alle Orakel der Kampagne. */
+export const allOracles = () => adventures().map((a) => a.oracle).filter(Boolean);
+
+/** Kleinste unbenutzte Sitzungsnummer über die ganze Kampagne. */
+export function nextNr() {
+  const c = state.campaign;
+  const all = [0, c.current || 0, c.liveNr || 0, ...(c.played || []), ...(c.extraSessions || []).map((s) => s.nr), ...state.log.map((l) => l.session), ...state.summaries.map((s) => s.session),
+    ...Object.keys(c.prep8 || {}).map(Number), ...Object.keys(c.liveTexts || {}).map(Number)];
+  for (const a of adventures()) for (const s of a.oracle?.sessions || []) all.push(s.nr);
+  return Math.max(...all.filter(Number.isFinite)) + 1;
+}
+
+/** Zu welchem Abenteuer gehört eine Sitzung? Erst ausdrücklich (Plan, angelegte Sitzung), sonst nach dem Startbereich. */
+export function advOf(nr) {
+  const list = adventures();
+  const byPlan = list.find((a) => a.oracle?.sessions?.some((s) => s.nr === nr));
+  if (byPlan) return byPlan;
+  const x = (state.campaign.extraSessions || []).find((s) => s.nr === nr);
+  const byExtra = x?.adv && list.find((a) => a.id === x.adv);
+  if (byExtra) return byExtra;
+  return list.filter((a) => (a.start || 1) <= nr).sort((a, b) => (b.start || 1) - (a.start || 1))[0] || list[0];
+}
+/** Orakel des Abenteuers, zu dem die Sitzung gehört. */
+export const oracleOfNr = (nr) => advOf(nr)?.oracle || null;
+/** Das Abenteuer der laufenden Sitzung, sonst das aktive (Orakel, Dokumente, KI-Suchbereich). */
+export function currentAdv() {
+  const c = state.campaign;
+  return (c.current && advOf(c.current)) || activeAdv();
+}
+export const advOfOracle = (o) => adventures().find((a) => a.oracle === o) || null;
+/** Sitzungsnummern eines Abenteuers. */
+export const nrsOf = (advId) => sessions().filter((s) => s.adv === advId).map((s) => s.nr);
+
+export function addAdventure({ titel = "", aufbauend = true } = {}) {
+  const list = adventures();
+  const start = Math.max(nextNr(), Math.max(...list.map((a) => a.start || 1)) + 1);
+  const a = newAdventure({ titel: titel.trim() || `Abenteuer ${list.length + 1}`, start, aufbauend });
+  list.push(a);
+  state.campaign.advActive = a.id;
+  save();
+  return a;
+}
+/** Löscht Plan, Ausarbeitung und Dokumentzuordnung. Logs, Zusammenfassungen und Welt bleiben. Das letzte Abenteuer lässt sich nicht löschen. */
+export function removeAdventure(id) {
+  const list = adventures();
+  if (list.length < 2) return false;
+  const i = list.findIndex((a) => a.id === id);
+  if (i < 0) return false;
+  list.splice(i, 1);
+  for (const x of state.campaign.extraSessions || []) if (x.adv === id) x.adv = "";
+  for (const e of state.campaign.entities) if (e.adv === id) e.adv = "";
+  if (state.campaign.advActive === id) state.campaign.advActive = list[0].id;
+  save();
+  return true;
+}
+/** Vorgeschichte für die KI: Rückblicke früherer Abenteuer – nur wenn dieses Abenteuer auf sie aufbaut. */
+export function priorContext(advId, limit = 2600) {
+  const list = adventures(), i = list.findIndex((a) => a.id === advId);
+  if (i <= 0 || !list[i].aufbauend) return "";
+  let out = "VORGESCHICHTE (frühere Abenteuer dieser Kampagne – baue darauf auf und widersprich dem nicht):\n";
+  for (const a of list.slice(0, i)) {
+    const nrs = nrsOf(a.id);
+    const rb = (a.rueckblick || "").trim() || state.summaries.filter((s) => nrs.includes(s.session)).map((s) => s.text).join(" ").slice(0, 900);
+    out += `- ${a.titel}${rb ? `: ${rb.replace(/\n+/g, " ")}` : " (noch ohne Rückblick)"}\n`;
+  }
+  return out.slice(0, limit);
+}
+
+/** Neue Sitzung im Abenteuer anlegen (ohne Plan). Gibt die Nummer zurück. */
+export function addSession(advId, { titel = "", ziel = "" } = {}) {
+  const nr = nextNr();
+  (state.campaign.extraSessions ||= []).push({ nr, titel, ziel, adv: advId || activeAdv().id });
+  save();
+  return nr;
 }
 
 /** Kurzinfo für die Kampagnenliste. */
 function metaOf(d) {
   const c = d.campaign || {};
-  const planned = d.oracle?.sessions?.length || 0;
+  const planned = advListOf(d).reduce((n, a) => n + (a.oracle?.sessions?.length || 0), 0);
   const logged = (d.log || []).reduce((m, l) => Math.max(m, l.session || 0), 0);
   return {
     id: c.id, name: c.name || "Ohne Namen", tone: c.tone || "", created: c.created || 0, lastPlayed: c.lastPlayed || 0,
     played: (c.played || []).length, total: Math.max(planned, logged, (c.played || []).length),
-    oracle: !!d.oracle?.bible,
+    oracle: advListOf(d).some((a) => a.oracle?.bible),
   };
 }
 
@@ -49,6 +158,7 @@ export function ensureCampaigns() {
   if (!c.id) { c.id = uid(); changed = true; }
   if (!c.created) { c.created = Date.now(); changed = true; }
   if (!state.campaigns.some((x) => x.id === c.id)) changed = true;
+  if (migrate(state)) changed = true;
   refreshMeta();
   if (changed) save();
 }
@@ -132,33 +242,67 @@ export async function clearAll() {
 }
 
 // ---------- Sitzungen ----------
-/** Alle bekannten Sitzungen der aktiven Kampagne: aus dem Orakel-Plan, dem Log, den Zusammenfassungen und von Hand angelegt. */
+/** Alle bekannten Sitzungen der aktiven Kampagne, nach Abenteuer und Nummer: aus den Plänen, dem Log, den Zusammenfassungen und von Hand angelegt. */
 export function sessions() {
-  const c = state.campaign, plan = state.oracle?.sessions || [];
-  const nrs = new Set([...plan.map((s) => s.nr), ...state.log.map((l) => l.session), ...state.summaries.map((s) => s.session), ...(c.extraSessions || []).map((s) => s.nr), ...(c.played || [])]);
+  const c = state.campaign, advs = adventures();
+  const nrs = new Set([...state.log.map((l) => l.session), ...state.summaries.map((s) => s.session), ...(c.extraSessions || []).map((s) => s.nr), ...(c.played || [])]);
+  for (const a of advs) for (const p of a.oracle?.sessions || []) nrs.add(p.nr);
   if (c.current) nrs.add(c.current);
-  return [...nrs].filter((n) => n > 0).sort((a, b) => a - b).map((nr) => {
-    const p = plan.find((s) => s.nr === nr), x = (c.extraSessions || []).find((s) => s.nr === nr);
+  const rows = [...nrs].filter((n) => n > 0).map((nr) => {
+    const a = advOf(nr);
+    const p = a.oracle?.sessions?.find((s) => s.nr === nr), x = (c.extraSessions || []).find((s) => s.nr === nr);
     return {
-      nr, titel: p?.titel || x?.titel || "", ziel: p?.ziel || x?.ziel || "", plan: p || null, prep: state.oracle?.prep?.[nr] || null,
+      nr, adv: a.id, advTitel: a.titel, titel: p?.titel || x?.titel || "", ziel: p?.ziel || x?.ziel || "", plan: p || null, prep: a.oracle?.prep?.[nr] || null,
       log: state.log.filter((l) => l.session === nr), summary: state.summaries.find((s) => s.session === nr)?.text || "",
       status: c.current === nr ? "laeuft" : (c.played || []).includes(nr) ? "gespielt" : "geplant",
     };
   });
+  const order = (id) => advs.findIndex((a) => a.id === id);
+  return rows.sort((x, y) => order(x.adv) - order(y.adv) || x.nr - y.nr);
 }
 
 /** Die Sitzung, mit der es weitergeht: die laufende, sonst die erste nicht gespielte, sonst eine neue. */
 export function nextSession() {
   const c = state.campaign;
   if (c.current) return c.current;
-  const open = sessions().find((s) => s.status === "geplant");
-  if (open) return open.nr;
-  const all = sessions();
-  return all.length ? all.at(-1).nr + 1 : 1;
+  const all = sessions(), act = activeAdv();
+  // Eine offene Sitzung im aktiven Abenteuer; ist dieses abgeschlossen, die erste offene eines noch laufenden; sonst eine neue Nummer
+  const mine = act.status !== "fertig" && all.find((s) => s.status === "geplant" && s.adv === act.id);
+  if (mine) return mine.nr;
+  if (act.status === "fertig") {
+    const advs = adventures();
+    const other = all.find((s) => s.status === "geplant" && advs.find((a) => a.id === s.adv)?.status !== "fertig");
+    if (other) return other.nr;
+  }
+  return nextNr();
+}
+
+/**
+ * „Was bisher geschah“ vor einer Sitzung: die letzte Zusammenfassung im selben Abenteuer; gibt es keine und baut das Abenteuer
+ * auf frühere auf, der Rückblick des vorigen Abenteuers. Sonst null. Eine noch nicht angelegte Sitzung zählt zum aktiven Abenteuer.
+ */
+export function prevSummary(nr) {
+  const all = sessions(), advs = adventures();
+  const a = all.some((s) => s.nr === nr) ? advOf(nr) : activeAdv();
+  const own = all.filter((s) => s.adv === a.id && s.nr < nr && s.summary).sort((x, y) => y.nr - x.nr)[0];
+  if (own) return { text: own.summary, nr: own.nr };
+  const i = advs.findIndex((x) => x.id === a.id);
+  if (i > 0 && a.aufbauend) {
+    for (let j = i - 1; j >= 0; j--) {
+      const b = advs[j];
+      if ((b.rueckblick || "").trim()) return { text: b.rueckblick, nr: 0, adv: b.titel };
+      const last = all.filter((s) => s.adv === b.id && s.summary).at(-1);
+      if (last) return { text: last.summary, nr: last.nr, adv: b.titel };
+    }
+  }
+  return null;
 }
 
 export function startSession(nr) {
   const c = state.campaign;
+  // Sitzung ohne Plan: dem aktiven Abenteuer zuordnen, damit sie nicht später woanders landet
+  const known = (c.extraSessions || []).some((x) => x.nr === nr) || adventures().some((a) => a.oracle?.sessions?.some((p) => p.nr === nr));
+  if (!known) (c.extraSessions ||= []).push({ nr, titel: "", ziel: "", adv: activeAdv().id });
   c.current = nr;
   c.lastPlayed = Date.now();
   c.played = (c.played || []).filter((n) => n !== nr);
@@ -198,7 +342,7 @@ export function applyProposals(items, session = 0) {
     if (hit) {
       if (!hit.text.includes(it.text)) { hit.text += `\n\n${session ? `(S${session}) ` : ""}${it.text}`; updated++; }
     } else {
-      state.campaign.entities.push({ id: uid(), type: it.type, name: it.name, text: it.text, src: "ki" });
+      state.campaign.entities.push({ id: uid(), type: it.type, name: it.name, text: it.text, src: "ki", adv: (session ? advOf(session) : activeAdv()).id });
       added++;
     }
   }
