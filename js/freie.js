@@ -7,24 +7,19 @@ const API = "https://api.open5e.com/v1/";
 
 /** Ein Klick: Open5e liefert frei lizenzierte Regeltexte (OGL, CC-BY, ORC) mit erlaubtem Zugriff aus dem Browser. */
 export const HOLEN = [
-  { id: "wotc-srd", name: "D&D 5e – Grundregeln (SRD 5.1)", system: "dnd5e", art: "regelwerk", lizenz: "SRD 5.1, frei (OGL/CC-BY)", info: "Regeln, Klassen, Völker, Zauber, Monster, magische Gegenstände – englisch." },
-  { id: "blackflag", name: "Black Flag Referenzdokument", system: "dnd5e", art: "regelwerk", lizenz: "ORC-Lizenz", info: "Kobold Press, 5e-kompatibel – englisch." },
-  { id: "a5e", name: "Level Up Advanced 5e", system: "dnd5e", art: "regelwerk", lizenz: "CC-BY 4.0", info: "Ausgebaute 5e-Regeln – englisch." },
-  { id: "tob", name: "Tome of Beasts (Monster)", system: "dnd5e", art: "erweiterung", lizenz: "OGL", info: "Hunderte zusätzliche Monster – englisch." },
-  { id: "tob2", name: "Tome of Beasts 2 (Monster)", system: "dnd5e", art: "erweiterung", lizenz: "OGL", info: "Weitere Monster – englisch." },
-  { id: "cc", name: "Creature Codex (Monster)", system: "dnd5e", art: "erweiterung", lizenz: "OGL", info: "Weitere Monster – englisch." },
+  { id: "wotc-srd", name: "D&D 5e – Grundregeln (SRD 5.1)", system: "dnd5e", gruppe: "regel", art: "regelwerk", lizenz: "SRD 5.1, frei", info: "Regeln, Klassen, Völker, Zauber, Monster, magische Gegenstände – englisch." },
+  { id: "blackflag", name: "Black Flag (Kobold Press)", system: "dnd5e", gruppe: "regel", art: "regelwerk", lizenz: "ORC-Lizenz", info: "Eigenständiges 5e-kompatibles Regelwerk – englisch." },
+  { id: "a5e", name: "Level Up Advanced 5e", system: "dnd5e", gruppe: "regel", art: "regelwerk", lizenz: "CC-BY 4.0", info: "Ausgebaute 5e-Regeln – englisch." },
+  { id: "tob", name: "Tome of Beasts", system: "dnd5e", gruppe: "mehr", art: "erweiterung", lizenz: "OGL", info: "Hunderte zusätzliche Monster – englisch." },
+  { id: "tob2", name: "Tome of Beasts 2", system: "dnd5e", gruppe: "mehr", art: "erweiterung", lizenz: "OGL", info: "Weitere Monster – englisch." },
+  { id: "cc", name: "Creature Codex", system: "dnd5e", gruppe: "mehr", art: "erweiterung", lizenz: "OGL", info: "Weitere Monster – englisch." },
 ];
 
-/** Nur Link: Diese Seiten erlauben kein Laden aus dem Browser, oder die Lizenz erlaubt keine Weitergabe. */
-export const LINKS = [
-  { name: "Project Aon – Lone Wolf und weitere Gamebooks", system: "alle", art: "gamebook", url: "https://www.projectaon.org", info: "Kostenlos zum persönlichen Gebrauch. Die Lizenz verbietet die Weitergabe, deshalb nicht mit der App geliefert: Buch dort öffnen, Seite speichern (HTML) und hier laden." },
-  { name: "D&D – kostenlose Grundregeln und Einsteiger-Abenteuer (Wizards)", system: "dnd5e", art: "gamebook", url: "https://www.dndbeyond.com/sources/dnd/free-rules", info: "Offizielle Basis-Regeln; dazu Gratis-Abenteuer wie „Peril in Pinebrook“ auf D&D Beyond." },
-  { name: "Pathfinder 2e – Archives of Nethys", system: "pf2", art: "regelwerk", url: "https://2e.aonprd.com", info: "Alle freien Regeln online. Zum Nachschlagen im Netz; als Datei nicht angeboten." },
-  { name: "Basic Fantasy RPG – frei mit Abenteuermodulen", system: "alle", art: "gamebook", url: "https://www.basicfantasy.org", info: "Komplettes Rollenspiel und viele Module als kostenlose PDFs (Gemeinschaftslizenz)." },
-  { name: "itch.io – freie Ein-Abend-Abenteuer für 5e", system: "dnd5e", art: "gamebook", url: "https://itch.io/search?q=free+5e+one-shot", info: "Viele Autoren, die Lizenz steht auf jeder Seite – dort prüfen." },
-  { name: "DriveThruRPG – Kostenlos-Bereich", system: "alle", art: "gamebook", url: "https://www.drivethrurpg.com", info: "Filter „Preis: kostenlos“ setzen. Gratis-Regelwerke und Abenteuer vieler Systeme." },
-  { name: "Call of Cthulhu – Schnellstart-Regeln (Chaosium)", system: "coc", art: "regelwerk", url: "https://www.chaosium.com", info: "Kostenlose Schnellstart-Regeln samt Einsteigerabenteuer beim Verlag suchen." },
-  { name: "DSA – Regel-Wiki (Ulisses)", system: "dsa", art: "regelwerk", url: "https://ulisses-regelwiki.de", info: "Offizielle DSA-5-Regeln online." },
+/** Feste Abenteuer-Links. Pro System kommen Suchlinks für Gratis-Abenteuer dazu (siehe app.js). */
+export const ABENTEUER = [
+  { name: "Peril in Pinebrook – Einsteiger-Abenteuer (Wizards)", system: "dnd5e", url: "https://dndbeyond.com/posts/1625-peril-in-pinebrook-a-free-introductory-adventure", info: "Kostenloses Einsteiger-Abenteuer, offiziell." },
+  { name: "Lone Wolf und weitere Gamebooks (Project Aon)", system: "alle", url: "https://www.projectaon.org", info: "Kostenlose Solo-Gamebooks zum persönlichen Gebrauch. Weitergabe verboten: Seite dort speichern (HTML) und hier laden." },
+  { name: "Basic Fantasy RPG – Module", system: "alle", url: "https://www.basicfantasy.org", info: "Freies Rollenspiel mit vielen Abenteuermodulen als PDF." },
 ];
 
 const abschnitt = (r) => `## ${r.name}\n${r.desc || ""}`;

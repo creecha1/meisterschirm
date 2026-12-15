@@ -3,6 +3,7 @@ import { chunks, kv, state, save, saveNow, uid } from "./store.js";
 import { costOf } from "./costs.js";
 import * as Camp from "./campaigns.js";
 import { readPages, READ_MODEL } from "./ai.js";
+import { systemAusText } from "./systeme.js";
 
 /** Rollen von Dokumenten. Regeln sind die, aus denen die KI Regeln mit Seitenzahl zitiert. */
 export const KINDS = { regelwerk: "Grundregelwerk", erweiterung: "Erweiterung / Monsterbuch", hausregeln: "Hausregeln", setting: "Weltbeschreibung", gamebook: "Abenteuer / Modul", referenz: "Tabellen / Sheets", spieler: "Spielermaterial", sonstiges: "Sonstiges" };
@@ -100,11 +101,13 @@ export async function importFile(file, kind, onProgress) {
   if (!list.length && !scan.length) throw new Error("Aus der Datei konnte kein Text gelesen werden.");
   if (list.length) await chunks.putMany(list);
   const doc = { id, name, kind, pages: pages.length, chunks: list.length, added: Date.now() };
+  // Zu welchem Regelwerk gehört das Buch? Aus Name und Anfang erkennen; unsicher bleibt leer und lässt sich in der Liste wählen
+  doc.system = systemAusText(name + " " + (scan.length ? pages : pages.slice(0, 40)).map((p) => p.text).join(" ").slice(0, 60000));
   if (scan.length) { doc.scan = { total: scan.length, pending: scan, failed: [] }; await kv.set("scan:" + id, new Blob([await file.arrayBuffer()], { type: "application/pdf" })); } // echte Kopie, kein Verweis auf die Datei des Browsers
   state.docs.push(doc);
   await saveNow(); // sofort, damit Buch und Scan-Original zusammen gespeichert sind
   invalidateIndex();
-  return { id, pages: pages.length, chunks: list.length, scan: scan.length };
+  return { id, pages: pages.length, chunks: list.length, scan: scan.length, system: doc.system };
 }
 
 // ---------- Eingescannte Bücher per KI lesen ----------

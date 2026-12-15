@@ -2,6 +2,12 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.31 – Dezember 2026: Freie Quellen sortiert
+- Regelwerke, Abenteuer & Gamebooks, Monsterbücher getrennt; Systemwahl mit allen gängigen Systemen (Cthulhu, DSA, Pathfinder, D&D, Shadowrun, Savage Worlds); Gratis-Abenteuer-Suchlinks je System
+
+## 1.30 – Dezember 2026: Abenteuer kennen ihr Regelwerk
+- Beim Hochladen erkennt die App das Regelwerk eines Abenteuers (sonst Auswahl „gehört zu“ in der Liste); „Aus einem Gamebook“ belegt das Regelwerk der Kampagne vor
+
 ## 1.29 – Dezember 2026: Freie Regelwerke und Abenteuer
 - Freie Regelwerke und Abenteuer: mit einem Klick holen (D&D 5e SRD, Black Flag, Level Up A5E, Monsterbücher), Links zu freien Gamebooks, „Von Internetadresse laden“ und der Knopf „In die Bibliothek“ bei den Recherche-Quellen
 
