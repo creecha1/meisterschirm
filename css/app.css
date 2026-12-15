@@ -138,7 +138,9 @@ summary { cursor: pointer; color: var(--grau); margin-bottom: 10px; }
 /* Kampagnengedächtnis */
 .eintraege { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 10px; }
 .eintrag { border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; background: var(--feld); max-height: 260px; overflow: auto; }
-.eintrag header { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.eintrag header { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-bottom: 4px; overflow-wrap: normal; }
+.eintrag header > b { flex: 1 1 7rem; min-width: 0; overflow-wrap: break-word; }
+.eintrag header > .tag, .eintrag header > .herkunft { flex: 0 0 auto; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .eintrag .aktionen { margin-left: auto; display: flex; gap: 4px; }
 .tag { font-size: .72rem; padding: 2px 8px; border-radius: 10px; color: var(--tinte); background: color-mix(in srgb, var(--tag, #999) 30%, var(--karte)); text-transform: uppercase; letter-spacing: .03em; }
 .t-nsc { --tag: #e07a3c; } .t-ort { --tag: #5aa354; } .t-fraktion { --tag: #7a68c8; }
