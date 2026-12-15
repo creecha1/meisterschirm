@@ -2,6 +2,9 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.29 – Dezember 2026: Freie Regelwerke und Abenteuer
+- Freie Regelwerke und Abenteuer: mit einem Klick holen (D&D 5e SRD, Black Flag, Level Up A5E, Monsterbücher), Links zu freien Gamebooks, „Von Internetadresse laden“ und der Knopf „In die Bibliothek“ bei den Recherche-Quellen
+
 ## 1.28 – Dezember 2026: Kampagne mit Regelwerk beginnen
 - Neue Kampagne: erst Name, dann „Auf welchem Regelwerk basiert die Kampagne?“ (fest eingebaut: D&D 5e, Pathfinder 2e, Cthulhu, DSA; eigenes Buch aus der Bibliothek; anderes mit eigenem Namen; oder später), dann „Wie möchtest du starten?“ – selbst bauen mit Unterstützung, mit dem Orakel oder aus einem Gamebook
 - Das Regelwerk steht in der Übersicht („Regelwerk: … · ändern“) und lässt sich unter „Bearbeiten“ wechseln; ein gewähltes Buch wird mit der Kampagne verknüpft

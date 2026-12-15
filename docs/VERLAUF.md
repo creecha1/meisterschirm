@@ -329,3 +329,6 @@ Plan-Szenen im Live-Modus (`liveVorlesen`, `c.szenenOk[nr]`), Handy-Beschriftung
 
 ## 52. Regelwerk als erster Schritt der Kampagne (v1.28)
 Kampagnen tragen `system` (eingebaute Id, `doc:<id>`, `k:<id>` für analysierte Bücher oder `frei`) und `systemName`. `Camp.rulebookId()` liefert das Buch (gewähltes, sonst verknüpftes, sonst erstes der Bibliothek) und stellt im Orakel das Regelwerk vor. Auswahl in Neue Kampagne und Bearbeiten (`systemFelder`/`systemSpeichern`); die KI bekommt „Regelsystem: …“; die Charakter-Werkstatt startet mit dem Regelwerk der Kampagne. Anlass: Rückmeldung, dass man nirgends wählen konnte, worauf die Kampagne basiert.
+
+## 53. Freie Quellen holen (v1.29)
+Auf Wunsch: freie Regelwerke/Gamebooks auswählbar, auch aus der Recherche. `js/freie.js`: `HOLEN` (Open5e-API, erlaubt Browser-Zugriff, Lizenzen OGL/CC-BY/ORC → `holeOpen5e` baut Markdown und ruft `importFile`), `LINKS` (Project Aon: Lizenz nur persönlicher Gebrauch, keine Weitergabe; AoN, Wizards, itch.io u. a. erlauben kein Laden aus dem Browser → nur Link), `ladeAdresse(url, art)` (fetch, Dateiendung aus Inhaltstyp; bei CORS-Sperre klare Anleitung). UI: `freieQuellenKarte/-Binden` in Bibliothek und Recherche, Knopf „In die Bibliothek“ je Recherche-Quelle. Bewusst nicht gebaut: Suche in archive.org (meist unlizenzierte Scans).
