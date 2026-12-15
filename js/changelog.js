@@ -1,6 +1,11 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.21";
+export const VERSION = "1.22";
 export const CHANGELOG = [
+  { v: "1.22", d: "Dezember 2026", t: "Charakter-Werkstatt", p: [
+    "Neu: Charakter-Werkstatt – unter „Charaktere“ der Unterreiter „＋ Erschaffen“: Schritt für Schritt (Regelwerk, Konzept, Volk, Klasse, Hintergrund, Werte, Fertigkeiten, Ausrüstung, Geschichte, Prüfen)",
+    "D&D 5e (SRD 5.1) komplett eingebaut: Völker mit Untervölkern, alle zwölf Klassen, Standardwerte, Punktekauf, Würfeln; alle Werte (Modifikatoren, Trefferpunkte, Rüstungsklasse, Rettungswürfe, Fertigkeiten, Zauber-SG) werden fest berechnet – ohne KI, ohne Buch, ohne Internet",
+    "Call of Cthulhu 7 und Das Schwarze Auge 5 als Gerüst (Werte, Würfeln bzw. Eintragen, Rechenformeln); die Listen (Berufe, Spezies …) stehen im eigenen Regelwerk",
+    "Optional mit KI: Konzeptvorschläge, Ausrüstung und Geschichte aus Regelwerk und Kampagnenwelt, Regelcheck mit Seitenangaben" ] },
   { v: "1.21", d: "Dezember 2026", t: "Neues Abenteuer als Reiter, Lupe oben rechts", p: [
     "„＋ Neues Abenteuer“ ist jetzt ein Unterreiter im Reiter „Abenteuer“ (neben „Meine Abenteuer“) und kein Fenster mehr; der Knopf rechts in der Kampagnen-Leiste führt dorthin",
     "Der Knopf oben rechts zeigt eine Lupe und heißt „Fragen & Suchen“; am Handy bleibt nur die gut erkennbare Lupe" ] },

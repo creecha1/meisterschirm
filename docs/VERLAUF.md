@@ -308,3 +308,6 @@ Tesseract.js 5.1.1 liegt vollständig in `vendor/tesseract/` (Programm, Worker, 
 
 ## 45. Neues Abenteuer als Unterreiter, Lupe (v1.21)
 Der Dialog „Neues Abenteuer“ wurde zum Formular (`adventureForm`) im Unterreiter „＋ Neues Abenteuer“ des Reiters Abenteuer (`abSub`); der Knopf in der Kampagnen-Leiste springt dorthin (`zuAbenteuern(main, "neu")`). Der Kopfzeilen-Knopf für das KI-Fenster trägt eine Lupe (eingebettetes SVG in index.html) und den Text „Fragen & Suchen"; am Handy nur das Symbol.
+
+## 46. Charakter-Werkstatt, Teil 1 (v1.22)
+Drei Stufen je nach Lizenz: (1) offene Systeme mit eingebauten Listen – D&D 5e SRD 5.1 (CC-BY-4.0, Hinweis im Assistenten, auf dem Bogen und in NOTICE.md); (2) bekannte Systeme nur als Gerüst – Cthulhu 7, DSA 5: keine Listen, keine Buchtexte; (3) beliebige Regelwerke über eine einmalige Kurzanalyse des eigenen Buches (Katalog je Buch, Kostenschätzung vorab) – folgt als zweiter Teil. `js/systeme.js` hält Profile (`SYSTEME`), feste Rechnungen und Prüfungen; die KI rechnet nie. Charaktere tragen `system` und `vorlage` (Bogenvorlage); `data` bleibt flach, damit Spieler-Tab, Live und KI-Spielleitung weiter lesen. Bilder: bewusst nicht (Entscheidung der Spielleitung). Offen: Stufenaufstieg, Zauberlisten, Ausrüstungslisten.
