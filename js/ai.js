@@ -1,7 +1,7 @@
 // Anbindung an die KI: Claude-API (Standard) oder ein kostenloser/lokaler Anbieter (siehe compat.js).
 // Beides direkt aus dem Browser mit den eigenen Zugangsdaten des Nutzers.
 import Anthropic from "../vendor/anthropic-sdk.mjs";
-import { state } from "./store.js";
+import { state, STANDARD_MODELL } from "./store.js";
 import { glossaryPrompt } from "./glossary.js";
 import { record } from "./costs.js";
 import * as Compat from "./compat.js";
@@ -56,7 +56,7 @@ export async function ask({ system, messages, onText, maxTokens = 16000, effort,
   }
   const c = getClient();
   const s = state.settings;
-  const model = modelOverride || s.model || "claude-opus-5-5";
+  const model = modelOverride || s.model || STANDARD_MODELL;
   // Serverseitiger Ersatz bei Ablehnung – nur für Modelle, die das unterstützen.
   const fb = !modelOverride && /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model)
     ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }
@@ -91,7 +91,7 @@ export async function research({ system, prompt, onText, maxSearches = 5, signal
   if (!usesClaude()) throw new Error("Die KI-Recherche braucht die Websuche von Claude. Mit kostenlosen Anbietern geht sie nicht – nutze die Direktsuche darunter.");
   const c = getClient();
   const s = state.settings;
-  const model = s.model || "claude-opus-5-5";
+  const model = s.model || STANDARD_MODELL;
   const fb = /^claude-(opus-5|sonnet-5-5|fable-5)/.test(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {};
   const tools = [{ type: "web_search_20260318", name: "web_search", max_uses: maxSearches }];
   const messages = [{ role: "user", content: prompt }];
@@ -204,7 +204,7 @@ export async function testKey() {
   }
   const c = getClient();
   const msg = await c.messages.create({
-    model: state.settings.model || "claude-opus-5-5",
+    model: state.settings.model || STANDARD_MODELL,
     max_tokens: 200,
     output_config: { effort: "low" },
     messages: [{ role: "user", content: "Antworte nur mit: Verbindung steht." }],

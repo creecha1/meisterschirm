@@ -230,7 +230,7 @@ function viewWillkommen(main) {
         ${prev ? `<em>Zuletzt: ${esc(plain(prev.text).split(/(?<=[.!?])\s/)[0].slice(0, 160))}</em>` : ""}
       </a>
       <a class="w-karte" href="#start"><small>Vorbereiten</small><b>Kampagnen</b><span>Sitzungen planen, Vorlesetexte schreiben, die Welt pflegen</span></a>
-      <a class="w-karte" href="#orakel"><small>Neu erschaffen</small><b>Das Orakel</b><span>Aus deinem Regelwerk eine ganze Kampagne entwerfen</span></a>
+      <a class="w-karte" href="#orakel"><small>Neu erschaffen</small><b>Das Orakel (KI-Planer)</b><span>Die KI plant aus deinem Regelwerk Stimmung, Idee, Sitzungen und Vorlesetexte – du entscheidest bei jedem Schritt</span></a>
     </section>
     ${!hasKey() ? `<p class="hinweis willkommen-hinweis">Für die KI-Funktionen fehlt noch ein Zugang. <a href="#einstellungen">Jetzt einrichten →</a> Würfel, Kampf, Bibliothek und Vorlesetexte gehen auch ohne.</p>` : ""}`;
   $("#w-spielen").onclick = () => { livePicked = true; };
@@ -508,7 +508,7 @@ function tabAbenteuer(el, main) {
         ${i ? `<label class="klein ab-aufb"><input type="checkbox" data-aufb ${a.aufbauend ? "checked" : ""}> Baut auf den früheren Abenteuern auf – die KI kennt deren Rückblick</label>` : ""}
         <div class="zeile">
           ${a === act ? "" : `<button class="zweit mini" data-ab-aktiv>Hier arbeiten</button>`}
-          <button class="zweit mini" data-ab-orakel>Im Orakel öffnen</button>
+          <button class="zweit mini" data-ab-orakel title="Den Plan dieses Abenteuers im Orakel ansehen und ändern">Plan im Orakel bearbeiten</button>
           <button class="zweit mini" data-ab-fertig>${a.status === "fertig" ? "Wieder öffnen" : "Abschließen"}</button>
           ${advs.length > 1 ? `<button class="zweit mini" data-ab-del>Löschen</button>` : ""}
         </div>
@@ -565,10 +565,11 @@ function sessionsPanel(el, main, adv) {
       <details class="k-sitzung s-${s.status}" data-nr="${s.nr}" ${s.nr === openSession ? "open" : ""}>
         <summary><span class="k-status">${STATUS[s.status]}</span><b>${Camp.sessionLabel(s.nr, { kurz: true })}</b>${s.titel ? ` · ${esc(s.titel)}` : ""}${s.status !== "gespielt" && (s.prep || c.liveTexts?.[s.nr]?.length || p8(s.nr)?.start) ? `<span class="k-bereit">spielbereit</span>` : ""}</summary>
         <div class="k-sitzung-inhalt">
-          <div class="zeile"><button class="${s.status === "gespielt" ? "zweit" : "or-haupt"}" data-live="${s.nr}">Im Live-Modus öffnen</button>
-            ${s.plan && !s.prep ? `<button class="zweit" data-ausarbeiten="${s.nr}">Mit KI ausarbeiten</button>` : ""}</div>
+          <div class="zeile"><button class="${s.status === "gespielt" ? "zweit" : "or-haupt"}" data-live="${s.nr}">Im Live-Modus öffnen</button></div>
           ${s.ziel ? `<p class="klein"><b>Ziel:</b> ${esc(s.ziel)}</p>` : ""}
-          ${s.status !== "gespielt" ? prep8Editor(s.nr) : ""}
+          ${s.status !== "gespielt" ? `<section class="vorbereiten"><h4>Sitzung vorbereiten – zwei Wege</h4>
+            <div class="weg"><b>Mit der KI ausarbeiten</b><small>Fertiges Skript mit Vorlesetexten, Proben, Dialogen und Handouts nach dem Plan.</small>${s.prep ? `<span class="tag">✓ ausgearbeitet</span>` : s.plan ? `<button class="zweit" data-ausarbeiten="${s.nr}">Mit KI ausarbeiten</button>` : `<small>Dafür braucht die Sitzung einen Plan (im Orakel erstellen).</small>`}</div>
+            <div class="weg"><b>Selbst vorbereiten</b><small>Acht kurze Schritte (Einstieg, Szenen, Geheimnisse, Orte, NSCs …). Die KI kann einzelne Felder füllen.</small>${prep8Editor(s.nr)}</div></section>` : ""}
           ${s.summary ? `<h3>Was in dieser Sitzung geschah</h3><div class="md">${md(s.summary)}</div>` : ""}
           ${!s.prep && prev ? `<h3>Was bisher geschah</h3>${OracleBox(prev.text)}` : ""}
           ${!s.prep && s.plan ? `<ul>${(s.plan.szenen || []).map((x) => `<li><b>${esc(x.titel)}</b> – ${esc(x.beschreibung || "")}</li>`).join("")}</ul>` : ""}
@@ -3096,10 +3097,6 @@ function viewEinstellungen(main) {
   const s = state.settings;
   main.innerHTML = `
     <section class="karte">
-      <h2>Design</h2>
-      <label>Aussehen der App <select id="design" aria-label="Design wählen"><option value="fantasy">Fantasy</option><option value="lovecraft">Lovecraft</option><option value="scifi">Sci-Fi</option></select></label>
-    </section>
-    <section class="karte">
       <h2>KI-Anbieter</h2>
       <div class="anbieter-wahl">
         <label class="anbieter"><input type="radio" name="s-anbieter" value="claude" ${usesClaude() ? "checked" : ""}> <b>Claude</b> (Anthropic) <span class="klein">– beste Qualität und bestes Deutsch, kostet nach Verbrauch</span></label>
@@ -3112,14 +3109,17 @@ function viewEinstellungen(main) {
       Der Schlüssel wird nur in diesem Browser gespeichert und direkt an api.anthropic.com geschickt. Nutze die App nur auf deinen eigenen Geräten und teile keine Exporte, die den Schlüssel enthalten (der Export lässt ihn weg).</p>
       <label>API-Schlüssel <input id="s-key" type="password" value="${esc(s.apiKey)}" placeholder="sk-ant-…" autocomplete="off"></label>
       <div class="zeile"><button id="s-test" class="zweit">Verbindung testen</button><span id="s-testerg" class="klein"></span></div>
-      <label>Modell <select id="s-model">
-        <option value="claude-opus-5-5">Claude Opus 5.5 – beste Qualität (Standard)</option>
-        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 – schnell & günstiger</option>
-        <option value="claude-haiku-5-5">Claude Haiku 5.5 – sehr günstig (z. B. Massenübersetzung)</option>
-        <option value="claude-fable-5-2">Claude Fable 5.2 – stärkstes Modell, teuer</option>
-      </select></label>
-      <label>Denktiefe <select id="s-effort"><option value="low">niedrig – schnell</option><option value="medium">mittel</option><option value="high">hoch – gründlich</option></select></label>
-      <p class="klein">Am günstigsten: <b>Haiku 5.5</b> – ein ganzer Abend KI-Spielleitung kostet damit grob 0,50 $.</p>
+      <details class="erweitert"><summary>Erweitert: Modell und Denktiefe</summary>
+        <p class="klein">Das Modell bestimmt Qualität und Preis jeder KI-Antwort. Für den Spielabend reicht der Standard; „Beste Qualität“ lohnt für das Orakel und lange Texte.</p>
+        <label>Modell <select id="s-model">
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 – ausgewogen und günstiger (Standard für neue Nutzer)</option>
+          <option value="claude-opus-5-5">Claude Opus 5.5 – beste Qualität, teurer</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 – sehr günstig (z. B. Massenübersetzung)</option>
+          <option value="claude-fable-5-2">Claude Fable 5.2 – stärkstes Modell, am teuersten</option>
+        </select></label>
+        <label>Wie gründlich soll die KI nachdenken? <select id="s-effort"><option value="low">niedrig – schnell</option><option value="medium">mittel</option><option value="high">hoch – gründlich</option></select></label>
+        <p class="klein">Am günstigsten: <b>Haiku 5.5</b> – ein ganzer Abend KI-Spielleitung kostet damit grob 0,50 $.</p>
+      </details>
     </section>
     <section class="karte" id="s-compat" ${usesClaude() ? "hidden" : ""}>
       <h2>Kostenloser / lokaler Anbieter</h2>
@@ -3140,6 +3140,10 @@ function viewEinstellungen(main) {
       <h2>Allgemein</h2>
       <label>Ausgabesprache <input id="s-lang" value="${esc(s.language)}"></label>
       <label>Eigene Anweisungen an den Assistenten <textarea id="s-system" rows="3" placeholder="z. B. Wir spielen DSA 5. Nutze aventurische Namen. Keine Gewalt gegen Kinder.">${esc(s.system)}</textarea></label>
+    </section>
+    <section class="karte">
+      <h2>Design</h2>
+      <label>Aussehen der App <select id="design" aria-label="Design wählen"><option value="fantasy">Fantasy</option><option value="lovecraft">Lovecraft</option><option value="scifi">Sci-Fi</option></select></label>
     </section>
     <section class="karte" id="kosten-karte">
       <div class="kopf"><h2>Kosten & Guthaben</h2><a class="datei" href="${Costs.BILLING_URL}" target="_blank" rel="noopener">Guthaben aufladen ↗</a></div>

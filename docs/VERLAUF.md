@@ -323,3 +323,6 @@ Ergebnis einer Prüfung aus Sicht einer Spielleitung (drei Leisten übereinander
 
 ## 50. Bedienungs-Überarbeitung, Teil 2: Spielen (v1.26)
 Plan-Szenen im Live-Modus (`liveVorlesen`, `c.szenenOk[nr]`), Handy-Beschriftungen, kürzere Reiter, Werkzeug „Spieler“ → „Charaktere" (es zeigt `state.characters`, nicht die Spieleransicht – die Einschätzung in der Prüfung war dort falsch), Suchorte benannt und verbunden.
+
+## 51. Bedienungs-Überarbeitung, Teil 3: Vorbereiten und Einstellungen (v1.27)
+`.vorbereiten` bündelt in jeder Sitzungskarte die zwei Wege (data-ausarbeiten und `.k-prep8` bleiben erhalten). Standardmodell als Konstante `STANDARD_MODELL` (store.js) – für neue Nutzer Sonnet 5.5; bestehende Einstellungen tragen ihr Modell bereits, daher keine stille Umstellung. Alle drei Stellen mit Modellrückfall (ai.js) und die Kostenschätzungen (oracle.js) nutzen die Konstante.

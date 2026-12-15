@@ -2,7 +2,7 @@
 // 1 Session Zero (Grundlage, Länge, Gruppe, Feinschliff) → 2 fünf Grundstimmungen → 3 drei Kampagnenideen
 // → 4 Kampagnenbibel → 5 Sitzungsplan. Ergebnisse gehen auf Wunsch ins Gedächtnis und in den Kampf.
 import * as Camp from "./campaigns.js";
-import { state, save, uid } from "./store.js";
+import { state, save, uid, STANDARD_MODELL } from "./store.js";
 import { askJSON, systemPrompt, usesClaude, READ_MODEL } from "./ai.js";
 import { search, formatExcerpts, docText } from "./library.js";
 import { $, $$, esc, md, toast, download, errMsg } from "./ui.js";
@@ -77,7 +77,7 @@ function requestsLeft(o) {
 }
 function estimate(nRequests) {
   if (!usesClaude()) return `${nRequests} Anfragen beim kostenlosen Anbieter (Tageslimit beachten)`;
-  const usd = nRequests * Costs.costOf(state.settings.model || "claude-opus-5-5", { input_tokens: 9000, output_tokens: 6000 });
+  const usd = nRequests * Costs.costOf(state.settings.model || STANDARD_MODELL, { input_tokens: 9000, output_tokens: 6000 });
   return `${nRequests} KI-Anfragen, geschätzt ${Costs.usd(usd * 0.6)}–${Costs.usd(usd * 1.4)}`;
 }
 
@@ -193,7 +193,7 @@ export function bookEstimate(parts, n) {
   const requests = parts.length + 1 + batches;
   if (!usesClaude()) return { parts: parts.length, chars, requests, usd: null };
   const map = Costs.costOf(readModel(), { input_tokens: chars / 3.3 + parts.length * 600, output_tokens: parts.length * 1800 });
-  const main = state.settings.model || "claude-opus-5-5";
+  const main = state.settings.model || STANDARD_MODELL;
   const synth = Costs.costOf(main, { input_tokens: parts.length * 1800 + 4000, output_tokens: 5000 }) + batches * Costs.costOf(main, { input_tokens: 9000 + parts.length * 300, output_tokens: 6000 });
   return { parts: parts.length, chars, requests, usd: [(map + synth) * 0.7, (map + synth) * 1.5] };
 }
