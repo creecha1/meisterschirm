@@ -1181,10 +1181,9 @@ function freieQuellenKarte(sys = "alle", { waehlbar = true } = {}) {
   const holen = (e) => `<div class="frei-zeile"><div>${tag(e.system)}<b>${esc(e.name)}</b><br><small class="klein">${esc(e.info)} · ${esc(e.lizenz)}</small></div><button class="mini" data-holen="${e.id}" ${hat(e) ? "disabled" : ""}>${hat(e) ? "✓ in der Bibliothek" : "In die Bibliothek holen"}</button></div>`;
   const link = (name, url, info, k) => `<div class="frei-zeile"><div>${tag(k)}<b>${esc(name)}</b>${info ? `<br><small class="klein">${esc(info)}</small>` : ""}</div><a class="knopf zweit" href="${esc(url)}" target="_blank" rel="noopener">Öffnen ↗</a></div>`;
   const systeme = Object.entries(SYSTEMS).filter(([k]) => k !== "alle" && (sys === "alle" || k === sys));
-  const regel = [
-    ...HOLEN.filter((e) => e.gruppe === "regel" && passt(e)).map(holen),
-    ...systeme.flatMap(([k, v]) => v.links.map(([t, u]) => link(t, u, "", k))),
-  ];
+  const regel = HOLEN.filter((e) => e.gruppe === "regel" && passt(e)).map(holen);
+  const KAUF = { coc: "Das Regelbuch ist kostenpflichtig (beim Verlag oder als PDF bei DriveThruRPG).", shadowrun: "Das Regelbuch ist kostenpflichtig (beim Verlag oder als PDF bei DriveThruRPG).", savage: "Das Regelbuch ist kostenpflichtig (beim Verlag oder als PDF bei DriveThruRPG).", dsa: "Das Regel-Wiki ist frei lesbar, die Bücher sind kostenpflichtig.", pf2: "Die Regeln sind frei lesbar im Netz, das Buch als PDF ist kostenpflichtig.", dnd5e: "" };
+  const nachschlagen = systeme.map(([k, v]) => `<div class="frei-sys-block"><b>${esc(v.name)}</b>${KAUF[k] ? ` <small class="klein">– ${esc(KAUF[k])}</small>` : ""}${v.links.map(([t, u]) => link(t, u, "", "")).join("")}</div>`);
   const mehr = HOLEN.filter((e) => e.gruppe === "mehr" && passt(e)).map(holen);
   const such = (k, v) => `https://www.google.com/search?q=${encodeURIComponent(`${v.q} kostenlos Abenteuer PDF site:drivethrurpg.com`)}`;
   const abenteuer = [
@@ -1196,7 +1195,9 @@ function freieQuellenKarte(sys = "alle", { waehlbar = true } = {}) {
     <h2>Freie Regelwerke & Abenteuer</h2>
     <p class="klein">Kostenlose Quellen. Was sich direkt laden lässt, kommt mit einem Klick in deine Bibliothek – danach zitiert der Assistent daraus mit Fundstelle. Bei allen anderen: dort herunterladen und unter „Dateien wählen“ ablegen.</p>
     ${waehlbar ? `<label>System <select class="frei-sys">${Object.entries(SYSTEMS).map(([k, v]) => `<option value="${k}" ${k === sys ? "selected" : ""}>${k === "alle" ? "Alle Systeme" : esc(v.name)}</option>`).join("")}</select></label>` : ""}
-    <h3>Regelwerke</h3>${regel.join("") || '<p class="klein">Keine Einträge.</p>'}
+    <h3>Regelwerke zum Holen</h3>${regel.join("") || '<p class="klein">Für dieses System gibt es kein frei lizenziertes Regelbuch zum Laden.</p>'}
+    <h3>Zum Nachschlagen im Netz <small class="klein">– das sind Webseiten, keine Bücher zum Laden</small></h3>
+    <p class="klein">Hast du das Regelbuch als PDF (gekauft oder frei)? Unter „Dateien wählen“ in der Bibliothek ablegen – dann durchsucht und zitiert der Assistent daraus.</p>${nachschlagen.join("")}
     <h3>Abenteuer & Gamebooks</h3>${abenteuer.join("")}
     ${mehr.length ? `<h3>Monsterbücher & Erweiterungen</h3>${mehr.join("")}` : ""}
     <h3>Von Internetadresse laden</h3>
