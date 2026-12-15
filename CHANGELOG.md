@@ -2,6 +2,12 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.22 – Dezember 2026: Charakter-Werkstatt
+- Neu: Charakter-Werkstatt – unter „Charaktere“ der Unterreiter „＋ Erschaffen“: Schritt für Schritt (Regelwerk, Konzept, Volk, Klasse, Hintergrund, Werte, Fertigkeiten, Ausrüstung, Geschichte, Prüfen)
+- D&D 5e (SRD 5.1) komplett eingebaut: Völker mit Untervölkern, alle zwölf Klassen, Standardwerte, Punktekauf, Würfeln; alle Werte (Modifikatoren, Trefferpunkte, Rüstungsklasse, Rettungswürfe, Fertigkeiten, Zauber-SG) werden fest berechnet – ohne KI, ohne Buch, ohne Internet
+- Call of Cthulhu 7 und Das Schwarze Auge 5 als Gerüst (Werte, Würfeln bzw. Eintragen, Rechenformeln); die Listen (Berufe, Spezies …) stehen im eigenen Regelwerk
+- Optional mit KI: Konzeptvorschläge, Ausrüstung und Geschichte aus Regelwerk und Kampagnenwelt, Regelcheck mit Seitenangaben
+
 ## 1.21 – Dezember 2026: Neues Abenteuer als Reiter, Lupe oben rechts
 - „＋ Neues Abenteuer“ ist jetzt ein Unterreiter im Reiter „Abenteuer“ (neben „Meine Abenteuer“) und kein Fenster mehr; der Knopf rechts in der Kampagnen-Leiste führt dorthin
 - Der Knopf oben rechts zeigt eine Lupe und heißt „Fragen & Suchen“; am Handy bleibt nur die gut erkennbare Lupe

@@ -3,6 +3,7 @@ import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } fro
 import * as Compat from "./compat.js";
 import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as speakText, bookParts, bookEstimate, fillFromBook, oracleForBook } from "./oracle.js";
 import * as Camp from "./campaigns.js";
+import { SYSTEME, systemFuer, mod as attrMod, vz, wuerfel, wuerfleCoc, PUNKTEKAUF, STANDARD5, F5 } from "./systeme.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
 import { importFile, removeDoc, search, formatExcerpts, docText, OCR_SPRACHEN, KINDS, RULE_KINDS, scopedSearch, scopeDocs, scopeIds, readScan, scanEstimate, scanDone, retryFailed } from "./library.js";
@@ -1423,8 +1424,12 @@ const GENERIC_TEMPLATE = {
 };
 const tpl = () => state.sheetTemplate || GENERIC_TEMPLATE;
 
+let chSub = "liste", chOffen = "";
+const chSubNav = () => `<nav class="k-reiter ab-sub" aria-label="Charaktere"><button data-chsub="liste" class="${chSub === "liste" ? "an" : ""}">Meine Charaktere</button><button data-chsub="neu" id="ch-erschaffen" class="${chSub === "neu" ? "an" : ""}">＋ Erschaffen</button></nav>`;
 function viewCharaktere(main) {
-  main.innerHTML = `
+  const bindSub = () => $$("[data-chsub]", main).forEach((b) => (b.onclick = () => { chSub = b.dataset.chsub; viewCharaktere(main); }));
+  if (chSub === "neu") { main.innerHTML = `${chSubNav()}<div id="wk"></div>`; bindSub(); charakterWerkstatt($("#wk", main), main); return; }
+  main.innerHTML = `${chSubNav()}
     <section class="karte">
       <div class="kopf"><h2>Charakterbögen</h2><div>
         <button id="ch-neu" class="zweit">+ Leerer Bogen</button>
@@ -1433,6 +1438,7 @@ function viewCharaktere(main) {
       <div id="ch-liste" class="charliste"></div>
     </section>
     <section id="ch-bogen"></section>`;
+  bindSub();
   const list = () => {
     $("#ch-liste").innerHTML = state.characters.length
       ? state.characters.map((c) => `<button class="charkarte" data-id="${c.id}"><b>${esc(c.data.name || "Ohne Namen")}</b><small>${esc([c.data.volk, c.data.klasse].filter(Boolean).join(" · "))}</small></button>`).join("")
@@ -1475,16 +1481,214 @@ function viewCharaktere(main) {
       } catch (e) { toast(errMsg(e), "fehler"); }
     }, "Erzeugen");
   };
+  if (chOffen) { const c = state.characters.find((x) => x.id === chOffen); chOffen = ""; if (c) sheet(c, list); }
+}
+
+// ---------- Charakter-Werkstatt: Schritt für Schritt, mit festen Rechnungen und optionaler KI ----------
+let wk = null; // { sys, schritt, w }
+const SCHRITT = { system: "Regelwerk", konzept: "Konzept", volk: "Volk", klasse: "Klasse", hintergrund: "Hintergrund", attribute: "Werte", fertigkeiten: "Fertigkeiten", ausruestung: "Ausrüstung", geschichte: "Geschichte", pruefen: "Prüfen", beruf: "Beruf", herkunft: "Herkunft" };
+function charakterWerkstatt(el, main) {
+  if (!wk) wk = { sys: systemFuer(state.docs.map((d) => d.name)) || "dnd5e", schritt: 0, w: { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [] } };
+  const S = () => SYSTEME[wk.sys], w = wk.w;
+  const schritte = () => S().schritte;
+  const ist = () => schritte()[wk.schritt];
+  const opt = (liste, sel, leer = "– wählen –") => `<option value="">${leer}</option>${Object.entries(liste).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(v.name)}</option>`).join("")}`;
+  const sich = () => { try { return S().berechne(w); } catch { return {}; } };
+  const attrTab = () => { const d = sich(); return `<div class="tabelle-scroll"><table class="tabelle attr-tab"><tr><th></th>${S().attribute.map(([, n, k]) => `<th title="${esc(n)}">${k}</th>`).join("")}</tr><tr><td>Wert</td>${S().attribute.map(([a]) => `<td>${d[a] || "–"}</td>`).join("")}</tr>${wk.sys === "dnd5e" ? `<tr><td>Mod.</td>${S().attribute.map(([a]) => `<td>${d[a + "_mod"] !== undefined ? vz(d[a + "_mod"]) : "–"}</td>`).join("")}</tr>` : ""}</table></div>`; };
+  const kiKnopf = (id, text) => `<button class="zweit" id="${id}" ${hasKey() ? "" : "title=\"Braucht einen KI-Zugang\""}>${text}</button>`;
+  const kontext = async (frage) => { const hits = scopeDocs().length ? await scopedSearch(frage, { k: 6 }) : []; return memoryContext(2500) + "\n\n" + formatExcerpts(hits); };
+
+  const render = () => {
+    const sys = S(), id = ist(), pruef = sys.pruefe(w);
+    el.innerHTML = `
+      <section class="karte wk">
+        <h2>Charakter erschaffen</h2>
+        <nav class="wk-schritte" aria-label="Schritte">${schritte().map((k, i) => `<button class="chip ${i === wk.schritt ? "an" : ""}" data-schritt="${i}">${i + 1} ${SCHRITT[k]}</button>`).join("")}</nav>
+        <div id="wk-inhalt"></div>
+        <div class="zeile wk-nav"><button class="zweit" id="wk-zurueck" ${wk.schritt ? "" : "disabled"}>‹ Zurück</button>${wk.schritt < schritte().length - 1 ? `<button id="wk-weiter">Weiter ›</button>` : ""}<button class="zweit" id="wk-neu" title="Alle Eingaben dieses Assistenten verwerfen">Neu beginnen</button></div>
+      </section>`;
+    const box = $("#wk-inhalt", el);
+    $$("[data-schritt]", el).forEach((b) => (b.onclick = () => { wk.schritt = Number(b.dataset.schritt); render(); }));
+    $("#wk-zurueck", el).onclick = () => { wk.schritt--; render(); };
+    $("#wk-weiter")?.addEventListener("click", () => { wk.schritt++; render(); });
+    $("#wk-neu", el).onclick = () => { if (confirm("Alle Eingaben verwerfen und von vorn beginnen?")) { wk = null; charakterWerkstatt(el, main); } };
+    const neu = () => { const y = el.scrollTop; render(); void y; };
+    SCHRITTE[id]?.(box, sys, pruef, neu);
+  };
+
+  const SCHRITTE = {
+    system(box, sys) {
+      box.innerHTML = `<p class="klein">Für welches Regelwerk? Die Rechnungen (Modifikatoren, Trefferpunkte …) sind fest eingebaut, nicht von der KI.</p>
+        <div class="k-wege">${Object.values(SYSTEME).map((x) => `<label class="k-weg"><input type="radio" name="wk-sys" value="${x.id}" ${x.id === wk.sys ? "checked" : ""}><b>${esc(x.name)}</b><small>${x.stufe === "offen" ? "Alle Auswahllisten (Völker, Klassen, Hintergrund) sind eingebaut – ohne KI und ohne Buch." : "Nur das Gerüst: Werte, Schritte und Rechnungen. Auswahllisten wie Berufe stehen im Regelwerk – dort nachschlagen und eintragen."}</small></label>`).join("")}</div>
+        ${systemFuer(state.docs.map((d) => d.name)) ? `<p class="klein">Zu deinen geladenen Büchern passt: <b>${esc(SYSTEME[systemFuer(state.docs.map((d) => d.name))].name)}</b>.</p>` : ""}
+        <p class="klein">Anderes Regelwerk? Bald: einmalige Kurzanalyse deines Regelwerks, danach stehen Auswahllisten für dieses Buch bereit. Bis dahin: „Meine Charaktere“ → „Aus Konzept erzeugen“.</p>
+        ${sys.lizenz ? `<details class="klein"><summary>Lizenzhinweis</summary><p>${esc(sys.lizenz)}</p></details>` : ""}`;
+      $$("[name=wk-sys]", box).forEach((r) => (r.onchange = () => { wk.sys = r.value; wk.schritt = 0; wk.w = { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [] }; render(); }));
+    },
+    konzept(box) {
+      box.innerHTML = `<label>Name <input id="wk-name" value="${esc(w.name || "")}" placeholder="z. B. Mara Eisenfaust"></label>
+        <label>Konzept <textarea id="wk-konzept" rows="3" placeholder="Wer ist die Figur, was treibt sie an? Ein, zwei Sätze genügen.">${esc(w.konzept || "")}</textarea></label>
+        <div class="zeile">${kiKnopf("wk-ideen", "KI: drei Vorschläge")}</div><div id="wk-ideenliste"></div>`;
+      $("#wk-name", box).oninput = (e) => (w.name = e.target.value);
+      $("#wk-konzept", box).oninput = (e) => (w.konzept = e.target.value);
+      $("#wk-ideen", box).onclick = async (e) => {
+        if (needKey()) return; const b = e.currentTarget; b.disabled = true; b.textContent = "Denkt nach …";
+        try {
+          const j = await askJSON({ system: systemPrompt(await kontext("Charakter Erschaffung " + sys0())), maxTokens: 2000, effort: "low", prompt: `Schlage drei deutlich verschiedene Spielercharakter-Konzepte für „${S().name}“ vor, passend zur Kampagne.${w.konzept ? ` Vorgabe der Spielerin/des Spielers: ${w.konzept}` : ""}\nJSON-Array: [{"name": string, "konzept": "2 Sätze"}]` });
+          const l = (Array.isArray(j) ? j : j.konzepte || []).filter((x) => x?.name).slice(0, 3);
+          $("#wk-ideenliste", box).innerHTML = l.map((x, i) => `<div class="treffer"><b>${esc(x.name)}</b><p>${esc(x.konzept || "")}</p><button class="mini" data-i="${i}">Übernehmen</button></div>`).join("");
+          $$("#wk-ideenliste [data-i]", box).forEach((bt) => (bt.onclick = () => { const x = l[Number(bt.dataset.i)]; w.name = x.name; w.konzept = x.konzept || ""; render(); }));
+        } catch (err) { toast(errMsg(err), "fehler"); }
+        b.disabled = false; b.textContent = "KI: drei Vorschläge";
+      };
+      function sys0() { return ""; }
+    },
+    volk(box, sys, _p, neu) {
+      const o = sys.optionen.volk, v = o[w.volk], u = v?.unter;
+      box.innerHTML = `<label>Volk <select id="wk-volk">${opt(o, w.volk)}</select></label>
+        ${v ? `<div class="treffer"><b>${esc(v.name)}</b><p class="klein">Attribute: ${Object.entries(v.boni).map(([a, n]) => `${sys.attribute.find((x) => x[0] === a)[2]} +${n}`).join(", ")}${v.frei ? ` und zwei weitere je +1` : ""} · Bewegung ${v.tempo} · Größe ${v.groesse}<br>Sprachen: ${esc(v.sprachen)}<br>Merkmale: ${esc(v.merkmale)}</p></div>` : ""}
+        ${u ? `<label>Untervolk <select id="wk-unter"><option value="">– keins –</option>${Object.entries(u).map(([k, x]) => `<option value="${k}" ${w.unter === k ? "selected" : ""}>${esc(x.name)} (${Object.entries(x.boni).map(([a, n]) => `${sys.attribute.find((y) => y[0] === a)[2]} +${n}`).join(", ")})</option>`).join("")}</select></label>` : ""}
+        ${v?.frei ? `<p>Wähle ${v.frei} Attribute für je +1 (nicht Charisma):</p><div class="wk-checks">${sys.attribute.filter(([a]) => a !== "cha").map(([a, n]) => `<label><input type="checkbox" data-frei="${a}" ${w.freiBoni.includes(a) ? "checked" : ""}> ${n}</label>`).join("")}</div>` : ""}
+        <p class="klein">Merkmale im Detail (Seitenzahl) stehen in deinem Regelwerk.</p>`;
+      $("#wk-volk", box).onchange = (e) => { w.volk = e.target.value; w.unter = ""; w.freiBoni = []; neu(); };
+      $("#wk-unter", box)?.addEventListener("change", (e) => { w.unter = e.target.value; neu(); });
+      $$("[data-frei]", box).forEach((c) => (c.onchange = () => { const a = c.dataset.frei; w.freiBoni = c.checked ? [...w.freiBoni, a] : w.freiBoni.filter((x) => x !== a); if (w.freiBoni.length > v.frei) { w.freiBoni.shift(); } neu(); }));
+    },
+    klasse(box, sys, _p, neu) {
+      const o = sys.optionen.klasse, k = o[w.klasse];
+      box.innerHTML = `<label>Klasse <select id="wk-klasse">${opt(o, w.klasse)}</select></label>
+        ${k ? `<div class="treffer"><b>${esc(k.name)}</b><p class="klein">Trefferwürfel 1W${k.w} · Rettungswürfe ${k.rw.map((a) => sys.attribute.find((x) => x[0] === a)[2]).join(" und ")}${k.zau ? ` · Zauberattribut ${sys.attribute.find((x) => x[0] === k.zau)[2]}` : ""}<br>Rüstung: ${esc(k.rue)}<br>Waffen: ${esc(k.waf)}<br>Merkmale (Stufe 1): ${esc(k.m)}</p></div>` : ""}
+        <p class="klein">Die Fertigkeiten dieser Klasse wählst du im Schritt „Fertigkeiten“. Die Stufe ist 1.</p>`;
+      $("#wk-klasse", box).onchange = (e) => { w.klasse = e.target.value; w.fertigkeiten = []; neu(); };
+    },
+    hintergrund(box, sys, _p, neu) {
+      const o = sys.optionen.hintergrund, h = o[w.hintergrund];
+      box.innerHTML = `<label>Hintergrund <select id="wk-hg">${opt(o, w.hintergrund)}</select></label>
+        ${h ? `<div class="treffer"><b>${esc(h.name)}</b><p class="klein">${h.fertig ? `Fertigkeiten: ${h.fertig.map((x) => F5.find((y) => y[0] === x)[1]).join(", ")}` : `Zwei Fertigkeiten deiner Wahl`} · Sprachen: ${esc(h.sprachen)} · Merkmal: ${esc(h.merkmal)}</p></div>` : ""}
+        <p class="klein">Die offene Regelfassung (SRD) enthält nur den Hintergrund „Akolyth“. Für jeden anderen aus deinem Regelwerk nimm „Eigener Hintergrund“ und trage die zwei Fertigkeiten ein.</p>`;
+      $("#wk-hg", box).onchange = (e) => { w.hintergrund = e.target.value; w.freiFertig = []; neu(); };
+    },
+    attribute(box, sys, _p, neu) {
+      const A = sys.attribute, m = w.methode || "";
+      if (m === "punkte") for (const [a] of A) w.attr[a] ??= 8; // Startwert 8, damit die Tabelle gleich stimmt
+      box.innerHTML = `<label>Wie legst du die Werte fest? <select id="wk-meth"><option value="">– wählen –</option>${sys.methoden.map((x) => `<option value="${x.id}" ${x.id === m ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><div id="wk-attr"></div>${w.methode ? attrTab() : ""}
+        ${sys.id === "dnd5e" ? `<p class="klein">Volks-Boni werden automatisch addiert (Tabelle unten zeigt Endwerte).</p>` : ""}`;
+      $("#wk-meth", box).onchange = (e) => { w.methode = e.target.value; w.attr = {}; w.pool = null; neu(); };
+      const ziel = $("#wk-attr", box);
+      const setze = (a, v) => { w.attr[a] = v; neu(); };
+      if (m === "standard") {
+        const benutzt = Object.values(w.attr);
+        ziel.innerHTML = `<div class="wk-grid">${A.map(([a, n]) => `<label>${n}<select data-a="${a}"><option value="">–</option>${STANDARD5.map((x) => `<option value="${x}" ${w.attr[a] === x ? "selected" : ""} ${benutzt.filter((y) => y === x).length && w.attr[a] !== x ? "disabled" : ""}>${x}</option>`).join("")}</select></label>`).join("")}</div>`;
+        $$("[data-a]", ziel).forEach((s2) => (s2.onchange = () => { if (s2.value) w.attr[s2.dataset.a] = Number(s2.value); else delete w.attr[s2.dataset.a]; neu(); }));
+      } else if (m === "punkte") {
+        for (const [a] of A) w.attr[a] ??= 8;
+        const rest = 27 - Object.values(w.attr).reduce((x, y) => x + (PUNKTEKAUF[y] ?? 0), 0);
+        ziel.innerHTML = `<p><b>${rest}</b> von 27 Punkten übrig</p><div class="wk-grid punkte">${A.map(([a, n]) => `<div class="wk-punkt"><span>${n}</span><button class="mini zweit" data-m="${a}" aria-label="${n} senken">−</button><b>${w.attr[a]}</b><button class="mini zweit" data-p="${a}" aria-label="${n} erhöhen">＋</button></div>`).join("")}</div><p class="klein">Werte von 8 bis 15; ab 14 kostet jeder Punkt mehr (Tabelle im Regelwerk: 8→0, 9→1 … 13→5, 14→7, 15→9).</p>`;
+        $$("[data-m]", ziel).forEach((b) => (b.onclick = () => { const a = b.dataset.m; if (w.attr[a] > 8) setze(a, w.attr[a] - 1); }));
+        $$("[data-p]", ziel).forEach((b) => (b.onclick = () => { const a = b.dataset.p, nx = w.attr[a] + 1; if (nx <= 15 && (PUNKTEKAUF[nx] - PUNKTEKAUF[w.attr[a]]) <= rest) setze(a, nx); }));
+      } else if (m === "wuerfeln" && sys.id === "dnd5e") {
+        if (!w.pool) w.pool = null;
+        const rolle = () => { w.pool = Array.from({ length: 6 }, () => { const d = wuerfel(4, 6).sort((x, y) => x - y); return { wert: d[1] + d[2] + d[3], wurf: d }; }); w.attr = {}; neu(); };
+        ziel.innerHTML = `<div class="zeile"><button id="wk-wuerfeln">${w.pool ? "Neu würfeln" : "Würfeln"}</button></div>${w.pool ? `<p class="klein">Ergebnisse (4W6, der niedrigste fällt weg): ${w.pool.map((p) => `<b>${p.wert}</b> (${p.wurf.join(",")})`).join(" · ")}</p><div class="wk-grid">${A.map(([a, n]) => `<label>${n}<select data-a="${a}"><option value="">–</option>${[...new Set(w.pool.map((p) => p.wert))].sort((x, y) => y - x).map((x) => `<option value="${x}" ${w.attr[a] === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>`).join("")}</div>` : ""}`;
+        $("#wk-wuerfeln", ziel).onclick = rolle;
+        $$("[data-a]", ziel).forEach((s2) => (s2.onchange = () => { if (s2.value) w.attr[s2.dataset.a] = Number(s2.value); else delete w.attr[s2.dataset.a]; neu(); }));
+      } else if (m === "wuerfeln" && sys.id === "coc7") {
+        ziel.innerHTML = `<div class="zeile"><button id="wk-wuerfeln">${Object.keys(w.attr).length ? "Alle neu würfeln" : "Alle Merkmale würfeln"}</button></div><div class="wk-grid">${A.map(([a, n]) => `<label>${n}<input type="number" data-a="${a}" value="${w.attr[a] ?? ""}"></label>`).join("")}<label>Glück <input type="number" id="wk-glueck" value="${w.glueck ?? ""}"></label></div><button class="mini zweit" id="wk-glueck-w">Glück würfeln (3W6×5)</button>`;
+        $("#wk-wuerfeln", ziel).onclick = () => { for (const [a] of A) w.attr[a] = wuerfleCoc(a); neu(); };
+        $("#wk-glueck-w", ziel).onclick = () => { w.glueck = wuerfel(3, 6).reduce((x, y) => x + y, 0) * 5; neu(); };
+        $("#wk-glueck", ziel).onchange = (e) => (w.glueck = Number(e.target.value));
+        $$("[data-a]", ziel).forEach((i) => (i.onchange = () => { w.attr[i.dataset.a] = Number(i.value); neu(); }));
+      } else if (m) {
+        ziel.innerHTML = `<div class="wk-grid">${A.map(([a, n]) => `<label>${n}<input type="number" data-a="${a}" value="${w.attr[a] ?? ""}"></label>`).join("")}</div>`;
+        $$("[data-a]", ziel).forEach((i) => (i.onchange = () => { w.attr[i.dataset.a] = Number(i.value); neu(); }));
+      }
+    },
+    fertigkeiten(box, sys, _p, neu) {
+      const v = sys.optionen.volk[w.volk], k = sys.optionen.klasse[w.klasse], h = sys.optionen.hintergrund[w.hintergrund];
+      const fest = new Set([...(v?.fertig || []), ...(h?.fertig || [])]);
+      const frei = (v?.freieFertig || 0) + (h?.freieFertig || 0);
+      const name = (x) => F5.find((y) => y[0] === x)[1] + ` (${F5.find((y) => y[0] === x)[2].toUpperCase()})`;
+      box.innerHTML = `${fest.size ? `<p class="klein">Schon durch Volk und Hintergrund geübt: <b>${[...fest].map((x) => F5.find((y) => y[0] === x)[1]).join(", ")}</b></p>` : ""}
+        ${k ? `<p><b>${esc(k.name)}:</b> wähle ${k.n} Fertigkeiten <small>(${w.fertigkeiten.length}/${k.n})</small></p><div class="wk-checks">${k.aus.map((x) => `<label><input type="checkbox" data-kl="${x}" ${w.fertigkeiten.includes(x) ? "checked" : ""} ${fest.has(x) ? "disabled" : ""}> ${esc(name(x))}</label>`).join("")}</div>` : `<p class="leer">Wähle zuerst eine Klasse.</p>`}
+        ${frei ? `<p><b>Freie Fertigkeiten</b> (Volk/Hintergrund): wähle ${frei} <small>(${w.freiFertig.length}/${frei})</small></p><div class="wk-checks">${F5.map(([x]) => x).map((x) => `<label><input type="checkbox" data-fr="${x}" ${w.freiFertig.includes(x) ? "checked" : ""} ${fest.has(x) || w.fertigkeiten.includes(x) ? "disabled" : ""}> ${esc(name(x))}</label>`).join("")}</div>` : ""}`;
+      $$("[data-kl]", box).forEach((c) => (c.onchange = () => { const x = c.dataset.kl; w.fertigkeiten = c.checked ? [...w.fertigkeiten, x] : w.fertigkeiten.filter((y) => y !== x); if (w.fertigkeiten.length > k.n) w.fertigkeiten.shift(); neu(); }));
+      $$("[data-fr]", box).forEach((c) => (c.onchange = () => { const x = c.dataset.fr; w.freiFertig = c.checked ? [...w.freiFertig, x] : w.freiFertig.filter((y) => y !== x); if (w.freiFertig.length > frei) w.freiFertig.shift(); neu(); }));
+    },
+    beruf(box) {
+      box.innerHTML = `<label>Beruf <input id="wk-beruf" value="${esc(w.beruf || "")}" placeholder="z. B. Antiquar, Journalistin, Arzt (Kapitel „Berufe“ im Regelwerk)"></label>
+        <label>Alter <input id="wk-alter" type="number" value="${w.alter ?? ""}"></label>
+        <p class="klein">Die Berufsliste mit Fertigkeitspunkten steht in deinem Regelwerk. Alters-Abzüge und Fertigkeiten trägst du danach auf dem Bogen ein.</p>`;
+      $("#wk-beruf", box).oninput = (e) => (w.beruf = e.target.value); $("#wk-alter", box).oninput = (e) => (w.alter = Number(e.target.value));
+    },
+    herkunft(box) {
+      box.innerHTML = ["spezies:Spezies", "kultur:Kultur", "profession:Profession"].map((x) => { const [k, l] = x.split(":"); return `<label>${l} <input data-h="${k}" value="${esc(w[k] || "")}"></label>`; }).join("") + `<p class="klein">Spezies, Kulturen und Professionen samt Kosten stehen im Regelwerk. Hier trägst du das Ergebnis ein.</p>`;
+      $$("[data-h]", box).forEach((i) => (i.oninput = () => (w[i.dataset.h] = i.value)));
+    },
+    ausruestung(box) {
+      box.innerHTML = `<label>Ausrüstung <textarea id="wk-aus" rows="6" placeholder="Waffen, Rüstung, Gegenstände, Geld">${esc(w.ausruestung || "")}</textarea></label>
+        <p class="klein">Die Startausrüstung steht in deinem Regelwerk bei der Klasse bzw. dem Beruf.</p><div class="zeile">${kiKnopf("wk-aus-ki", "KI: Vorschlag aus dem Regelwerk")}</div><div id="wk-aus-out" class="klein"></div>`;
+      $("#wk-aus", box).oninput = (e) => (w.ausruestung = e.target.value);
+      $("#wk-aus-ki", box).onclick = async (e) => {
+        if (needKey()) return; const b = e.currentTarget; b.disabled = true; b.textContent = "Sucht im Regelwerk …";
+        try {
+          const d = sich();
+          const text = await ask({ system: systemPrompt(await kontext(`Startausrüstung ${d.klasse || ""} ${w.beruf || ""} Ausrüstung`)), effort: "low", maxTokens: 1200, messages: [{ role: "user", content: `Schlage die Startausrüstung für diesen Charakter vor („${S().name}“), nur aus den Regelauszügen, mit Seitenangabe. Klasse/Beruf: ${d.klasse || w.beruf || "?"}. Konzept: ${w.konzept || "-"}. Kurze Liste, ohne Einleitung. Stehen keine Regeln in den Auszügen, sag das offen.` }] });
+          $("#wk-aus-out", box).innerHTML = `<div class="md">${md(text)}</div><button class="mini" id="wk-aus-ok">Übernehmen</button>`;
+          $("#wk-aus-ok", box).onclick = () => { w.ausruestung = (w.ausruestung ? w.ausruestung + "\n" : "") + text; render(); };
+        } catch (err) { toast(errMsg(err), "fehler"); }
+        b.disabled = false; b.textContent = "KI: Vorschlag aus dem Regelwerk";
+      };
+    },
+    geschichte(box) {
+      box.innerHTML = `<label>Hintergrundgeschichte <textarea id="wk-gesch" rows="8" placeholder="Herkunft, wichtige Ereignisse, Bindungen, Ziele">${esc(w.geschichte || "")}</textarea></label>
+        <div class="zeile">${kiKnopf("wk-gesch-ki", "KI: Entwurf schreiben")}</div>`;
+      $("#wk-gesch", box).oninput = (e) => (w.geschichte = e.target.value);
+      $("#wk-gesch-ki", box).onclick = async (e) => {
+        if (needKey()) return; const b = e.currentTarget; b.disabled = true; b.textContent = "Schreibt …";
+        try {
+          const d = sich();
+          const text = await ask({ system: systemPrompt(memoryContext(3500)), effort: "low", maxTokens: 1500, messages: [{ role: "user", content: `Schreibe eine knappe Hintergrundgeschichte (höchstens 180 Wörter) für diesen Spielercharakter, passend zur Kampagnenwelt. Name: ${w.name || "?"}. ${d.volk ? `Volk: ${d.volk}.` : ""} ${d.klasse || w.beruf || w.profession ? `Klasse/Beruf: ${d.klasse || w.beruf || w.profession}.` : ""} Konzept: ${w.konzept || "-"}. Am Ende zwei Bindungen oder Ziele als Stichpunkte.` }] });
+          w.geschichte = (w.geschichte ? w.geschichte + "\n\n" : "") + text; render();
+        } catch (err) { toast(errMsg(err), "fehler"); b.disabled = false; b.textContent = "KI: Entwurf schreiben"; }
+      };
+    },
+    pruefen(box, sys, pruef) {
+      const d = sich(), z = (k) => d[k] ?? "–";
+      const kern = wk.sys === "dnd5e" ? [["Trefferpunkte", z("lp")], ["Rüstungsklasse", z("ruestungsklasse")], ["Initiative", vz(d.ini || 0)], ["Bewegung", z("bewegung")], ["Übungsbonus", vz(2)], ["Passive Wahrnehmung", z("wahrnehmung_passiv")], ...(d.zauber_sg ? [["Zauber-SG", d.zauber_sg], ["Zauberangriff", d.zauber_angriff]] : [])]
+        : wk.sys === "coc7" ? [["Trefferpunkte", z("lp")], ["Stabilität", z("stabilitaet")], ["Magiepunkte", z("magiepunkte")], ["Schadensbonus", z("schadensbonus")], ["Statur", z("statur")], ["Bewegung", z("bewegung")], ["Ausweichen", z("ausweichen")]]
+        : [["LeP (KO×2, + Spezieswert)", z("lep_grund")], ["Seelenkraft (+ Spezieswert)", z("sk_grund")], ["Zähigkeit (+ Spezieswert)", z("zk_grund")], ["Ausweichen", z("ausweichen")], ["Initiative", z("ini")]];
+      box.innerHTML = `<h3>${esc(d.name || "Ohne Namen")}</h3><p class="klein">${esc([d.volk, d.klasse, d.hintergrund, d.beruf, d.spezies, d.profession].filter(Boolean).join(" · "))}</p>
+        ${attrTab()}<div class="wk-kern">${kern.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(String(v))}</b></div>`).join("")}</div>
+        ${pruef.length ? `<div class="hinweis"><b>Noch offen:</b><ul>${pruef.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : `<p class="ok-text">✓ Alles vollständig.</p>`}
+        <div class="zeile">${kiKnopf("wk-check", "KI: Regelcheck mit Seitenangaben")}<button id="wk-anlegen">Charakter anlegen</button></div><div id="wk-check-out"></div>
+        ${sys.lizenz ? `<p class="klein">${esc(sys.lizenz)}</p>` : ""}`;
+      $("#wk-check", box).onclick = async (e) => {
+        if (needKey()) return; const b = e.currentTarget; b.disabled = true; b.textContent = "Prüft …";
+        try {
+          const text = await ask({ system: systemPrompt(await kontext("Charakter Erschaffung Regeln " + (d.klasse || d.beruf || ""))), effort: "low", maxTokens: 1500, messages: [{ role: "user", content: `Prüfe diesen Charakter nach den Regeln aus den Auszügen („${S().name}“). Nenne nur echte Fehler oder offene Pflichtwahlen, mit Seitenangabe; wenn alles stimmt, sag das in einem Satz.\n${JSON.stringify(d).slice(0, 4000)}` }] });
+          $("#wk-check-out", box).innerHTML = `<div class="md">${md(text)}</div>`;
+        } catch (err) { toast(errMsg(err), "fehler"); }
+        b.disabled = false; b.textContent = "KI: Regelcheck mit Seitenangaben";
+      };
+      $("#wk-anlegen", box).onclick = () => {
+        if (pruef.length && !confirm(`Es ist noch etwas offen:\n– ${pruef.join("\n– ")}\n\nTrotzdem anlegen? Du kannst alles auf dem Bogen ändern.`)) return;
+        const c = { id: uid(), system: sys.id, vorlage: sys.vorlage(), data: sich() };
+        state.characters.push(c); save(); chOffen = c.id; chSub = "liste"; wk = null;
+        toast(`„${c.data.name || "Charakter"}“ ist angelegt.`); viewCharaktere(main);
+      };
+    },
+  };
+  render();
 }
 
 function sheet(c, relist) {
-  const t = tpl();
+  const t = c.vorlage || tpl();
   const box = $("#ch-bogen");
   box.className = "karte bogen";
   box.innerHTML = `
     <div class="kopf"><h2>${esc(c.data.name || "Neuer Charakter")}</h2>
       <div><button class="zweit" id="s-druck">Drucken</button><button class="zweit" id="s-json">⬇ JSON</button><button class="zweit" id="s-del">Löschen</button></div></div>
-    <div class="klein">${esc(t.system)}</div>
+    <div class="klein">${esc(t.system)}</div>${c.system && SYSTEME[c.system]?.lizenz ? `<div class="klein lizenz">${esc(SYSTEME[c.system].lizenz)}</div>` : ""}
     ${t.sections.map((s) => `<fieldset><legend>${esc(s.title)}</legend><div class="felder">${s.fields.map((f) => field(f, c.data[f.key])).join("")}</div></fieldset>`).join("")}
     ${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).length ? `<fieldset><legend>Weitere Angaben</legend><div class="felder">${Object.keys(c.data).filter((k) => !t.sections.some((s) => s.fields.some((f) => f.key === k))).map((k) => field({ key: k, label: k, type: String(c.data[k]).length > 40 ? "textarea" : "text" }, c.data[k])).join("")}</div></fieldset>` : ""}`;
   box.scrollIntoView({ behavior: "smooth" });

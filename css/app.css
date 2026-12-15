@@ -1030,3 +1030,24 @@ a.w-karte { text-decoration: none; color: inherit; }
 .ab-sub { margin: 0 0 12px; }
 .ab-formular { max-width: 720px; }
 @media (max-width: 900px) { .ki-knopf .lupe { width: 1.5em; height: 1.5em; } }
+
+/* ===== Charakter-Werkstatt ===== */
+.wk-schritte { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; }
+.wk-nav { margin-top: 14px; }
+.wk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.wk-grid label { display: flex; flex-direction: column; font-size: .85rem; }
+.wk-punkt { display: flex; align-items: center; gap: 6px; }
+.wk-punkt span { flex: 1; font-size: .85rem; }
+.wk-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 12px; margin: 6px 0 10px; }
+.wk-checks label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.attr-tab { margin: 10px 0; text-align: center; }
+.attr-tab th, .attr-tab td { text-align: center; padding: 4px 8px; }
+.wk-kern { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+.wk-kern > div { border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; background: var(--flaeche); }
+.wk-kern small { display: block; opacity: .7; }
+.wk-kern b { font-size: 1.2rem; }
+.ok-text { color: var(--ok, #2f6b3a); font-weight: 600; }
+.lizenz { font-size: .72rem; opacity: .7; }
+@media print { .lizenz { display: block; } }
+.wk-grid.punkte { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.wk-punkt button { flex: none; width: auto; }
