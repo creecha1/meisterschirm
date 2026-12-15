@@ -1088,6 +1088,7 @@ a.w-karte { text-decoration: none; color: inherit; }
 .erweitert > summary { cursor: pointer; font-weight: 600; margin: 4px 0 8px; }
 
 /* Freie Quellen */
+.freie .frei-tag { display: inline-block; font-size: .72rem; padding: 0 .4rem; border-radius: .6rem; background: var(--rand, #8884); vertical-align: middle; }
 .freie .frei-zeile { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .45rem 0; border-top: 1px solid var(--rand, #8884); }
 .freie .frei-zeile > div { min-width: 0; }
 .freie .frei-url { flex: 1 1 14rem; min-width: 0; }

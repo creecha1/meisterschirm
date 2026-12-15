@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.30";
+export const VERSION = "1.31";
 export const CHANGELOG = [
+  { v: "1.31", d: "Dezember 2026", t: "Freie Quellen sortiert", p: [
+    "„Freie Regelwerke & Abenteuer“ ist jetzt geordnet: Regelwerke · Abenteuer & Gamebooks · Monsterbücher & Erweiterungen",
+    "Mit Systemwahl (D&D 5e, Pathfinder 2e, Cthulhu, DSA, Shadowrun, Savage Worlds) – in der Bibliothek ist das System der Kampagne vorgewählt",
+    "Zu jedem System gibt es die offiziellen Regelquellen und Suchlinks nach Gratis-Abenteuern; die doppelte Quellenkarte in der Recherche entfällt" ] },
   { v: "1.30", d: "Dezember 2026", t: "Abenteuer kennen ihr Regelwerk", p: [
     "Beim Hochladen eines Abenteuers oder einer Erweiterung erkennt die App, zu welchem Regelwerk es gehört (D&D 5e, Pathfinder 2e, Cthulhu, DSA) – und sagt es dir",
     "Ist sie unsicher, wählst du es in der Bibliotheksliste unter „gehört zu“; das lässt sich jederzeit ändern",

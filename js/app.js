@@ -7,7 +7,7 @@ import { analysiere, analyseSchaetzung, katalogProfil } from "./regelanalyse.js"
 import { SYSTEME, systemFuer, mod as attrMod, vz, wuerfel, wuerfleCoc, PUNKTEKAUF, STANDARD5, F5, AP, FP } from "./systeme.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
-import { HOLEN, LINKS, holeOpen5e, ladeAdresse } from "./freie.js";
+import { HOLEN, ABENTEUER, holeOpen5e, ladeAdresse } from "./freie.js";
 import { importFile, removeDoc, search, formatExcerpts, docText, OCR_SPRACHEN, KINDS, RULE_KINDS, scopedSearch, scopeDocs, scopeIds, readScan, scanEstimate, scanDone, retryFailed } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
@@ -1172,24 +1172,41 @@ function bubble(m, i) {
 // Ansicht: Bibliothek
 // ======================================================================
 // ---------- Freie Quellen: holen, verlinken, von Adresse laden (Bibliothek und Recherche) ----------
-function freieQuellenKarte(sys = "alle") {
-  const passt = (e) => sys === "alle" || e.system === sys || e.system === "alle";
+const SYS_ID = { coc7: "coc", dsa5: "dsa" }; // eingebaute Kampagnen-Systeme → Schlüssel der Recherche-Liste
+function freieQuellenKarte(sys = "alle", { waehlbar = true } = {}) {
+  if (sys !== "alle" && !SYSTEMS[sys]) sys = SYS_ID[sys] || "alle";
+  const passt = (e) => sys === "alle" || e.system === sys;
   const hat = (e) => state.docs.some((d) => d.name === e.name);
-  const holen = HOLEN.filter(passt), links = LINKS.filter(passt);
+  const tag = (k) => (sys === "alle" && SYSTEMS[k] ? `<span class="frei-tag">${esc(SYSTEMS[k].name)}</span> ` : "");
+  const holen = (e) => `<div class="frei-zeile"><div>${tag(e.system)}<b>${esc(e.name)}</b><br><small class="klein">${esc(e.info)} · ${esc(e.lizenz)}</small></div><button class="mini" data-holen="${e.id}" ${hat(e) ? "disabled" : ""}>${hat(e) ? "✓ in der Bibliothek" : "In die Bibliothek holen"}</button></div>`;
+  const link = (name, url, info, k) => `<div class="frei-zeile"><div>${tag(k)}<b>${esc(name)}</b>${info ? `<br><small class="klein">${esc(info)}</small>` : ""}</div><a class="knopf zweit" href="${esc(url)}" target="_blank" rel="noopener">Öffnen ↗</a></div>`;
+  const systeme = Object.entries(SYSTEMS).filter(([k]) => k !== "alle" && (sys === "alle" || k === sys));
+  const regel = [
+    ...HOLEN.filter((e) => e.gruppe === "regel" && passt(e)).map(holen),
+    ...systeme.flatMap(([k, v]) => v.links.map(([t, u]) => link(t, u, "", k))),
+  ];
+  const mehr = HOLEN.filter((e) => e.gruppe === "mehr" && passt(e)).map(holen);
+  const such = (k, v) => `https://www.google.com/search?q=${encodeURIComponent(`${v.q} kostenlos Abenteuer PDF site:drivethrurpg.com`)}`;
+  const abenteuer = [
+    ...ABENTEUER.filter((e) => (e.system === "alle" ? sys === "alle" : passt(e))).map((e) => link(e.name, e.url, e.info, e.system)),
+    ...systeme.map(([k, v]) => link(`Gratis-Abenteuer für ${v.name} suchen`, such(k, v), "Kostenlose Abenteuer bei DriveThruRPG (Filter „kostenlos“).", k)),
+    ...systeme.map(([k, v]) => link(`Freie Ein-Abend-Abenteuer für ${v.name} (itch.io)`, `https://itch.io/search?q=${encodeURIComponent(v.q + " adventure free")}`, "Viele Autoren, die Lizenz steht auf jeder Seite.", k)),
+  ];
   return `<section class="karte freie">
     <h2>Freie Regelwerke & Abenteuer</h2>
-    <p class="klein">Kostenlose Quellen mit freier Lizenz. Was sich direkt laden lässt, kommt mit einem Klick in deine Bibliothek – danach zitiert der Assistent daraus mit Fundstelle.</p>
-    ${holen.length ? `<h3>Mit einem Klick holen</h3>${holen.map((e) => `<div class="frei-zeile"><div><b>${esc(e.name)}</b><br><small class="klein">${esc(e.info)} · ${esc(e.lizenz)}</small></div><button class="mini" data-holen="${e.id}" ${hat(e) ? "disabled" : ""}>${hat(e) ? "✓ in der Bibliothek" : "In die Bibliothek holen"}</button></div>`).join("")}` : ""}
-    <h3>Abenteuer & Gamebooks zum Herunterladen</h3>
-    <p class="klein">Diese Seiten erlauben kein Laden aus der App oder verbieten die Weitergabe: dort herunterladen, dann in der Bibliothek unter „Dateien wählen“ ablegen.</p>
-    ${links.map((e) => `<div class="frei-zeile"><div><b>${esc(e.name)}</b><br><small class="klein">${esc(e.info)}</small></div><a class="knopf zweit" href="${esc(e.url)}" target="_blank" rel="noopener">Öffnen ↗</a></div>`).join("")}
+    <p class="klein">Kostenlose Quellen. Was sich direkt laden lässt, kommt mit einem Klick in deine Bibliothek – danach zitiert der Assistent daraus mit Fundstelle. Bei allen anderen: dort herunterladen und unter „Dateien wählen“ ablegen.</p>
+    ${waehlbar ? `<label>System <select class="frei-sys">${Object.entries(SYSTEMS).map(([k, v]) => `<option value="${k}" ${k === sys ? "selected" : ""}>${k === "alle" ? "Alle Systeme" : esc(v.name)}</option>`).join("")}</select></label>` : ""}
+    <h3>Regelwerke</h3>${regel.join("") || '<p class="klein">Keine Einträge.</p>'}
+    <h3>Abenteuer & Gamebooks</h3>${abenteuer.join("")}
+    ${mehr.length ? `<h3>Monsterbücher & Erweiterungen</h3>${mehr.join("")}` : ""}
     <h3>Von Internetadresse laden</h3>
     <div class="zeile"><input class="frei-url" placeholder="https://… (PDF, Textdatei oder Webseite)"><select class="frei-art" aria-label="Rolle">${kindOptions("gamebook")}</select><button class="frei-lade">Laden</button></div>
     <div class="frei-status klein" role="status"></div>
   </section>`;
 }
 
-function freieQuellenBinden(root, fertig) {
+function freieQuellenBinden(root, fertig, neuZeichnen) {
+  const sw = $(".frei-sys", root); if (sw) sw.onchange = () => neuZeichnen?.(sw.value);
   const st = $(".frei-status", root), say = (t, fehler) => { st.textContent = t; st.classList.toggle("fehler", !!fehler); };
   root.querySelectorAll("[data-holen]").forEach((b) => (b.onclick = async () => {
     const e = HOLEN.find((x) => x.id === b.dataset.holen);
@@ -1240,8 +1257,8 @@ function viewBibliothek(main) {
       : '<p class="leer">Noch keine Bücher geladen.</p>';
   };
   renderDocs();
-  $("#b-frei").innerHTML = freieQuellenKarte();
-  freieQuellenBinden($("#b-frei"), () => viewBibliothek(main));
+  const freiZeigen = (sys = SYS_ID[state.campaign.system] || (SYSTEMS[state.campaign.system] ? state.campaign.system : "alle")) => { $("#b-frei").innerHTML = freieQuellenKarte(sys); freieQuellenBinden($("#b-frei"), () => viewBibliothek(main), freiZeigen); };
+  freiZeigen();
   $("#b-datei").onchange = async (e) => {
     for (const f of e.target.files) {
       try {
@@ -2765,12 +2782,8 @@ function viewRecherche(main) {
       <h3>Direkt suchen <small class="klein">– öffnet einen neuen Tab, kostenlos</small></h3>
       <div id="r-links" class="r-links"></div>
     </section>
-    <section class="karte">
-      <h3>Offizielle und freie Regelquellen</h3>
-      <div id="r-quellen"></div>
-      <p class="klein">Ein gekauftes oder kostenloses Regelwerk als PDF? In der <a href="#bibliothek">Bibliothek</a> laden – dann zitiert der Assistent daraus mit Seitenzahl.</p>
-    </section>`;
-  const freiZeigen = () => { $("#r-frei").innerHTML = freieQuellenKarte(sys); freieQuellenBinden($("#r-frei"), freiZeigen); };
+    `;
+  const freiZeigen = () => { $("#r-frei").innerHTML = freieQuellenKarte(sys, { waehlbar: false }); freieQuellenBinden($("#r-frei"), freiZeigen); };
   freiZeigen();
   const q = () => $("#r-q").value.trim();
   const full = () => [q(), SYSTEMS[sys].q].filter(Boolean).join(" ");
@@ -2781,8 +2794,6 @@ function viewRecherche(main) {
     $("#r-links").innerHTML = q()
       ? all.map(([n, u]) => `<a class="knopf zweit" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")
       : '<p class="klein">Suchbegriff oben eingeben – dann erscheinen hier die Knöpfe.</p>';
-    const groups = sys === "alle" ? Object.entries(SYSTEMS).filter(([k]) => k !== "alle") : [[sys, s]];
-    $("#r-quellen").innerHTML = groups.map(([, g]) => `<div class="r-gruppe"><b>${esc(g.name)}</b>${g.links.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>`).join("");
   };
   links();
   $("#r-q").addEventListener("input", links);

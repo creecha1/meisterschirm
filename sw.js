@@ -1,5 +1,5 @@
 // Offline-Fähigkeit: App-Dateien zwischenspeichern (KI braucht natürlich Internet).
-const CACHE = "meisterschirm-v51";
+const CACHE = "meisterschirm-v52";
 const FILES = ["./", "index.html", "css/app.css", "js/app.js", "js/store.js", "js/ai.js", "js/library.js", "js/dice.js", "js/maps.js", "js/ui.js", "js/glossary.js", "js/handouts.js", "js/sound.js", "js/costs.js", "js/compat.js", "js/oracle.js", "js/campaigns.js", "js/systeme.js", "js/regelanalyse.js", "js/freie.js", "js/icons.js", "js/changelog.js", "js/share.js", "js/fog.js", "js/spieler.js", "spieler.html", "impressum.html", "vendor/peerjs.min.js", "vendor/qrcode.mjs", "icon.svg", "manifest.webmanifest", "vendor/anthropic-sdk.mjs", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
