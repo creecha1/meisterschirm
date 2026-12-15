@@ -1535,13 +1535,29 @@ function charakterWerkstatt(el, main) {
         <div class="k-wege">${Object.values(SYSTEME).map((x) => `<label class="k-weg"><input type="radio" name="wk-sys" value="${x.id}" ${x.id === wk.sys ? "checked" : ""}><b>${esc(x.name)}</b><small>${x.hinweis ? x.hinweis : x.stufe === "offen" ? "Alle Auswahllisten (Völker, Klassen, Hintergrund) sind eingebaut – ohne KI und ohne Buch." : "Nur das Gerüst: Werte, Schritte und Rechnungen. Auswahllisten wie Berufe stehen im Regelwerk – dort nachschlagen und eintragen."}</small></label>`).join("")}</div>
         ${Object.values(state.kataloge || {}).length ? `<h3>Aus deinen Büchern analysiert</h3><div class="k-wege">${Object.values(state.kataloge).map((k) => `<label class="k-weg"><input type="radio" name="wk-sys" value="k:${k.docId}" ${wk.sys === "k:" + k.docId ? "checked" : ""}><b>${esc(k.name)}</b><small>${k.kategorien.map((x) => esc(x.bezeichnung)).join(", ") || "Werte und Formeln"} · analysiert am ${new Date(k.erstellt).toLocaleDateString("de-DE")}</small></label>`).join("")}</div>` : ""}
         <h3>Eigenes Regelwerk analysieren</h3>
+        <div class="hinweis wk-voraus"><b>Zuerst hochladen:</b> Die Analyse liest ein Regelwerk, das schon in deiner Bibliothek liegt (PDF, TXT, Markdown oder HTML). Lade es hier hoch – am besten gleich den Charakterbogen dazu, falls es einen gibt.
+          <div class="zeile"><label class="datei">Regelwerk oder Bogen hochladen<input type="file" id="an-upload" multiple accept=".pdf,.txt,.md,.markdown,.html,.htm"></label><span id="an-upload-status" class="klein"></span></div>
+          <small>Bei eingescannten PDFs musst du die Seiten zuerst lesen lassen (Dialog erscheint nach dem Hochladen).</small></div>
         ${state.docs.some((d) => d.chunks > 0) ? `<div class="wk-analyse">
           <label>Regelwerk <select id="an-doc">${state.docs.filter((d) => d.chunks > 0).map((d) => `<option value="${d.id}" ${d.scan?.pending?.length ? "disabled" : ""}>${esc(d.name)}${d.scan?.pending?.length ? " – Scan noch nicht gelesen" : ""}</option>`).join("")}</select></label>
           <label>Charakterbogen (optional) <select id="an-bogen"><option value="">– keiner –</option>${state.docs.filter((d) => d.chunks > 0).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
           <p class="klein" id="an-schaetz"></p><div class="zeile"><button id="an-los">Analyse starten</button><button class="zweit" id="an-stopp" hidden>Abbrechen</button></div><p class="klein" id="an-status"></p></div>`
-          : `<p class="klein">Lade zuerst dein Regelwerk (und den Charakterbogen, falls vorhanden) in die <a href="#bibliothek">Bibliothek</a>. Dann kann die KI es einmal analysieren; danach stehen Auswahllisten für dieses Buch bereit.</p>`}
+          : `<p class="klein">Noch nichts hochgeladen – sobald ein Buch da ist, erscheint hier die Auswahl mit Kostenschätzung. Du kannst Bücher auch in der <a href="#bibliothek">Bibliothek</a> oder unter Kampagnen → Dokumente hochladen.</p>`}
         ${systemFuer(state.docs.map((d) => d.name)) ? `<p class="klein">Zu deinen geladenen Büchern passt: <b>${esc(SYSTEME[systemFuer(state.docs.map((d) => d.name))].name)}</b>.</p>` : ""}
         ${sys.lizenz ? `<details class="klein"><summary>Lizenzhinweis</summary><p>${esc(sys.lizenz)}</p></details>` : ""}`;
+      $("#an-upload", box).onchange = async (e) => {
+        const st = $("#an-upload-status", box);
+        for (const f of e.target.files) {
+          try {
+            st.textContent = `Lese „${f.name}“ …`;
+            const r = await importFile(f, "regelwerk", (i, n) => (st.textContent = `Lese „${f.name}“: Seite ${i} von ${n}`));
+            (state.campaign.docIds ||= []).push(r.id); save();
+            toast(r.scan ? `„${f.name}“ ist eingescannt: ${r.scan} Seiten ohne Text. Lies die Seiten zuerst.` : `„${f.name}“ ist hochgeladen (${r.pages} Seiten). Jetzt unten auswählen und analysieren.`);
+            if (r.scan) scanDialog(r.id, render);
+          } catch (err) { toast(`${f.name}: ${errMsg(err)}`, "fehler"); }
+        }
+        render();
+      };
       const an = $("#an-los", box);
       if (an) {
         const schaetz = () => { const e = analyseSchaetzung(!!$("#an-bogen", box).value); $("#an-schaetz", box).textContent = `${e.requests} KI-Anfragen${e.usd ? `, geschätzt ${Costs.usd(e.usd[0])} bis ${Costs.usd(e.usd[1])} (günstiges Lesemodell)` : " beim kostenlosen Anbieter"}. Es werden gezielt die Stellen zur Charaktererschaffung gelesen, nicht das ganze Buch.`; };
