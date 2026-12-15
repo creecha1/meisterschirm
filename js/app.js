@@ -4,7 +4,7 @@ import * as Compat from "./compat.js";
 import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as speakText, bookParts, bookEstimate, fillFromBook, oracleForBook } from "./oracle.js";
 import * as Camp from "./campaigns.js";
 import { analysiere, analyseSchaetzung, katalogProfil } from "./regelanalyse.js";
-import { SYSTEME, systemFuer, mod as attrMod, vz, wuerfel, wuerfleCoc, PUNKTEKAUF, STANDARD5, F5 } from "./systeme.js";
+import { SYSTEME, systemFuer, mod as attrMod, vz, wuerfel, wuerfleCoc, PUNKTEKAUF, STANDARD5, F5, AP, FP } from "./systeme.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
 import { importFile, removeDoc, search, formatExcerpts, docText, OCR_SPRACHEN, KINDS, RULE_KINDS, scopedSearch, scopeDocs, scopeIds, readScan, scanEstimate, scanDone, retryFailed } from "./library.js";
@@ -1487,7 +1487,7 @@ function viewCharaktere(main) {
 
 // ---------- Charakter-Werkstatt: Schritt für Schritt, mit festen Rechnungen und optionaler KI ----------
 let wk = null; // { sys, schritt, w }
-const SCHRITT = { system: "Regelwerk", konzept: "Konzept", volk: "Volk", klasse: "Klasse", hintergrund: "Hintergrund", attribute: "Werte", fertigkeiten: "Fertigkeiten", ausruestung: "Ausrüstung", geschichte: "Geschichte", pruefen: "Prüfen", beruf: "Beruf", herkunft: "Herkunft", abgeleitet: "Abgeleitete Werte" };
+const SCHRITT = { system: "Regelwerk", konzept: "Konzept", volk: "Volk", klasse: "Klasse", hintergrund: "Hintergrund", attribute: "Werte", fertigkeiten: "Fertigkeiten", ausruestung: "Ausrüstung", geschichte: "Geschichte", pruefen: "Prüfen", beruf: "Beruf", herkunft: "Herkunft", abgeleitet: "Abgeleitete Werte", ahnen: "Abstammung", klassepf: "Klasse", hgpf: "Hintergrund", boosts: "Attribute", fertigpf: "Fertigkeiten", talentepf: "Talente" };
 function charakterWerkstatt(el, main) {
   if (!wk) wk = { sys: systemFuer(state.docs.map((d) => d.name)) || "dnd5e", schritt: 0, w: { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [], wahl: {}, abg: {} } };
   const S = () => SYSTEME[wk.sys] || (state.kataloge?.[String(wk.sys).slice(2)] ? katalogProfil(state.kataloge[String(wk.sys).slice(2)]) : SYSTEME.dnd5e), w = wk.w;
@@ -1496,12 +1496,13 @@ function charakterWerkstatt(el, main) {
   const ist = () => schritte()[wk.schritt];
   const opt = (liste, sel, leer = "– wählen –") => `<option value="">${leer}</option>${Object.entries(liste).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(v.name)}</option>`).join("")}`;
   const sich = () => { try { return S().berechne(w); } catch { return {}; } };
-  const attrTab = () => { const d = sich(); return `<div class="tabelle-scroll"><table class="tabelle attr-tab"><tr><th></th>${S().attribute.map(([, n, k]) => `<th title="${esc(n)}">${k}</th>`).join("")}</tr><tr><td>Wert</td>${S().attribute.map(([a]) => `<td>${d[a] || "–"}</td>`).join("")}</tr>${wk.sys === "dnd5e" ? `<tr><td>Mod.</td>${S().attribute.map(([a]) => `<td>${d[a + "_mod"] !== undefined ? vz(d[a + "_mod"]) : "–"}</td>`).join("")}</tr>` : ""}</table></div>`; };
+  const attrTab = () => { const d = sich(); return `<div class="tabelle-scroll"><table class="tabelle attr-tab"><tr><th></th>${S().attribute.map(([, n, k]) => `<th title="${esc(n)}">${k}</th>`).join("")}</tr><tr><td>Wert</td>${S().attribute.map(([a]) => `<td>${d[a] || "–"}</td>`).join("")}</tr>${["dnd5e", "pf2"].includes(wk.sys) ? `<tr><td>Mod.</td>${S().attribute.map(([a]) => `<td>${d[a + "_mod"] !== undefined ? vz(d[a + "_mod"]) : "–"}</td>`).join("")}</tr>` : ""}</table></div>`; };
   const kiKnopf = (id, text) => `<button class="zweit" id="${id}" ${hasKey() ? "" : "title=\"Braucht einen KI-Zugang\""}>${text}</button>`;
   const kontext = async (frage) => { const hits = scopeDocs().length ? await scopedSearch(frage, { k: 6 }) : []; return memoryContext(2500) + "\n\n" + formatExcerpts(hits); };
 
   const infoText = (sys) => {
     const kat = sys.katalog, an = analyseSchaetzung(true);
+    if (sys.id === "pf2") return `<p><b>Dieses Regelwerk ist zum großen Teil fest eingebaut</b> (offene ORC-Lizenz): sechs Abstammungen, zwölf Klassen, alle Attributssteigerungen und die Rechnungen für Stufe 1.</p><p>Nicht eingebaut sind Hintergründe, Talente, Zauber und Klassenmerkmale – die trägst du aus deinem Regelwerk ein. Wenn du dein Pathfinder-Regelwerk in die Bibliothek lädst, kann dir die KI dabei helfen (Vorschlag für Ausrüstung, Regelcheck mit Seitenzahl).</p><p class="klein">Stufe 1, Regeln der Player-Core-Fassung (Remaster). Stimmen Werte in deiner Ausgabe anders, ändere sie auf dem Bogen.</p>`;
     if (sys.stufe === "offen") return `<p><b>Dieses Regelwerk ist fest eingebaut.</b> Die Auswahllisten (Völker, Klassen, Hintergrund) und alle Rechnungen sind vorbereitet; du brauchst weder ein Buch noch die KI. Das geht, weil das SRD frei lizenziert ist.</p><p class="klein">Der Assistent zeigt nur den Inhalt der offenen Fassung. Alles Weitere aus deinem Regelwerk (weitere Klassen, Untervölker, Zauber) trägst du von Hand ein.</p>`;
     if (sys.stufe === "analyse") return `<p><b>Aus deinem Regelwerk analysiert</b> („${esc(kat.name)}“, ${new Date(kat.erstellt).toLocaleDateString("de-DE")}${kat.bogenName ? `, Bogen „${esc(kat.bogenName)}“` : ""}).</p><p class="klein">Die Listen und Seitenzahlen stammen aus gezielt gelesenen Stellen des Buches und können unvollständig sein. Fehlt etwas, nimm bei der Auswahl „Anderes“ und trage es selbst ein. Formeln sind Hinweise mit Seitenzahl und werden nicht automatisch gerechnet. Du kannst die Analyse im Schritt „Regelwerk“ erneuern.</p>`;
     return `<p><b>Für dieses Regelwerk sind keine Listen eingebaut.</b> Es ist nicht frei lizenziert, deshalb darf die App seine Inhalte nicht mitliefern. Eingebaut sind nur Werte, Schritte und Rechenformeln.</p>
@@ -1531,7 +1532,7 @@ function charakterWerkstatt(el, main) {
   const SCHRITTE = {
     system(box, sys) {
       box.innerHTML = `<p class="klein">Für welches Regelwerk? Die Rechnungen (Modifikatoren, Trefferpunkte …) sind fest eingebaut, nicht von der KI.</p>
-        <div class="k-wege">${Object.values(SYSTEME).map((x) => `<label class="k-weg"><input type="radio" name="wk-sys" value="${x.id}" ${x.id === wk.sys ? "checked" : ""}><b>${esc(x.name)}</b><small>${x.stufe === "offen" ? "Alle Auswahllisten (Völker, Klassen, Hintergrund) sind eingebaut – ohne KI und ohne Buch." : "Nur das Gerüst: Werte, Schritte und Rechnungen. Auswahllisten wie Berufe stehen im Regelwerk – dort nachschlagen und eintragen."}</small></label>`).join("")}</div>
+        <div class="k-wege">${Object.values(SYSTEME).map((x) => `<label class="k-weg"><input type="radio" name="wk-sys" value="${x.id}" ${x.id === wk.sys ? "checked" : ""}><b>${esc(x.name)}</b><small>${x.hinweis ? x.hinweis : x.stufe === "offen" ? "Alle Auswahllisten (Völker, Klassen, Hintergrund) sind eingebaut – ohne KI und ohne Buch." : "Nur das Gerüst: Werte, Schritte und Rechnungen. Auswahllisten wie Berufe stehen im Regelwerk – dort nachschlagen und eintragen."}</small></label>`).join("")}</div>
         ${Object.values(state.kataloge || {}).length ? `<h3>Aus deinen Büchern analysiert</h3><div class="k-wege">${Object.values(state.kataloge).map((k) => `<label class="k-weg"><input type="radio" name="wk-sys" value="k:${k.docId}" ${wk.sys === "k:" + k.docId ? "checked" : ""}><b>${esc(k.name)}</b><small>${k.kategorien.map((x) => esc(x.bezeichnung)).join(", ") || "Werte und Formeln"} · analysiert am ${new Date(k.erstellt).toLocaleDateString("de-DE")}</small></label>`).join("")}</div>` : ""}
         <h3>Eigenes Regelwerk analysieren</h3>
         ${state.docs.some((d) => d.chunks > 0) ? `<div class="wk-analyse">
@@ -1670,6 +1671,63 @@ function charakterWerkstatt(el, main) {
         } catch (err) { toast(errMsg(err), "fehler"); b.disabled = false; b.textContent = "KI: Werte vorschlagen"; }
       };
     },
+    ahnen(box, sys, _p, neu) {
+      const o = sys.optionen.volk, v = o[w.volk], fix = new Set(v?.boosts || []), A = (a) => AP.find((x) => x[0] === a)[1];
+      w.ahnFrei = (w.ahnFrei || []).filter((a) => !fix.has(a));
+      box.innerHTML = `<label>Abstammung <select id="wk-ahn">${opt(o, w.volk)}</select></label>
+        ${v ? `<div class="treffer"><b>${esc(v.name)}</b><p class="klein">Trefferpunkte der Abstammung: ${v.eigen ? "" : v.hp} · Bewegung ${v.eigen ? "" : v.tempo} · Größe ${v.eigen ? "" : v.groesse}<br>Feste Attributssteigerungen: ${v.boosts.length ? v.boosts.map(A).join(", ") : "keine"} · freie: ${v.frei}</p></div>
+          ${v.eigen ? `<label>Name der Abstammung <input id="wk-ahn-name" value="${esc(w.ahnName || "")}"></label><label>Trefferpunkte der Abstammung <input id="wk-ahn-hp" type="number" value="${w.ahnHp ?? ""}"></label><label>Bewegungsrate <input id="wk-ahn-tempo" value="${esc(w.ahnTempo || "")}"></label>` : ""}
+          <p>Wähle ${v.frei} Attribut${v.frei === 1 ? "" : "e"} für die freie${v.frei === 1 ? "" : "n"} Steigerung${v.frei === 1 ? "" : "en"} <small>(${w.ahnFrei.length}/${v.frei})</small>:</p>
+          <div class="wk-checks">${AP.filter(([a]) => !fix.has(a)).map(([a, n]) => `<label><input type="checkbox" data-af="${a}" ${w.ahnFrei.includes(a) ? "checked" : ""}> ${n}</label>`).join("")}</div>
+          <label>Erbe <input id="wk-erbe" value="${esc(w.erbe || "")}" placeholder="z. B. Felsenzwerg – aus deinem Regelwerk"></label>
+          <p class="klein">Abstammungstalent und Erbe wählst du im Regelwerk; den Namen trägst du hier ein, das Talent im Schritt „Talente“.</p>` : ""}`;
+      $("#wk-ahn", box).onchange = (e) => { w.volk = e.target.value; w.ahnFrei = []; neu(); };
+      $("#wk-ahn-name", box)?.addEventListener("input", (e) => (w.ahnName = e.target.value)); $("#wk-ahn-hp", box)?.addEventListener("input", (e) => (w.ahnHp = Number(e.target.value))); $("#wk-ahn-tempo", box)?.addEventListener("input", (e) => (w.ahnTempo = e.target.value));
+      $("#wk-erbe", box)?.addEventListener("input", (e) => (w.erbe = e.target.value));
+      $$("[data-af]", box).forEach((c) => (c.onchange = () => { const a = c.dataset.af; w.ahnFrei = c.checked ? [...w.ahnFrei, a] : w.ahnFrei.filter((x) => x !== a); if (w.ahnFrei.length > v.frei) w.ahnFrei.shift(); neu(); }));
+    },
+    klassepf(box, sys, _p, neu) {
+      const o = sys.optionen.klasse, k = o[w.klasse], A = (a) => AP.find((x) => x[0] === a)[1];
+      box.innerHTML = `<label>Klasse <select id="wk-kl">${opt(o, w.klasse)}</select></label>
+        ${k ? `<div class="treffer"><b>${esc(k.name)}</b><p class="klein">Trefferpunkte pro Stufe: ${k.hp} · Schlüsselattribut: ${k.key.map(A).join(" oder ")} · Wahrnehmung: ${k.w === 2 ? "Experte" : "geübt"}<br>Rettungswürfe: Zähigkeit ${k.rw.fort === 2 ? "Experte" : "geübt"}, Reflex ${k.rw.ref === 2 ? "Experte" : "geübt"}, Wille ${k.rw.will === 2 ? "Experte" : "geübt"}${k.zau ? ` · Zauberattribut ${A(k.zau)}` : ""}<br>Geübte Fertigkeiten: ${k.n} + Intelligenz-Mod.${k.fest.length ? `, dazu fest ${k.fest.map((x) => FP.find((y) => y[0] === x)[1]).join(", ")}` : ""}</p></div>
+          ${k.key.length > 1 ? `<p>Schlüsselattribut (Steigerung):</p><div class="wk-checks">${k.key.map((a) => `<label><input type="radio" name="wk-key" value="${a}" ${w.klasseBoost === a ? "checked" : ""}> ${A(a)}</label>`).join("")}</div>` : ""}
+          <p class="klein">Klassentalent und Klassenmerkmale (Stufe 1) wählst du im Regelwerk; sie kommen in den Schritt „Talente“.</p>` : ""}`;
+      $("#wk-kl", box).onchange = (e) => { w.klasse = e.target.value; w.klasseBoost = ""; w.fertigkeiten = []; neu(); };
+      $$("[name=wk-key]", box).forEach((r) => (r.onchange = () => { w.klasseBoost = r.value; neu(); }));
+    },
+    hgpf(box, sys, _p, neu) {
+      w.hgBoost ||= [];
+      box.innerHTML = `<label>Hintergrund <input id="wk-hg" value="${esc(w.hgName || "")}" placeholder="z. B. Soldat – aus deinem Regelwerk"></label>
+        <p>Dein Hintergrund gibt zwei Attributssteigerungen (eine aus zwei genannten Attributen, eine frei). Kreuze genau zwei <b>verschiedene</b> an <small>(${w.hgBoost.length}/2)</small>:</p>
+        <div class="wk-checks">${AP.map(([a, n]) => `<label><input type="checkbox" data-hb="${a}" ${w.hgBoost.includes(a) ? "checked" : ""}> ${n}</label>`).join("")}</div>
+        <label>Geübte Fertigkeit des Hintergrunds <select id="wk-hgf"><option value="">– wählen –</option>${FP.map(([k, n]) => `<option value="${k}" ${w.hgFertig === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+        <p class="klein">Hintergründe und ihre Werte stehen im Regelwerk; Fertigkeitstalent und Wissensfertigkeit (Lore) kommen in den Schritt „Talente“.</p>`;
+      $("#wk-hg", box).oninput = (e) => (w.hgName = e.target.value);
+      $("#wk-hgf", box).onchange = (e) => { w.hgFertig = e.target.value; w.fertigkeiten = (w.fertigkeiten || []).filter((x) => x !== w.hgFertig); neu(); };
+      $$("[data-hb]", box).forEach((c) => (c.onchange = () => { const a = c.dataset.hb; w.hgBoost = c.checked ? [...w.hgBoost, a] : w.hgBoost.filter((x) => x !== a); if (w.hgBoost.length > 2) w.hgBoost.shift(); neu(); }));
+    },
+    boosts(box, sys, _p, neu) {
+      w.frei4 ||= [];
+      box.innerHTML = `<p>Zum Schluss <b>vier freie Attributssteigerungen</b> auf vier <b>verschiedene</b> Attribute <small>(${w.frei4.length}/4)</small>. Jede Steigerung zählt +1 auf den Modifikator.</p>
+        <div class="wk-checks">${AP.map(([a, n]) => `<label><input type="checkbox" data-f4="${a}" ${w.frei4.includes(a) ? "checked" : ""}> ${n}</label>`).join("")}</div>${attrTab()}
+        <p class="klein">Abstammung, Hintergrund und Klasse sind schon eingerechnet. Auf Stufe 1 gibt es keine Schwächen (Remaster-Regeln).</p>`;
+      $$("[data-f4]", box).forEach((c) => (c.onchange = () => { const a = c.dataset.f4; w.frei4 = c.checked ? [...w.frei4, a] : w.frei4.filter((x) => x !== a); if (w.frei4.length > 4) w.frei4.shift(); neu(); }));
+    },
+    fertigpf(box, sys, _p, neu) {
+      const k = sys.optionen.klasse[w.klasse]; w.fertigkeiten ||= [];
+      if (!k) { box.innerHTML = `<p class="leer">Wähle zuerst eine Klasse.</p>`; return; }
+      const d = sich(), anz = k.n + d.int_mod, fest = new Set([...k.fest, ...(w.hgFertig ? [w.hgFertig] : [])]), gew = w.fertigkeiten.filter((x) => !fest.has(x));
+      box.innerHTML = `<p class="klein">Schon geübt: <b>${[...fest].map((x) => FP.find((y) => y[0] === x)[1]).join(", ") || "–"}</b></p>
+        <p>Wähle <b>${anz}</b> weitere Fertigkeiten <small>(${gew.length}/${anz}; ${k.n} Klasse + Intelligenz-Mod. ${d.int_mod})</small>:</p>
+        <div class="wk-checks">${FP.map(([x, n]) => `<label><input type="checkbox" data-fz="${x}" ${w.fertigkeiten.includes(x) && !fest.has(x) ? "checked" : ""} ${fest.has(x) ? "disabled" : ""}> ${esc(n)}</label>`).join("")}</div>`;
+      $$("[data-fz]", box).forEach((c) => (c.onchange = () => { const x = c.dataset.fz; w.fertigkeiten = c.checked ? [...w.fertigkeiten, x] : w.fertigkeiten.filter((y) => y !== x); const g = w.fertigkeiten.filter((y) => !fest.has(y)); if (g.length > anz) w.fertigkeiten = w.fertigkeiten.filter((y) => y !== g[0]); neu(); }));
+    },
+    talentepf(box) {
+      box.innerHTML = `<label>Talente (Abstammung, Klasse, Fertigkeit; Stufe 1) <textarea id="wk-tal" rows="5" placeholder="z. B. Abstammungstalent: …&#10;Klassentalent: …&#10;Fertigkeitstalent: …">${esc(w.talente || "")}</textarea></label>
+        <label>Klassen- und Abstammungsmerkmale <textarea id="wk-mer" rows="4">${esc(w.merkmale || "")}</textarea></label>
+        <p class="klein">Diese Auswahl steht im Regelwerk. Hier trägst du sie ein; die KI kann später beim Nachschlagen helfen (Analyse in „Regelwerk“).</p>`;
+      $("#wk-tal", box).oninput = (e) => (w.talente = e.target.value); $("#wk-mer", box).oninput = (e) => (w.merkmale = e.target.value);
+    },
     fertigkeiten(box, sys, _p, neu) {
       const v = sys.optionen.volk[w.volk], k = sys.optionen.klasse[w.klasse], h = sys.optionen.hintergrund[w.hintergrund];
       const fest = new Set([...(v?.fertig || []), ...(h?.fertig || [])]);
@@ -1721,11 +1779,12 @@ function charakterWerkstatt(el, main) {
     },
     pruefen(box, sys, pruef) {
       const d = sich(), z = (k) => d[k] ?? "–";
-      const kern = wk.sys === "dnd5e" ? [["Trefferpunkte", z("lp")], ["Rüstungsklasse", z("ruestungsklasse")], ["Initiative", vz(d.ini || 0)], ["Bewegung", z("bewegung")], ["Übungsbonus", vz(2)], ["Passive Wahrnehmung", z("wahrnehmung_passiv")], ...(d.zauber_sg ? [["Zauber-SG", d.zauber_sg], ["Zauberangriff", d.zauber_angriff]] : [])]
+      const kern = wk.sys === "pf2" ? [["Trefferpunkte", z("lp")], ["Rüstungsklasse (ohne Rüstung)", z("ruestungsklasse")], ["Wahrnehmung", vz(d.wahrnehmung || 0)], ["Bewegung", z("tempo")], ["Klassen-SG", z("klassen_sg")], ...(d.zauber_sg ? [["Zauber-SG", d.zauber_sg], ["Zauberangriff", d.zauber_angriff]] : [])]
+        : wk.sys === "dnd5e" ? [["Trefferpunkte", z("lp")], ["Rüstungsklasse", z("ruestungsklasse")], ["Initiative", vz(d.ini || 0)], ["Bewegung", z("bewegung")], ["Übungsbonus", vz(2)], ["Passive Wahrnehmung", z("wahrnehmung_passiv")], ...(d.zauber_sg ? [["Zauber-SG", d.zauber_sg], ["Zauberangriff", d.zauber_angriff]] : [])]
         : sys.stufe === "analyse" ? sys.katalog.abgeleitet.map((x) => [x.name, d[x.k] === "" || d[x.k] === undefined ? "–" : d[x.k]])
         : wk.sys === "coc7" ? [["Trefferpunkte", z("lp")], ["Stabilität", z("stabilitaet")], ["Magiepunkte", z("magiepunkte")], ["Schadensbonus", z("schadensbonus")], ["Statur", z("statur")], ["Bewegung", z("bewegung")], ["Ausweichen", z("ausweichen")]]
         : [["LeP (KO×2, + Spezieswert)", z("lep_grund")], ["Seelenkraft (+ Spezieswert)", z("sk_grund")], ["Zähigkeit (+ Spezieswert)", z("zk_grund")], ["Ausweichen", z("ausweichen")], ["Initiative", z("ini")]];
-      box.innerHTML = `<h3>${esc(d.name || "Ohne Namen")}</h3><p class="klein">${esc((sys.stufe === "analyse" ? sys.kategorien.map((k) => (d[k.key] === "__anderes" ? "" : d[k.key])) : [d.volk, d.klasse, d.hintergrund, d.beruf, d.spezies, d.profession]).filter(Boolean).join(" · "))}</p>
+      box.innerHTML = `<h3>${esc(d.name || "Ohne Namen")}</h3><p class="klein">${esc((sys.stufe === "analyse" ? sys.kategorien.map((k) => (d[k.key] === "__anderes" ? "" : d[k.key])) : [d.volk, d.abstammung, d.klasse, d.hintergrund, d.beruf, d.spezies, d.profession]).filter(Boolean).join(" · "))}</p>
         ${attrTab()}<div class="wk-kern">${kern.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(String(v))}</b></div>`).join("")}</div>
         ${pruef.length ? `<div class="hinweis"><b>Noch offen:</b><ul>${pruef.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : `<p class="ok-text">✓ Alles vollständig.</p>`}
         <div class="zeile">${kiKnopf("wk-check", "KI: Regelcheck mit Seitenangaben")}<button id="wk-anlegen">Charakter anlegen</button></div><div id="wk-check-out"></div>

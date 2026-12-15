@@ -159,6 +159,93 @@ const TD = {
   ],
 };
 
+// ---------------------------------------------------------------- Pathfinder 2e (Player Core, ORC-Lizenz) – Stufe 1
+const AP = [["str", "Stärke", "STÄ"], ["dex", "Geschicklichkeit", "GES"], ["con", "Konstitution", "KON"], ["int", "Intelligenz", "INT"], ["wis", "Weisheit", "WEI"], ["cha", "Charisma", "CHA"]];
+const FP = [
+  ["akrobatik", "Akrobatik (Acrobatics)", "dex"], ["arkane", "Arkane Künste (Arcana)", "int"], ["athletik", "Athletik (Athletics)", "str"], ["handwerk", "Handwerkskunst (Crafting)", "int"],
+  ["taeuschung", "Täuschung (Deception)", "cha"], ["diplomatie", "Diplomatie (Diplomacy)", "cha"], ["einschuechtern", "Einschüchtern (Intimidation)", "cha"], ["medizin", "Medizin (Medicine)", "wis"],
+  ["natur", "Naturkunde (Nature)", "wis"], ["okkultismus", "Okkultismus (Occultism)", "int"], ["darbietung", "Darbietung (Performance)", "cha"], ["religion", "Religionskunde (Religion)", "wis"],
+  ["gesellschaft", "Gesellschaftskunde (Society)", "int"], ["heimlichkeit", "Heimlichkeit (Stealth)", "dex"], ["ueberleben", "Überleben (Survival)", "wis"], ["diebeskunst", "Diebeskunst (Thievery)", "dex"],
+];
+// hp = Trefferpunkte der Abstammung, frei = freie Attributssteigerungen, boosts = feste (Remaster: ohne Schwächen)
+const VP = {
+  zwerg: { name: "Zwerg", hp: 10, tempo: "6 m", groesse: "Mittel", boosts: ["con", "wis"], frei: 1 },
+  elf: { name: "Elf", hp: 6, tempo: "9 m", groesse: "Mittel", boosts: ["dex", "int"], frei: 1 },
+  gnom: { name: "Gnom", hp: 8, tempo: "7,5 m", groesse: "Klein", boosts: ["con", "cha"], frei: 1 },
+  goblin: { name: "Goblin", hp: 6, tempo: "7,5 m", groesse: "Klein", boosts: ["dex", "cha"], frei: 1 },
+  halbling: { name: "Halbling", hp: 6, tempo: "7,5 m", groesse: "Klein", boosts: ["dex", "wis"], frei: 1 },
+  mensch: { name: "Mensch", hp: 8, tempo: "7,5 m", groesse: "Mittel", boosts: [], frei: 2 },
+  eigen: { name: "Andere Abstammung (Werte aus deinem Regelwerk)", hp: 8, tempo: "7,5 m", groesse: "Mittel", boosts: [], frei: 3, eigen: true },
+};
+// n = zusätzliche geübte Fertigkeiten (plus Intelligenz-Mod.), fest = automatisch geübt, w = Wahrnehmung, rw = Rettungswürfe (1 geübt, 2 Experte), zau = Zauberattribut
+const KP = {
+  alchemist: { name: "Alchemist", hp: 8, key: ["int"], n: 3, fest: ["handwerk"], w: 1, rw: { fort: 2, ref: 2, will: 1 } },
+  barbar: { name: "Barbar", hp: 12, key: ["str"], n: 3, fest: ["athletik"], w: 2, rw: { fort: 2, ref: 1, will: 2 } },
+  barde: { name: "Barde", hp: 8, key: ["cha"], n: 4, fest: ["okkultismus", "darbietung"], w: 2, rw: { fort: 1, ref: 1, will: 2 }, zau: "cha" },
+  champion: { name: "Champion", hp: 10, key: ["str", "dex"], n: 2, fest: ["religion"], w: 1, rw: { fort: 2, ref: 1, will: 2 } },
+  kleriker: { name: "Kleriker", hp: 8, key: ["wis"], n: 2, fest: ["religion"], w: 1, rw: { fort: 1, ref: 1, will: 2 }, zau: "wis" },
+  druide: { name: "Druide", hp: 8, key: ["wis"], n: 2, fest: ["natur"], w: 1, rw: { fort: 1, ref: 1, will: 2 }, zau: "wis" },
+  kaempfer: { name: "Kämpfer", hp: 10, key: ["str", "dex"], n: 3, fest: [], w: 2, rw: { fort: 2, ref: 2, will: 1 } },
+  moench: { name: "Mönch", hp: 10, key: ["str", "dex"], n: 4, fest: [], w: 1, rw: { fort: 2, ref: 2, will: 2 }, ruestung: 2 },
+  waldlaeufer: { name: "Waldläufer", hp: 10, key: ["str", "dex"], n: 4, fest: [], w: 2, rw: { fort: 2, ref: 2, will: 1 } },
+  schurke: { name: "Schurke", hp: 8, key: ["dex"], n: 7, fest: ["heimlichkeit"], w: 2, rw: { fort: 1, ref: 2, will: 2 } },
+  zauberer: { name: "Zauberer", hp: 6, key: ["cha"], n: 2, fest: [], w: 1, rw: { fort: 1, ref: 1, will: 2 }, zau: "cha" },
+  magier: { name: "Magier", hp: 6, key: ["int"], n: 2, fest: ["arkane"], w: 1, rw: { fort: 1, ref: 1, will: 2 }, zau: "int" },
+};
+const RANG = { 0: "ungeübt", 1: "geübt", 2: "Experte" };
+const stufeBonus = (r) => (r === 0 ? 0 : r === 1 ? 3 : 5);
+/** Attributssteigerungen der Quellen zusammenzählen: jeder Modifikator = Anzahl der Steigerungen (Stufe 1). */
+function boostZahl(w) {
+  const v = VP[w.volk], k = KP[w.klasse], m = Object.fromEntries(AP.map(([a]) => [a, 0]));
+  const add = (a) => { if (a in m) m[a]++; };
+  (v?.boosts || []).forEach(add); (w.ahnFrei || []).forEach(add); (w.hgBoost || []).forEach(add); if (w.klasseBoost) add(w.klasseBoost); else if (k?.key.length === 1) add(k.key[0]); (w.frei4 || []).forEach(add);
+  return m;
+}
+function berechneP(w) {
+  const v = VP[w.volk], k = KP[w.klasse], m = boostZahl(w);
+  const fest = new Set([...(k?.fest || []), ...(w.fertigkeiten || []), ...(w.hgFertig ? [w.hgFertig] : [])]);
+  const tr = (key) => (fest.has(key) ? 1 : 0), schluessel = k ? (k.key.length === 1 ? k.key[0] : w.klasseBoost || k.key[0]) : "";
+  const wahr = m.wis + stufeBonus(k?.w ?? 1);
+  const rs = (a, r) => `${vz(m[a] + stufeBonus(r))} (${RANG[r]})`;
+  const fert = FP.map(([key, n, a]) => `${n}: ${vz(m[a] + stufeBonus(tr(key)))}${tr(key) ? " (geübt)" : ""}`).join("\n");
+  const za = k?.zau;
+  return {
+    name: w.name || "", abstammung: v ? (v.eigen ? w.ahnName || v.name : v.name) : "", erbe: w.erbe || "", hintergrund: w.hgName || "", klasse: k?.name || "", stufe: 1, konzept: w.konzept || "",
+    ...Object.fromEntries(AP.map(([a]) => [a, 10 + 2 * m[a]])), ...Object.fromEntries(AP.map(([a]) => [`${a}_mod`, m[a]])),
+    lp: (v ? (v.eigen ? Number(w.ahnHp) || 0 : v.hp) : 0) + (k?.hp || 0) + m.con, tempo: v?.eigen ? w.ahnTempo || "" : v?.tempo || "", groesse: v?.groesse || "",
+    ruestungsklasse: 10 + m.dex + stufeBonus(k?.ruestung ?? 1), wahrnehmung: wahr, klassen_sg: k ? 10 + m[schluessel] + 3 : "", zauber_attribut: za ? AP.find((x) => x[0] === za)[1] : "", zauber_sg: za ? 10 + m[za] + 3 : "", zauber_angriff: za ? vz(m[za] + 3) : "",
+    rettungswuerfe: k ? `Zähigkeit: ${rs("con", k.rw.fort)}\nReflex: ${rs("dex", k.rw.ref)}\nWille: ${rs("wis", k.rw.will)}` : "", fertigkeiten: fert, talente: w.talente || "", merkmale: w.merkmale || "",
+    ausruestung: w.ausruestung || "", geld: "15 GM (Startgeld, wenn dein Regelwerk nichts anderes sagt)", geschichte: w.geschichte || "", ziele: "", notizen: "",
+  };
+}
+function pruefeP(w) {
+  const v = VP[w.volk], k = KP[w.klasse], out = [];
+  if (!w.name) out.push("Es fehlt ein Name.");
+  if (!v) out.push("Es fehlt eine Abstammung."); if (!k) out.push("Es fehlt eine Klasse.");
+  const dist = (l, n, was) => { const x = l || []; if (x.length !== n) out.push(`${was}: ${n} Attribut${n === 1 ? "" : "e"} wählen (gewählt: ${x.length}).`); else if (new Set(x).size !== x.length) out.push(`${was}: Die Steigerungen müssen verschiedene Attribute treffen.`); };
+  if (v) { dist(w.ahnFrei, v.frei, "Abstammung (freie Steigerungen)"); if ([...(v.boosts || []), ...(w.ahnFrei || [])].length !== new Set([...(v.boosts || []), ...(w.ahnFrei || [])]).size) out.push("Abstammung: Die freie Steigerung muss ein anderes Attribut treffen als die festen."); }
+  dist(w.hgBoost, 2, "Hintergrund");
+  if (k?.key.length > 1 && !w.klasseBoost) out.push(`${k.name}: Wähle das Schlüsselattribut (${k.key.map((a) => AP.find((x) => x[0] === a)[1]).join(" oder ")}).`);
+  dist(w.frei4, 4, "Freie Steigerungen (vier)");
+  if (k) { const m = boostZahl(w), anz = k.n + m.int; if ((w.fertigkeiten || []).filter((x) => !k.fest.includes(x)).length !== anz) out.push(`Geübte Fertigkeiten: ${anz} wählen (${k.n} Klasse + Intelligenz-Mod. ${m.int}; gewählt: ${(w.fertigkeiten || []).filter((x) => !k.fest.includes(x)).length}).`); }
+  return out;
+}
+const TP = (system) => ({
+  system,
+  sections: [
+    { title: "Grunddaten", fields: [{ key: "name", label: "Name" }, { key: "spieler", label: "Spieler:in" }, { key: "abstammung", label: "Abstammung" }, { key: "erbe", label: "Erbe" }, { key: "hintergrund", label: "Hintergrund" }, { key: "klasse", label: "Klasse" }, { key: "stufe", label: "Stufe", type: "number" }, { key: "konzept", label: "Konzept", type: "textarea" }] },
+    { title: "Attribute", fields: AP.map(([a, n]) => ({ key: a, label: n, type: "number" })) },
+    { title: "Modifikatoren", fields: AP.map(([a, n]) => ({ key: `${a}_mod`, label: n, type: "number" })) },
+    { title: "Werte", fields: [{ key: "lp", label: "Trefferpunkte", type: "number" }, { key: "ruestungsklasse", label: "Rüstungsklasse (ohne Rüstung)", type: "number" }, { key: "wahrnehmung", label: "Wahrnehmung", type: "number" }, { key: "tempo", label: "Bewegungsrate" }, { key: "groesse", label: "Größe" }, { key: "klassen_sg", label: "Klassen-SG", type: "number" }] },
+    { title: "Zauberwirken", fields: [{ key: "zauber_attribut", label: "Zauberattribut" }, { key: "zauber_sg", label: "Zauber-SG", type: "number" }, { key: "zauber_angriff", label: "Zauberangriff" }, { key: "zauber", label: "Zauber & Zaubertricks", type: "textarea" }] },
+    { title: "Rettungswürfe & Fertigkeiten", fields: [{ key: "rettungswuerfe", label: "Rettungswürfe", type: "textarea" }, { key: "fertigkeiten", label: "Fertigkeiten", type: "textarea" }] },
+    { title: "Talente & Merkmale", fields: [{ key: "talente", label: "Talente (Abstammung, Klasse, Fertigkeit)", type: "textarea" }, { key: "merkmale", label: "Klassen- und Abstammungsmerkmale", type: "textarea" }] },
+    { title: "Ausrüstung", fields: [{ key: "waffen", label: "Waffen", type: "textarea" }, { key: "ausruestung", label: "Ausrüstung", type: "textarea" }, { key: "geld", label: "Geld" }] },
+    { title: "Geschichte", fields: [{ key: "geschichte", label: "Hintergrundgeschichte", type: "textarea" }, { key: "ziele", label: "Ziele & Bindungen", type: "textarea" }, { key: "notizen", label: "Notizen", type: "textarea" }] },
+  ],
+});
+export const LIZENZ_PF2 = "Dieses Werk verwendet Regeln aus Pathfinder Second Edition (Player Core, Remaster) von Paizo Inc., lizenziert unter der ORC-Lizenz (https://paizo.com/orclicense). Pathfinder ist eine Marke von Paizo Inc. Namen und Werte wurden ins Deutsche übertragen und gekürzt; Talente, Zauber und Klassenmerkmale bitte im Regelwerk nachschlagen.";
+
 export const LIZENZ_5E = "Dieses Werk enthält Material aus dem System Reference Document 5.1 („SRD 5.1“) von Wizards of the Coast LLC (https://dnd.wizards.com/resources/systems-reference-document), lizenziert unter der Creative-Commons-Lizenz Namensnennung 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode). Namen und Kurzfassungen wurden ins Deutsche übertragen.";
 
 /**
@@ -170,8 +257,14 @@ export const SYSTEME = {
     id: "dnd5e", name: "D&D 5e (SRD 5.1)", stufe: "offen", lizenz: LIZENZ_5E, erkennen: /D\s?&\s?D|dungeons|5e\b|5\. ?edition/i,
     attribute: A5, methoden: [{ id: "standard", name: "Standardwerte (15, 14, 13, 12, 10, 8)" }, { id: "punkte", name: "Punktekauf (27 Punkte)" }, { id: "wuerfeln", name: "Würfeln (4W6, niedrigsten streichen)" }, { id: "manuell", name: "Von Hand eintragen" }],
     schritte: ["system", "konzept", "volk", "klasse", "hintergrund", "attribute", "fertigkeiten", "ausruestung", "geschichte", "pruefen"],
-    optionen: { volk: V5, klasse: K5, hintergrund: H5 }, fertigkeiten: F5, berechne: berechne5, pruefe: pruefe5, vorlage: () => T5("D&D 5e (SRD 5.1)"),
+    hinweis: "Alle Auswahllisten (Völker mit Untervölkern, zwölf Klassen, Hintergrund) und die Rechnungen sind eingebaut – ohne KI und ohne Buch.", optionen: { volk: V5, klasse: K5, hintergrund: H5 }, fertigkeiten: F5, berechne: berechne5, pruefe: pruefe5, vorlage: () => T5("D&D 5e (SRD 5.1)"),
     begriffe: { volk: "Volk", klasse: "Klasse", hintergrund: "Hintergrund" },
+  },
+  pf2: {
+    id: "pf2", name: "Pathfinder 2e (Player Core, Stufe 1)", stufe: "offen", lizenz: LIZENZ_PF2, erkennen: /pathfinder|\bPF2\b|paizo/i,
+    attribute: AP, methoden: [{ id: "steigerungen", name: "Attributssteigerungen (Abstammung, Hintergrund, Klasse, vier frei)" }],
+    schritte: ["system", "konzept", "ahnen", "klassepf", "hgpf", "boosts", "fertigpf", "talentepf", "ausruestung", "geschichte", "pruefen"],
+    hinweis: "Sechs Abstammungen, zwölf Klassen, Attributssteigerungen und Rechnungen für Stufe 1 sind eingebaut. Hintergründe, Talente und Zauber trägst du aus deinem Regelwerk ein.", optionen: { volk: VP, klasse: KP }, fertigkeiten: FP, berechne: berechneP, pruefe: pruefeP, vorlage: () => TP("Pathfinder 2e (Player Core)"), begriffe: { volk: "Abstammung", klasse: "Klasse" },
   },
   coc7: {
     id: "coc7", name: "Call of Cthulhu 7. Edition (Gerüst)", stufe: "geruest", lizenz: "", erkennen: /cthulhu|call of|cthulhu 7|chaosium|pegasus/i,
@@ -188,4 +281,4 @@ export const SYSTEME = {
 };
 /** Welches System passt zu den geladenen Büchern? (Name der Bücher gegen die Erkennung) */
 export function systemFuer(namen) { const t = namen.join(" "); return Object.values(SYSTEME).find((s) => s.erkennen.test(t))?.id || ""; }
-export { A5, F5, V5, K5, H5, AC, AD, vz, sum };
+export { A5, F5, V5, K5, H5, AC, AD, AP, FP, VP, KP, vz, sum };

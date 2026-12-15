@@ -2,6 +2,10 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.24 – Dezember 2026: Pathfinder 2e fest eingebaut
+- Pathfinder 2e (Player Core, Stufe 1) ist fest eingebaut: sechs Abstammungen, zwölf Klassen, alle Attributssteigerungen (Abstammung, Hintergrund, Klasse, vier frei) und die Rechnungen für Trefferpunkte, Rüstungsklasse, Wahrnehmung, Rettungswürfe, Fertigkeiten, Klassen- und Zauber-SG
+- Hintergründe, Talente, Zauber und Klassenmerkmale trägst du aus deinem Regelwerk ein (Analyse und KI helfen dabei); offene ORC-Lizenz, Hinweis in der App
+
 ## 1.23 – Dezember 2026: Charaktere nach deinem Regelwerk
 - Charakter-Werkstatt: kleiner Info-Knopf „i“ rechts neben der Überschrift – bei fest eingebauten Regelwerken erklärt er, was eingebaut ist; bei allen anderen (rot markiert) erklärt er, wie man Regelwerk und Charakterbogen hochlädt und analysieren lässt
 - Neu: einmalige Analyse des eigenen Regelwerks (und optional des Charakterbogens): Schritte, Auswahllisten (Spezies/Klassen/Berufe/Hintergründe mit Seitenzahlen), Werte samt Würfelmethode, Formeln und Bogenvorlage – mit Kostenschätzung vorab, Abbrechen, gespeichert auf dem Gerät

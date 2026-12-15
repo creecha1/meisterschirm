@@ -1,6 +1,9 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.23";
+export const VERSION = "1.24";
 export const CHANGELOG = [
+  { v: "1.24", d: "Dezember 2026", t: "Pathfinder 2e fest eingebaut", p: [
+    "Pathfinder 2e (Player Core, Stufe 1) ist fest eingebaut: sechs Abstammungen, zwölf Klassen, alle Attributssteigerungen (Abstammung, Hintergrund, Klasse, vier frei) und die Rechnungen für Trefferpunkte, Rüstungsklasse, Wahrnehmung, Rettungswürfe, Fertigkeiten, Klassen- und Zauber-SG",
+    "Hintergründe, Talente, Zauber und Klassenmerkmale trägst du aus deinem Regelwerk ein (Analyse und KI helfen dabei); offene ORC-Lizenz, Hinweis in der App" ] },
   { v: "1.23", d: "Dezember 2026", t: "Charaktere nach deinem Regelwerk", p: [
     "Charakter-Werkstatt: kleiner Info-Knopf „i“ rechts neben der Überschrift – bei fest eingebauten Regelwerken erklärt er, was eingebaut ist; bei allen anderen (rot markiert) erklärt er, wie man Regelwerk und Charakterbogen hochlädt und analysieren lässt",
     "Neu: einmalige Analyse des eigenen Regelwerks (und optional des Charakterbogens): Schritte, Auswahllisten (Spezies/Klassen/Berufe/Hintergründe mit Seitenzahlen), Werte samt Würfelmethode, Formeln und Bogenvorlage – mit Kostenschätzung vorab, Abbrechen, gespeichert auf dem Gerät",
