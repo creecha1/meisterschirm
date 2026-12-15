@@ -3,6 +3,7 @@ import { ask, askJSON, research, systemPrompt, hasKey, testKey, usesClaude } fro
 import * as Compat from "./compat.js";
 import { viewOrakel, prepSection, bindPrep, genPrep, box as OracleBox, speak as speakText, bookParts, bookEstimate, fillFromBook, oracleForBook } from "./oracle.js";
 import * as Camp from "./campaigns.js";
+import { analysiere, analyseSchaetzung, katalogProfil } from "./regelanalyse.js";
 import { SYSTEME, systemFuer, mod as attrMod, vz, wuerfel, wuerfleCoc, PUNKTEKAUF, STANDARD5, F5 } from "./systeme.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
@@ -1486,10 +1487,11 @@ function viewCharaktere(main) {
 
 // ---------- Charakter-Werkstatt: Schritt für Schritt, mit festen Rechnungen und optionaler KI ----------
 let wk = null; // { sys, schritt, w }
-const SCHRITT = { system: "Regelwerk", konzept: "Konzept", volk: "Volk", klasse: "Klasse", hintergrund: "Hintergrund", attribute: "Werte", fertigkeiten: "Fertigkeiten", ausruestung: "Ausrüstung", geschichte: "Geschichte", pruefen: "Prüfen", beruf: "Beruf", herkunft: "Herkunft" };
+const SCHRITT = { system: "Regelwerk", konzept: "Konzept", volk: "Volk", klasse: "Klasse", hintergrund: "Hintergrund", attribute: "Werte", fertigkeiten: "Fertigkeiten", ausruestung: "Ausrüstung", geschichte: "Geschichte", pruefen: "Prüfen", beruf: "Beruf", herkunft: "Herkunft", abgeleitet: "Abgeleitete Werte" };
 function charakterWerkstatt(el, main) {
-  if (!wk) wk = { sys: systemFuer(state.docs.map((d) => d.name)) || "dnd5e", schritt: 0, w: { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [] } };
-  const S = () => SYSTEME[wk.sys], w = wk.w;
+  if (!wk) wk = { sys: systemFuer(state.docs.map((d) => d.name)) || "dnd5e", schritt: 0, w: { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [], wahl: {}, abg: {} } };
+  const S = () => SYSTEME[wk.sys] || (state.kataloge?.[String(wk.sys).slice(2)] ? katalogProfil(state.kataloge[String(wk.sys).slice(2)]) : SYSTEME.dnd5e), w = wk.w;
+  const label = (k) => (k.startsWith("kat:") ? S().kategorien.find((x) => "kat:" + x.key === k)?.bezeichnung || "Auswahl" : SCHRITT[k] || k);
   const schritte = () => S().schritte;
   const ist = () => schritte()[wk.schritt];
   const opt = (liste, sel, leer = "– wählen –") => `<option value="">${leer}</option>${Object.entries(liste).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(v.name)}</option>`).join("")}`;
@@ -1498,32 +1500,66 @@ function charakterWerkstatt(el, main) {
   const kiKnopf = (id, text) => `<button class="zweit" id="${id}" ${hasKey() ? "" : "title=\"Braucht einen KI-Zugang\""}>${text}</button>`;
   const kontext = async (frage) => { const hits = scopeDocs().length ? await scopedSearch(frage, { k: 6 }) : []; return memoryContext(2500) + "\n\n" + formatExcerpts(hits); };
 
+  const infoText = (sys) => {
+    const kat = sys.katalog, an = analyseSchaetzung(true);
+    if (sys.stufe === "offen") return `<p><b>Dieses Regelwerk ist fest eingebaut.</b> Die Auswahllisten (Völker, Klassen, Hintergrund) und alle Rechnungen sind vorbereitet; du brauchst weder ein Buch noch die KI. Das geht, weil das SRD frei lizenziert ist.</p><p class="klein">Der Assistent zeigt nur den Inhalt der offenen Fassung. Alles Weitere aus deinem Regelwerk (weitere Klassen, Untervölker, Zauber) trägst du von Hand ein.</p>`;
+    if (sys.stufe === "analyse") return `<p><b>Aus deinem Regelwerk analysiert</b> („${esc(kat.name)}“, ${new Date(kat.erstellt).toLocaleDateString("de-DE")}${kat.bogenName ? `, Bogen „${esc(kat.bogenName)}“` : ""}).</p><p class="klein">Die Listen und Seitenzahlen stammen aus gezielt gelesenen Stellen des Buches und können unvollständig sein. Fehlt etwas, nimm bei der Auswahl „Anderes“ und trage es selbst ein. Formeln sind Hinweise mit Seitenzahl und werden nicht automatisch gerechnet. Du kannst die Analyse im Schritt „Regelwerk“ erneuern.</p>`;
+    return `<p><b>Für dieses Regelwerk sind keine Listen eingebaut.</b> Es ist nicht frei lizenziert, deshalb darf die App seine Inhalte nicht mitliefern. Eingebaut sind nur Werte, Schritte und Rechenformeln.</p>
+      <p>So bekommst du trotzdem Auswahllisten und Hilfe der KI: Lade dein <b>Regelwerk</b> und, wenn dabei, den <b>Charakterbogen</b> in die Bibliothek (Kampagnen → Dokumente oder Bibliothek). Im Schritt „Regelwerk“ startest du dann einmal die <b>Analyse</b> (${an.usd ? `etwa ${Costs.usd(an.usd[0])} bis ${Costs.usd(an.usd[1])}, ` : ""}${an.requests} Anfragen mit dem günstigen Lesemodell). Danach sind Schritte, Klassen/Berufe, Werte und Formeln samt Seitenzahlen auf diesem Gerät gespeichert und der Assistent ist sofort bereit.</p>
+      <p class="klein">Die Daten bleiben bei dir und sind nicht Teil der App.</p>`;
+  };
   const render = () => {
     const sys = S(), id = ist(), pruef = sys.pruefe(w);
     el.innerHTML = `
       <section class="karte wk">
-        <h2>Charakter erschaffen</h2>
-        <nav class="wk-schritte" aria-label="Schritte">${schritte().map((k, i) => `<button class="chip ${i === wk.schritt ? "an" : ""}" data-schritt="${i}">${i + 1} ${SCHRITT[k]}</button>`).join("")}</nav>
+        <div class="wk-kopf"><h2>Charakter erschaffen</h2><button class="info-i ${sys.stufe === "offen" ? "" : "hinweis-punkt"}" id="wk-i" aria-label="Info zu diesem Regelwerk" aria-expanded="${!!wk.info}" title="Info zu diesem Regelwerk">i</button></div>
+        <div class="wk-info" id="wk-info" ${wk.info ? "" : "hidden"}>${infoText(sys)}</div>
+        <nav class="wk-schritte" aria-label="Schritte">${schritte().map((k, i) => `<button class="chip ${i === wk.schritt ? "an" : ""}" data-schritt="${i}">${i + 1} ${esc(label(k))}</button>`).join("")}</nav>
         <div id="wk-inhalt"></div>
         <div class="zeile wk-nav"><button class="zweit" id="wk-zurueck" ${wk.schritt ? "" : "disabled"}>‹ Zurück</button>${wk.schritt < schritte().length - 1 ? `<button id="wk-weiter">Weiter ›</button>` : ""}<button class="zweit" id="wk-neu" title="Alle Eingaben dieses Assistenten verwerfen">Neu beginnen</button></div>
       </section>`;
     const box = $("#wk-inhalt", el);
+    $("#wk-i", el).onclick = () => { wk.info = !wk.info; $("#wk-info", el).hidden = !wk.info; $("#wk-i", el).setAttribute("aria-expanded", !!wk.info); };
     $$("[data-schritt]", el).forEach((b) => (b.onclick = () => { wk.schritt = Number(b.dataset.schritt); render(); }));
     $("#wk-zurueck", el).onclick = () => { wk.schritt--; render(); };
     $("#wk-weiter")?.addEventListener("click", () => { wk.schritt++; render(); });
     $("#wk-neu", el).onclick = () => { if (confirm("Alle Eingaben verwerfen und von vorn beginnen?")) { wk = null; charakterWerkstatt(el, main); } };
     const neu = () => { const y = el.scrollTop; render(); void y; };
-    SCHRITTE[id]?.(box, sys, pruef, neu);
+    (SCHRITTE[id] || (id.startsWith("kat:") && SCHRITTE.kat))?.(box, sys, pruef, neu, id);
   };
 
   const SCHRITTE = {
     system(box, sys) {
       box.innerHTML = `<p class="klein">Für welches Regelwerk? Die Rechnungen (Modifikatoren, Trefferpunkte …) sind fest eingebaut, nicht von der KI.</p>
         <div class="k-wege">${Object.values(SYSTEME).map((x) => `<label class="k-weg"><input type="radio" name="wk-sys" value="${x.id}" ${x.id === wk.sys ? "checked" : ""}><b>${esc(x.name)}</b><small>${x.stufe === "offen" ? "Alle Auswahllisten (Völker, Klassen, Hintergrund) sind eingebaut – ohne KI und ohne Buch." : "Nur das Gerüst: Werte, Schritte und Rechnungen. Auswahllisten wie Berufe stehen im Regelwerk – dort nachschlagen und eintragen."}</small></label>`).join("")}</div>
+        ${Object.values(state.kataloge || {}).length ? `<h3>Aus deinen Büchern analysiert</h3><div class="k-wege">${Object.values(state.kataloge).map((k) => `<label class="k-weg"><input type="radio" name="wk-sys" value="k:${k.docId}" ${wk.sys === "k:" + k.docId ? "checked" : ""}><b>${esc(k.name)}</b><small>${k.kategorien.map((x) => esc(x.bezeichnung)).join(", ") || "Werte und Formeln"} · analysiert am ${new Date(k.erstellt).toLocaleDateString("de-DE")}</small></label>`).join("")}</div>` : ""}
+        <h3>Eigenes Regelwerk analysieren</h3>
+        ${state.docs.some((d) => d.chunks > 0) ? `<div class="wk-analyse">
+          <label>Regelwerk <select id="an-doc">${state.docs.filter((d) => d.chunks > 0).map((d) => `<option value="${d.id}" ${d.scan?.pending?.length ? "disabled" : ""}>${esc(d.name)}${d.scan?.pending?.length ? " – Scan noch nicht gelesen" : ""}</option>`).join("")}</select></label>
+          <label>Charakterbogen (optional) <select id="an-bogen"><option value="">– keiner –</option>${state.docs.filter((d) => d.chunks > 0).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
+          <p class="klein" id="an-schaetz"></p><div class="zeile"><button id="an-los">Analyse starten</button><button class="zweit" id="an-stopp" hidden>Abbrechen</button></div><p class="klein" id="an-status"></p></div>`
+          : `<p class="klein">Lade zuerst dein Regelwerk (und den Charakterbogen, falls vorhanden) in die <a href="#bibliothek">Bibliothek</a>. Dann kann die KI es einmal analysieren; danach stehen Auswahllisten für dieses Buch bereit.</p>`}
         ${systemFuer(state.docs.map((d) => d.name)) ? `<p class="klein">Zu deinen geladenen Büchern passt: <b>${esc(SYSTEME[systemFuer(state.docs.map((d) => d.name))].name)}</b>.</p>` : ""}
-        <p class="klein">Anderes Regelwerk? Bald: einmalige Kurzanalyse deines Regelwerks, danach stehen Auswahllisten für dieses Buch bereit. Bis dahin: „Meine Charaktere“ → „Aus Konzept erzeugen“.</p>
         ${sys.lizenz ? `<details class="klein"><summary>Lizenzhinweis</summary><p>${esc(sys.lizenz)}</p></details>` : ""}`;
-      $$("[name=wk-sys]", box).forEach((r) => (r.onchange = () => { wk.sys = r.value; wk.schritt = 0; wk.w = { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [] }; render(); }));
+      const an = $("#an-los", box);
+      if (an) {
+        const schaetz = () => { const e = analyseSchaetzung(!!$("#an-bogen", box).value); $("#an-schaetz", box).textContent = `${e.requests} KI-Anfragen${e.usd ? `, geschätzt ${Costs.usd(e.usd[0])} bis ${Costs.usd(e.usd[1])} (günstiges Lesemodell)` : " beim kostenlosen Anbieter"}. Es werden gezielt die Stellen zur Charaktererschaffung gelesen, nicht das ganze Buch.`; };
+        schaetz(); $("#an-bogen", box).onchange = schaetz;
+        let ctl = null;
+        $("#an-stopp", box).onclick = () => ctl?.abort();
+        an.onclick = async () => {
+          if (needKey()) return;
+          const dok = $("#an-doc", box).value, bogen = $("#an-bogen", box).value, e = analyseSchaetzung(!!bogen);
+          if (!confirm(`„${state.docs.find((d) => d.id === dok).name}“ analysieren?\n\n${e.requests} KI-Anfragen${e.usd ? `, geschätzt ${Costs.usd(e.usd[0])} bis ${Costs.usd(e.usd[1])}` : ""}. Das Ergebnis wird auf diesem Gerät gespeichert; du kannst abbrechen.`)) return;
+          ctl = new AbortController(); an.disabled = true; $("#an-stopp", box).hidden = false;
+          try {
+            const k = await analysiere(dok, bogen, { signal: ctl.signal, onProgress: (t) => ($("#an-status", box).textContent = t) });
+            wk.sys = "k:" + k.docId; wk.schritt = 0; wk.w = { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [], wahl: {}, abg: {} }; wk.info = true;
+            toast(`„${k.name}“ ist analysiert: ${k.kategorien.map((x) => `${x.eintraege.length} ${x.bezeichnung}`).join(", ") || "Werte und Formeln"}.`); render();
+          } catch (err) { toast(ctl.signal.aborted ? "Abgebrochen – es wurde nichts gespeichert." : errMsg(err), ctl.signal.aborted ? "info" : "fehler"); an.disabled = false; $("#an-stopp", box).hidden = true; $("#an-status", box).textContent = ""; }
+        };
+      }
+      $$("[name=wk-sys]", box).forEach((r) => (r.onchange = () => { wk.sys = r.value; wk.schritt = 0; wk.w = { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [], wahl: {}, abg: {} }; render(); }));
     },
     konzept(box) {
       box.innerHTML = `<label>Name <input id="wk-name" value="${esc(w.name || "")}" placeholder="z. B. Mara Eisenfaust"></label>
@@ -1598,10 +1634,41 @@ function charakterWerkstatt(el, main) {
         $("#wk-glueck-w", ziel).onclick = () => { w.glueck = wuerfel(3, 6).reduce((x, y) => x + y, 0) * 5; neu(); };
         $("#wk-glueck", ziel).onchange = (e) => (w.glueck = Number(e.target.value));
         $$("[data-a]", ziel).forEach((i) => (i.onchange = () => { w.attr[i.dataset.a] = Number(i.value); neu(); }));
+      } else if (/^m\d/.test(m)) {
+        const me = sys.methoden.find((x) => x.id === m);
+        ziel.innerHTML = `<p class="klein">${esc(me.beschreibung || "")}${me.seite ? ` (S. ${me.seite})` : ""}</p><div class="wk-grid">${A.map(([a, n]) => `<label>${n}<span class="wk-zeile"><input type="number" data-a="${a}" value="${w.attr[a] ?? ""}">${me.wurf ? `<button class="mini zweit" data-w="${a}" title="${esc(me.wurf)} würfeln" aria-label="${n} würfeln">🎲</button>` : ""}</span></label>`).join("")}</div>`;
+        $$("[data-a]", ziel).forEach((i) => (i.onchange = () => { w.attr[i.dataset.a] = Number(i.value); neu(); }));
+        $$("[data-w]", ziel).forEach((b) => (b.onclick = () => { try { w.attr[b.dataset.w] = roll(me.wurf).total; neu(); } catch { toast("Der Würfelausdruck „" + me.wurf + "“ ließ sich nicht würfeln – bitte von Hand eintragen.", "warn"); } }));
       } else if (m) {
         ziel.innerHTML = `<div class="wk-grid">${A.map(([a, n]) => `<label>${n}<input type="number" data-a="${a}" value="${w.attr[a] ?? ""}"></label>`).join("")}</div>`;
         $$("[data-a]", ziel).forEach((i) => (i.onchange = () => { w.attr[i.dataset.a] = Number(i.value); neu(); }));
       }
+    },
+    kat(box, sys, _p, neu, id) {
+      const k = sys.kategorien.find((x) => "kat:" + x.key === id); if (!k) return;
+      const sel = w.wahl[k.key] || "", e = k.eintraege.find((x) => x.name === sel);
+      box.innerHTML = `<label>${esc(k.bezeichnung)} <select id="wk-kat"><option value="">– wählen –</option>${k.eintraege.map((x) => `<option value="${esc(x.name)}" ${x.name === sel ? "selected" : ""}>${esc(x.name)}${x.seite ? ` (S. ${x.seite})` : ""}</option>`).join("")}<option value="__anderes" ${sel && !e ? "selected" : ""}>Anderes (selbst eintragen) …</option></select></label>
+        ${e ? `<div class="treffer"><b>${esc(e.name)}</b><p class="klein">${esc(e.beschreibung || "")}${e.seite ? ` · Regelwerk S. ${e.seite}` : ""}</p></div>` : ""}
+        ${sel && !e ? `<label>Eigener Eintrag <input id="wk-kat-frei" value="${sel === "__anderes" ? "" : esc(sel)}"></label>` : ""}
+        <p class="klein">${k.eintraege.length} Einträge aus deinem Buch gelesen. Die Beschreibung ist eine Kurzfassung – Einzelheiten stehen auf der angegebenen Seite.</p>`;
+      $("#wk-kat", box).onchange = (ev) => { w.wahl[k.key] = ev.target.value === "__anderes" ? "__anderes" : ev.target.value; neu(); };
+      $("#wk-kat-frei", box)?.addEventListener("input", (ev) => (w.wahl[k.key] = ev.target.value || "__anderes"));
+    },
+    abgeleitet(box, sys) {
+      const l = sys.katalog.abgeleitet;
+      box.innerHTML = `<p class="klein">So berechnet dein Regelwerk diese Werte. Die App rechnet hier nicht selbst: Lies die Formel, trage das Ergebnis ein – oder lass dir von der KI einen Vorschlag machen und prüfe ihn.</p>
+        ${l.map((x) => `<label>${esc(x.name)} <small>${esc(x.formel || "")}${x.seite ? ` (S. ${x.seite})` : ""}</small><input data-abg="${x.k}" value="${esc(w.abg[x.k] ?? "")}"></label>`).join("")}
+        <div class="zeile">${kiKnopf("wk-abg-ki", "KI: Werte vorschlagen")}</div>`;
+      $$("[data-abg]", box).forEach((i) => (i.oninput = () => (w.abg[i.dataset.abg] = i.value)));
+      $("#wk-abg-ki", box).onclick = async (e) => {
+        if (needKey()) return; const b = e.currentTarget; b.disabled = true; b.textContent = "Rechnet …";
+        try {
+          const d = sich();
+          const j = await askJSON({ system: systemPrompt(""), effort: "low", maxTokens: 1500, prompt: `Berechne die abgeleiteten Werte dieses Charakters nach den angegebenen Formeln („${sys.katalog.name}“). Rechne sorgfältig; ist ein Wert nicht aus den Angaben ableitbar, lass ihn leer.\nCHARAKTER: ${JSON.stringify(d).slice(0, 2500)}\nFORMELN: ${JSON.stringify(l.map((x) => ({ k: x.k, name: x.name, formel: x.formel }))).slice(0, 3000)}\nJSON-Objekt: {"<k>": Zahl oder Text}` });
+          for (const x of l) if (j?.[x.k] !== undefined && j[x.k] !== "") w.abg[x.k] = j[x.k];
+          toast("Vorschläge eingetragen – bitte prüfen."); render();
+        } catch (err) { toast(errMsg(err), "fehler"); b.disabled = false; b.textContent = "KI: Werte vorschlagen"; }
+      };
     },
     fertigkeiten(box, sys, _p, neu) {
       const v = sys.optionen.volk[w.volk], k = sys.optionen.klasse[w.klasse], h = sys.optionen.hintergrund[w.hintergrund];
@@ -1655,9 +1722,10 @@ function charakterWerkstatt(el, main) {
     pruefen(box, sys, pruef) {
       const d = sich(), z = (k) => d[k] ?? "–";
       const kern = wk.sys === "dnd5e" ? [["Trefferpunkte", z("lp")], ["Rüstungsklasse", z("ruestungsklasse")], ["Initiative", vz(d.ini || 0)], ["Bewegung", z("bewegung")], ["Übungsbonus", vz(2)], ["Passive Wahrnehmung", z("wahrnehmung_passiv")], ...(d.zauber_sg ? [["Zauber-SG", d.zauber_sg], ["Zauberangriff", d.zauber_angriff]] : [])]
+        : sys.stufe === "analyse" ? sys.katalog.abgeleitet.map((x) => [x.name, d[x.k] === "" || d[x.k] === undefined ? "–" : d[x.k]])
         : wk.sys === "coc7" ? [["Trefferpunkte", z("lp")], ["Stabilität", z("stabilitaet")], ["Magiepunkte", z("magiepunkte")], ["Schadensbonus", z("schadensbonus")], ["Statur", z("statur")], ["Bewegung", z("bewegung")], ["Ausweichen", z("ausweichen")]]
         : [["LeP (KO×2, + Spezieswert)", z("lep_grund")], ["Seelenkraft (+ Spezieswert)", z("sk_grund")], ["Zähigkeit (+ Spezieswert)", z("zk_grund")], ["Ausweichen", z("ausweichen")], ["Initiative", z("ini")]];
-      box.innerHTML = `<h3>${esc(d.name || "Ohne Namen")}</h3><p class="klein">${esc([d.volk, d.klasse, d.hintergrund, d.beruf, d.spezies, d.profession].filter(Boolean).join(" · "))}</p>
+      box.innerHTML = `<h3>${esc(d.name || "Ohne Namen")}</h3><p class="klein">${esc((sys.stufe === "analyse" ? sys.kategorien.map((k) => (d[k.key] === "__anderes" ? "" : d[k.key])) : [d.volk, d.klasse, d.hintergrund, d.beruf, d.spezies, d.profession]).filter(Boolean).join(" · "))}</p>
         ${attrTab()}<div class="wk-kern">${kern.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(String(v))}</b></div>`).join("")}</div>
         ${pruef.length ? `<div class="hinweis"><b>Noch offen:</b><ul>${pruef.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : `<p class="ok-text">✓ Alles vollständig.</p>`}
         <div class="zeile">${kiKnopf("wk-check", "KI: Regelcheck mit Seitenangaben")}<button id="wk-anlegen">Charakter anlegen</button></div><div id="wk-check-out"></div>

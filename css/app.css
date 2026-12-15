@@ -1051,3 +1051,16 @@ a.w-karte { text-decoration: none; color: inherit; }
 @media print { .lizenz { display: block; } }
 .wk-grid.punkte { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .wk-punkt button { flex: none; width: auto; }
+
+/* Info-Knopf und Hinweisfeld der Werkstatt */
+.wk-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.wk-kopf h2 { margin: 0; }
+.info-i { flex: none; width: 2em; height: 2em; border-radius: 50%; padding: 0; font: italic 700 1rem/1 var(--serif, serif); background: var(--knopf2); color: var(--tinte); border: 1.5px solid var(--gold, #c8963e); position: relative; }
+.info-i[aria-expanded="true"] { background: var(--gold, #c8963e); color: var(--akzent-text, #fff); }
+.info-i.hinweis-punkt::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #c0392b; }
+.wk-info { margin: 8px 0 12px; padding: 10px 14px; border: 1px solid var(--gold, #c8963e); border-radius: 10px; background: var(--flaeche); }
+.wk-info[hidden] { display: none; }
+.wk-info p { margin: 4px 0; }
+.wk-analyse { border: 1px dashed var(--linie); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
+.wk-zeile { display: flex; gap: 6px; align-items: center; }
+.wk-zeile input { flex: 1; min-width: 0; }

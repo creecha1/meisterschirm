@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.23 – Dezember 2026: Charaktere nach deinem Regelwerk
+- Charakter-Werkstatt: kleiner Info-Knopf „i“ rechts neben der Überschrift – bei fest eingebauten Regelwerken erklärt er, was eingebaut ist; bei allen anderen (rot markiert) erklärt er, wie man Regelwerk und Charakterbogen hochlädt und analysieren lässt
+- Neu: einmalige Analyse des eigenen Regelwerks (und optional des Charakterbogens): Schritte, Auswahllisten (Spezies/Klassen/Berufe/Hintergründe mit Seitenzahlen), Werte samt Würfelmethode, Formeln und Bogenvorlage – mit Kostenschätzung vorab, Abbrechen, gespeichert auf dem Gerät
+- Danach erstellt der Assistent Charaktere nach diesem Buch, auf Wunsch mit KI-Vorschlag für abgeleitete Werte; die Analyse bleibt in der Sicherung erhalten
+
 ## 1.22 – Dezember 2026: Charakter-Werkstatt
 - Neu: Charakter-Werkstatt – unter „Charaktere“ der Unterreiter „＋ Erschaffen“: Schritt für Schritt (Regelwerk, Konzept, Volk, Klasse, Hintergrund, Werte, Fertigkeiten, Ausrüstung, Geschichte, Prüfen)
 - D&D 5e (SRD 5.1) komplett eingebaut: Völker mit Untervölkern, alle zwölf Klassen, Standardwerte, Punktekauf, Würfeln; alle Werte (Modifikatoren, Trefferpunkte, Rüstungsklasse, Rettungswürfe, Fertigkeiten, Zauber-SG) werden fest berechnet – ohne KI, ohne Buch, ohne Internet
