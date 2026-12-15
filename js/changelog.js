@@ -1,6 +1,9 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.20";
+export const VERSION = "1.21";
 export const CHANGELOG = [
+  { v: "1.21", d: "Dezember 2026", t: "Neues Abenteuer als Reiter, Lupe oben rechts", p: [
+    "„＋ Neues Abenteuer“ ist jetzt ein Unterreiter im Reiter „Abenteuer“ (neben „Meine Abenteuer“) und kein Fenster mehr; der Knopf rechts in der Kampagnen-Leiste führt dorthin",
+    "Der Knopf oben rechts zeigt eine Lupe und heißt „Fragen & Suchen“; am Handy bleibt nur die gut erkennbare Lupe" ] },
   { v: "1.20", d: "Dezember 2026", t: "Neues Abenteuer überall, KI-Modus beim Spielen", p: [
     "Neues Abenteuer: der Knopf „＋ Neues Abenteuer“ steht in der Reiter-Leiste von „Kampagnen“ (auch auf Orakel, Charaktere, Karten …) – leer, mit dem Orakel oder aus einem Buch",
     "Spielen: Die Auswahl der Kampagne bietet jetzt „Die KI leitet“ als anderen Modus (zur KI-Spielleitung)" ] },

@@ -305,3 +305,6 @@ Tesseract.js 5.1.1 liegt vollständig in `vendor/tesseract/` (Programm, Worker, 
 
 ## 44. Neues Abenteuer überall, KI-Modus beim Spielen (v1.20)
 „＋ Neues Abenteuer“ liegt als Aktion in der Reiter-Leiste von Kampagnen (`#neu-abenteuer`); nach dem Anlegen führt `zuAbenteuern` in Kampagnen → Abenteuer. Die Live-Auswahl zeigt „Die KI leitet“ (Link zu `#spielleitung`) als zweiten Modus; ein Schalter innerhalb des laufenden Live-Modus ist bewusst nicht gebaut. Aufgeräumt: toter Handler `[data-ende]`; die alten Tests liveass und lazy sind an das neue Layout angepasst, home und kamp (altes Namensfeld, alte Kampagnen-Chips) liegen unter `veraltet/` im Arbeitsordner.
+
+## 45. Neues Abenteuer als Unterreiter, Lupe (v1.21)
+Der Dialog „Neues Abenteuer“ wurde zum Formular (`adventureForm`) im Unterreiter „＋ Neues Abenteuer“ des Reiters Abenteuer (`abSub`); der Knopf in der Kampagnen-Leiste springt dorthin (`zuAbenteuern(main, "neu")`). Der Kopfzeilen-Knopf für das KI-Fenster trägt eine Lupe (eingebettetes SVG in index.html) und den Text „Fragen & Suchen"; am Handy nur das Symbol.
