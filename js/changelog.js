@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.31";
+export const VERSION = "1.32";
 export const CHANGELOG = [
+  { v: "1.32", d: "Dezember 2026", t: "Welt mit einem Klick", p: [
+    "Reiter „Welt“: Schnellknöpfe Alle · NSCs · Orte · Fraktionen · Fäden · Gegenstände · Notizen, jeweils mit Anzahl – nur Typen mit Einträgen erscheinen",
+    "Auf jeder Abenteuer-Karte: „Welt: NSCs (n) · Orte (n) · Alles (n)“ – ein Klick öffnet die Welt schon auf dieses Abenteuer und den Typ gefiltert",
+    "Der lange Erklärtext ist unter die Liste gewandert (eingeklappt); alles ohne KI und ohne Kosten" ] },
   { v: "1.31", d: "Dezember 2026", t: "Freie Quellen sortiert", p: [
     "„Freie Regelwerke & Abenteuer“ ist jetzt geordnet: Regelwerke · Abenteuer & Gamebooks · Monsterbücher & Erweiterungen",
     "Mit Systemwahl (D&D 5e, Pathfinder 2e, Cthulhu, DSA, Shadowrun, Savage Worlds) – in der Bibliothek ist das System der Kampagne vorgewählt",

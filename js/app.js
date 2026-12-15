@@ -265,6 +265,7 @@ function viewLiveAuswahl(main) {
 // ======================================================================
 // Eine einzige Leiste für alles rund um die Kampagne. „orakel“ ist ein Unterort von „Abenteuer“ und steht nicht in der Leiste.
 const CAMP_TABS = [["uebersicht", "Übersicht"], ["abenteuer", "Abenteuer"], ["welt", "Welt"], ["charaktere", "Charaktere"], ["material", "Material"], ["dokumente", "Dokumente"], ["notizen", "Notizen"]];
+let weltFilter = { typ: "", adv: "" }; // Schnellzugriff im Reiter Welt (auch von den Abenteuer-Karten gesetzt)
 let matSub = "mappe"; // Unterbereich im Reiter Material: mappe | handouts | karten | klang
 /** Öffnet die Kampagnen-Seite mit dem gewünschten Reiter (auch von den alten Adressen #orakel, #charaktere, #handouts … aus). */
 const kampRoute = (tab, sub) => (m) => { campTab = tab; if (sub) matSub = sub; viewStart(m); };
@@ -301,7 +302,7 @@ function viewStart(main) {
   }
   $("#k-neu").onclick = () => newCampaignDialog(main);
   $("#k-bearb").onclick = () => editCampaignDialog(main);
-  $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; if (campTab === "material") matSub = "mappe"; if (location.hash !== "#start") go("start"); else viewStart(main); }));
+  $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; if (campTab === "welt") weltFilter = { typ: "", adv: "" }; if (campTab === "material") matSub = "mappe"; if (location.hash !== "#start") go("start"); else viewStart(main); }));
   const tab = { uebersicht: tabUebersicht, abenteuer: tabAbenteuer, orakel: tabOrakel, welt: tabWelt, charaktere: tabCharaktere, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
   tab($("#k-inhalt"), main);
 }
@@ -556,6 +557,7 @@ function tabAbenteuer(el, main) {
       return `<article class="abenteuer ${a === act ? "aktiv" : ""}" data-adv="${a.id}">
         <header><input class="ab-titel" value="${esc(a.titel)}" aria-label="Titel des Abenteuers"><span class="tag">${a.status === "fertig" ? "abgeschlossen" : "läuft"}</span>${a === act ? `<span class="tag ab-aktiv">hier wird gearbeitet</span>` : ""}</header>
         <p class="klein">${ss.length ? `${played} von ${ss.length} Sitzungen gespielt` : "Noch keine Sitzungen"}${a.oracle?.bible ? ` · Orakel: ${esc(a.oracle.bible.titel)}` : ""}</p>
+        ${(() => { const es = state.campaign.entities.filter((e) => e.adv === a.id), n = (t) => es.filter((e) => e.type === t).length; return es.length ? `<p class="klein ab-welt">Welt: <button class="mini zweit" data-welt="nsc">NSCs (${n("nsc")})</button> <button class="mini zweit" data-welt="ort">Orte (${n("ort")})</button> <button class="mini zweit" data-welt="">Alles (${es.length})</button></p>` : ""; })()}
         ${i ? `<label class="klein ab-aufb"><input type="checkbox" data-aufb ${a.aufbauend ? "checked" : ""}> Baut auf den früheren Abenteuern auf – die KI kennt deren Rückblick</label>` : ""}
         <div class="zeile">
           ${a === act ? "" : `<button class="zweit mini" data-ab-aktiv>Hier arbeiten</button>`}
@@ -574,6 +576,7 @@ function tabAbenteuer(el, main) {
   $$("article.abenteuer", el).forEach((art) => {
     const a = Camp.advById(art.dataset.adv);
     $(".ab-titel", art).addEventListener("change", (e) => { a.titel = e.target.value.trim() || a.titel; save(); });
+    $$("[data-welt]", art).forEach((b) => (b.onclick = () => { weltFilter = { typ: b.dataset.welt, adv: a.id }; campTab = "welt"; viewStart(main); }));
     $("[data-aufb]", art)?.addEventListener("change", (e) => { a.aufbauend = e.target.checked; save(); });
     $("[data-rueck]", art).addEventListener("input", (e) => { a.rueckblick = e.target.value; save(); });
     $("[data-ab-aktiv]", art)?.addEventListener("click", () => { Camp.setActive(a.id); viewStart(main); });
@@ -695,25 +698,28 @@ async function finishSession(nr, main) {
 function tabWelt(el) {
   const c = state.campaign;
   el.innerHTML = `
-    <div class="kopf"><p class="gedaechtnis-zweck"><b>Was die KI über eure Kampagne weiß.</b> Alles hier bekommen „KI fragen“, Generatoren und KI-Spielleitung bei jeder Anfrage automatisch mit – so passen neue NSCs zu euren Fraktionen, Gerüchte knüpfen an offene Fäden an und die KI erinnert sich an Personen aus früheren Sitzungen. Für dich ist es das Nachschlagewerk am Tisch.</p>
+    <div class="kopf"><p class="klein">Das Nachschlagewerk eurer Kampagne – kostenlos, ohne KI. Alles hier bekommt die KI bei jeder Anfrage automatisch mit.</p>
       <div><button id="e-neu">+ Eintrag</button></div></div>
+    <div id="e-chips" class="e-chips" role="group" aria-label="Typ"></div>
+    <div class="zeile"><input id="e-filter" placeholder="Suchen …">
+      ${Camp.adventures().length > 1 ? `<select id="e-adv" aria-label="Abenteuer"><option value="">Alle Abenteuer</option>${Camp.adventures().map((a) => `<option value="${a.id}" ${a.id === weltFilter.adv ? "selected" : ""}>${esc(a.titel)}</option>`).join("")}</select>` : ""}</div>
+    <div id="e-liste" class="eintraege"></div>
     <details class="gedaechtnis-hilfe"><summary>Wie füllt es sich? Was gehört hinein?</summary>
       <ul>
         <li><b>Die KI fragt:</b> Unter Antworten des Assistenten und nach „Sitzung beenden“ erscheint „In die Kampagne übernehmen?“ – nichts landet ohne deinen Klick hier. Das Orakel trägt die Welt ein, sobald du die Kampagnenbibel annimmst.</li>
-        <li><b>Von Hand</b> mit „+ Eintrag“: alles, was die Gruppe erlebt oder versprochen hat.</li>
-        <li><b>eigene</b> Einträge überschreibt die KI nie – sie ergänzt höchstens, wenn du zustimmst. <b></b> markiert Einträge von der KI.</li>
+        <li><b>Von Hand</b> mit „+ Eintrag“: alles, was die Gruppe erlebt oder versprochen hat. Eigene Einträge überschreibt die KI nie.</li>
         <li><b>Typen:</b> NSC · Ort · Fraktion · offener Faden (ungelöste Rätsel, Versprechen, Spuren) · Gegenstand · Notiz.</li>
         <li><b>Geheimnisse</b> dürfen hinein (z. B. „Geheimnis (nur SL): …“) – Handouts und KI-Spielleitung verraten sie den Spielern nicht.</li>
         <li><b>Tipp:</b> Die KI liest höchstens ca. 9.000 Zeichen, die neuesten Einträge zuerst. Erledigtes löschen oder zusammenfassen hält sie scharf.</li>
       </ul>
-    </details>
-    <div class="zeile"><input id="e-filter" placeholder="Suchen …">
-      <select id="e-typ"><option value="">Alle Typen</option>${Object.entries(ENTITY_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-      ${Camp.adventures().length > 1 ? `<select id="e-adv" aria-label="Abenteuer"><option value="">Alle Abenteuer</option>${Camp.adventures().map((a) => `<option value="${a.id}">${esc(a.titel)}</option>`).join("")}</select>` : ""}</div>
-    <div id="e-liste" class="eintraege"></div>`
+    </details>`;
   const advs = Camp.adventures();
   const list = () => {
-    const f = $("#e-filter").value.toLowerCase(), t = $("#e-typ").value, av = $("#e-adv")?.value || "";
+    const f = $("#e-filter").value.toLowerCase(), t = weltFilter.typ, av = weltFilter.adv;
+    const basis = c.entities.filter((e) => (!av || e.adv === av) && (!f || (e.name + e.text).toLowerCase().includes(f)));
+    const CHIPS = [["", "Alle"], ["nsc", "NSCs"], ["ort", "Orte"], ["fraktion", "Fraktionen"], ["faden", "Fäden"], ["gegenstand", "Gegenstände"], ["notiz", "Notizen"]];
+    $("#e-chips").innerHTML = CHIPS.map(([k, n]) => { const z = k ? basis.filter((e) => e.type === k).length : basis.length; return !k || z || k === t ? `<button class="chip ${k === t ? "an" : ""}" data-typ="${k}" aria-pressed="${k === t}">${n} <span class="klein">${z}</span></button>` : ""; }).join("");
+    $$("#e-chips [data-typ]").forEach((b) => (b.onclick = () => { weltFilter.typ = b.dataset.typ; list(); }));
     const items = c.entities.filter((e) => (!t || e.type === t) && (!av || e.adv === av) && (!f || (e.name + e.text).toLowerCase().includes(f)));
     $("#e-liste").innerHTML = items.length
       ? items.slice().reverse().map((e) => `
@@ -726,8 +732,7 @@ function tabWelt(el) {
   };
   list();
   $("#e-filter").addEventListener("input", list);
-  $("#e-typ").addEventListener("change", list);
-  $("#e-adv")?.addEventListener("change", list);
+  $("#e-adv")?.addEventListener("change", (e) => { weltFilter.adv = e.target.value; list(); });
   $("#e-neu").onclick = () => editEntity(null, list);
   $("#e-liste").addEventListener("click", (ev) => {
     const btn = ev.target.closest("button"); if (!btn) return;
