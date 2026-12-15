@@ -887,8 +887,9 @@ ul.fuer-dich { padding-left: 1.2em; }
 .tool-werte dt { color: var(--grau); }
 .tool-werte dd { margin: 0; }
 @media (max-width: 700px) {
-  .live-werkzeuge button span { display: none; }
-  .live-werkzeuge button { padding: 9px 12px; }
+  .live-werkzeuge { gap: 4px; }
+  .live-werkzeuge button { padding: 8px 8px; font-size: .78rem; gap: 4px; flex: 1 1 auto; justify-content: center; }
+  .live-werkzeuge button .sym { width: 1.1em; height: 1.1em; }
   .live-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 72vh; border-radius: 16px 16px 0 0; }
 }
 
@@ -1072,3 +1073,9 @@ a.w-karte { text-decoration: none; color: inherit; }
 .nav-modus small { opacity: .7; font-size: .72rem; }
 .tabelle .mini + .mini { margin-left: 6px; }
 .tabelle td:last-child { white-space: nowrap; }
+
+.live-szenen { list-style: none; padding: 0; margin: 6px 0 12px; }
+.live-szenen li { margin: 6px 0; }
+.live-szenen label { display: flex; align-items: flex-start; gap: 8px; margin: 0; cursor: pointer; }
+.live-szenen input:checked + span { opacity: .55; text-decoration: line-through; }
+@media (max-width: 520px) { .live-reiter button, .seiten-reiter a { padding: 8px 9px; font-size: .92rem; } }

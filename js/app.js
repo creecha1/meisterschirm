@@ -155,8 +155,8 @@ const NAV_LABEL = { start: "Kampagnen", bibliothek: "Bibliothek", willkommen: "S
 // Unterseiten: welche Seite im Menü markiert wird, und Reiter oben auf der Seite
 const PARENT = { orakel: "start", charaktere: "start", handouts: "start", karten: "start", klang: "start", log: "start", recherche: "bibliothek", uebersetzen: "bibliothek", glossar: "bibliothek", spielleitung: "live", kampf: "live", teilen: "live" };
 const SUBTABS = {
-  live: [["live", "Live-Modus"], ["spielleitung", "KI-Spielleitung"], ["kampf", "Würfel & Kampf"], ["teilen", "Spieleransicht"]],
-  bibliothek: [["bibliothek", "Bücher"], ["recherche", "Recherche"], ["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]],
+  live: [["live", "Live"], ["spielleitung", "KI leitet"], ["kampf", "Kampf"], ["teilen", "Spieleransicht"]],
+  bibliothek: [["bibliothek", "Bücher"], ["recherche", "Im Netz recherchieren"], ["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]],
 };
 // Einsteiger sehen nur das Nötigste: die Reiter für Fortgeschrittene fehlen (die Adressen funktionieren weiter)
 const FORTGESCHRITTEN = new Set(["handouts", "karten", "klang", "spielleitung", "kampf", "teilen", "uebersetzen", "glossar"]);
@@ -1127,7 +1127,8 @@ function viewBibliothek(main) {
       <div id="b-liste"></div>
     </section>
     <section class="karte">
-      <h2>Durchsuchen</h2>
+      <h2>In den Büchern suchen</h2>
+      <p class="klein">Schnelle Stichwortsuche. Für eine Antwort der KI mit Quellen: <button class="mini zweit" id="b-ki-auf" type="button">Fragen &amp; Suchen öffnen</button></p>
       <div class="zeile"><input id="b-suche" placeholder="Stichworte, z. B. Klettern Probe Schwierigkeit"><button id="b-los">Suchen</button><button id="b-frag" class="zweit">Frag das Buch</button></div>
       <div id="b-antwort" class="md"></div>
       <div id="b-treffer"></div>
@@ -1175,6 +1176,7 @@ function viewBibliothek(main) {
       : '<p class="leer">Keine Treffer.</p>';
     return hits;
   };
+  $("#b-ki-auf")?.addEventListener("click", () => schubladeAuf());
   $("#b-los").onclick = doSearch;
   $("#b-suche").addEventListener("keydown", (e) => e.key === "Enter" && doSearch());
   $("#b-frag").onclick = async () => {
@@ -2236,7 +2238,7 @@ async function genReadText(nr, wish, el) {
 }
 
 // ---------- Werkzeuge am Tisch: Schubladen im Live-Modus ----------
-const LIVE_TOOLS = [["wuerfel", "Würfel", "kampf"], ["kampf", "Kampf", "schwert"], ["klang", "Klang", "klang"], ["zeigen", "Zeigen", "teilen"], ["spieler", "Spieler", "person"]];
+const LIVE_TOOLS = [["wuerfel", "Würfel", "kampf"], ["kampf", "Kampf", "schwert"], ["klang", "Klang", "klang"], ["zeigen", "Zeigen", "teilen"], ["spieler", "Charaktere", "person"]];
 let liveTool = "", liveRolls = [];
 function toolbarHTML() {
   return `<nav class="live-werkzeuge" aria-label="Werkzeuge">${LIVE_TOOLS.map(([k, t, ic]) => `<button class="${liveTool === k ? "an" : ""}" data-tool="${k}" title="${t}">${icon(ic)}<span>${t}</span></button>`).join("")}</nav>`;
@@ -2343,7 +2345,7 @@ function viewLive(main) {
     : advList.map((a) => `<optgroup label="${esc(a.titel)}">${[...list.filter((x) => x.adv === a.id).map((x) => x.nr), ...(nextNew && a === Camp.activeAdv() ? [nextNew] : [])].map(optionHTML).join("")}</optgroup>`).join("");
   const wide = wideLive();
   if (wide && liveTab === "vorlesen") liveTab = "nachschlagen";
-  const TABS = [...(wide ? [] : [["vorlesen", "Vorlesen"]]), ["nachschlagen", "Suchen"], ["kampagne", "Welt"], ["dokumente", "Dokumente"]];
+  const TABS = [...(wide ? [] : [["vorlesen", "Vorlesen"]]), ["nachschlagen", "Suchen"], ["kampagne", "Welt"], ["dokumente", "Bücher"]];
   const notes = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
   main.innerHTML = `
     <div class="live-kopf">
@@ -2432,11 +2434,21 @@ function liveVorlesen(box, nr, s, re) {
     if (pp.start) html += `<h3>Einstieg</h3>${read(pp.start)}`;
     if (pp.szenen) html += `<h3>Mögliche Szenen</h3><ul class="fuer-dich">${p8lines(pp.szenen).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   }
+  // Auch ohne ausgearbeitete Texte: die Szenen aus dem Plan der Sitzung, abhakbar (bleibt gespeichert)
+  if (!p && !pp?.szenen && s.plan?.szenen?.length) {
+    const ok = c.szenenOk?.[nr] || [];
+    html += `<h3>Geplante Szenen</h3>${s.plan.ziel ? `<p class="fuer-dich"><b>Ziel:</b> ${esc(s.plan.ziel)}</p>` : ""}<ul class="live-szenen">${s.plan.szenen.map((x, i) => `<li><label><input type="checkbox" data-szene="${i}" ${ok.includes(i) ? "checked" : ""}> <span><b>${esc(x.titel)}</b>${x.art ? ` <span class="tag">${esc(x.art)}</span>` : ""}${x.beschreibung ? ` – ${esc(x.beschreibung)}` : ""}</span></label></li>`).join("")}</ul>`;
+  }
   if (texts.length) html += `<h3>Vorlesetexte</h3>${texts.map((t) => `<div class="vorlese-titel"><b>${esc(t.titel)}</b></div>${read(t.text)}`).join("")}`;
   if (p?.abschluss) html += `<h3>Schluss</h3>${read(p.abschluss)}`;
   box.innerHTML = html || `<div class="leer live-leer"><p><b>Für diese Sitzung gibt es noch keine Texte zum Vorlesen.</b></p>
-    <p>Vorbereiten unter <a href="#start">Kampagnen</a> → Abenteuer – oder hier rechts unter „Nachschlagen“ spontan einen Text erzeugen.</p></div>`;
+    <p>Vorbereiten unter <a href="#start">Kampagnen</a> → Abenteuer – oder hier unter „Suchen“ spontan einen Text erzeugen.</p></div>`;
   $$("[data-zeig]", box).forEach((b) => (b.onclick = () => shareScene({ kind: "text", text: decodeURIComponent(b.dataset.zeig) }, "Vorlesetext")));
+  $$("[data-szene]", box).forEach((cb) => (cb.onchange = () => {
+    const i = Number(cb.dataset.szene), l = ((c.szenenOk ||= {})[nr] ||= []);
+    if (cb.checked) { if (!l.includes(i)) l.push(i); } else c.szenenOk[nr] = l.filter((x) => x !== i);
+    save();
+  }));
 }
 
 /** Nachschlagen: Regeln + Kampagne in einem Feld, dazu „Text zum Vorlesen erzeugen“ und „Ich hänge fest“. */

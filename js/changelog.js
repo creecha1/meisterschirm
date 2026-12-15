@@ -1,6 +1,11 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.25";
+export const VERSION = "1.26";
 export const CHANGELOG = [
+  { v: "1.26", d: "Dezember 2026", t: "Besser am Spieltisch", p: [
+    "Live-Modus: Die geplanten Szenen der Sitzung (mit Ziel) stehen jetzt auch ohne Ausarbeitung links und lassen sich abhaken – der Stand bleibt gespeichert",
+    "Handy: Die Werkzeuge im Live-Modus tragen Beschriftungen, die Reiter sind kürzer („Live“, „KI leitet“, „Kampf“; „Welt“, „Bücher“) und passen ohne Abschneiden",
+    "Das Werkzeug „Spieler“ heißt „Charaktere“ (es zeigt die Charakterbögen)",
+    "Suchen klarer benannt: „In den Büchern suchen“ (Bibliothek, mit Knopf zu „Fragen & Suchen“) und „Im Netz recherchieren“" ] },
   { v: "1.25", d: "Dezember 2026", t: "Übersichtlichere Kampagnen-Seite", p: [
     "Kampagnen: nur noch eine Reiter-Leiste – Übersicht · Abenteuer · Welt · Charaktere · Material · Dokumente · Notizen. Orakel liegt unter „Abenteuer“, Handouts, Karten und Klangkulisse unter „Material“; die alten Adressen funktionieren weiter",
     "Der doppelte Knopf „＋ Neues Abenteuer“ oben rechts ist weg (es bleibt der Unterreiter im Reiter Abenteuer)",

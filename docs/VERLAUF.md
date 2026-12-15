@@ -320,3 +320,6 @@ Teil 2: `js/regelanalyse.js`. Acht gezielte Suchen im eigenen Buch (Schritte, He
 
 ## 49. Bedienungs-Überarbeitung, Teil 1: Struktur (v1.25)
 Ergebnis einer Prüfung aus Sicht einer Spielleitung (drei Leisten übereinander, doppelte Begriffe, fünf Suchorte, Live ohne Plan-Szenen, drei Vorbereitungswege, Einstellungen mit Fachwörtern). Teil 1: eine Leiste für die Kampagne; `kampRoute` öffnet die alten Adressen im Rahmen der Kampagne (`#orakel` → Abenteuer, `#charaktere` → Charaktere, `#handouts/#karten/#klang` → Material mit Unterbereich `matSub`); der Reiter „orakel“ ist unsichtbar und hebt „Abenteuer“ hervor. Teil 2: Spielen (Szenen im Live-Modus, Handy, Suchen). Teil 3: Vorbereitung und Einstellungen.
+
+## 50. Bedienungs-Überarbeitung, Teil 2: Spielen (v1.26)
+Plan-Szenen im Live-Modus (`liveVorlesen`, `c.szenenOk[nr]`), Handy-Beschriftungen, kürzere Reiter, Werkzeug „Spieler“ → „Charaktere" (es zeigt `state.characters`, nicht die Spieleransicht – die Einschätzung in der Prüfung war dort falsch), Suchorte benannt und verbunden.

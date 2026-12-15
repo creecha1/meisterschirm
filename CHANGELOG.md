@@ -2,6 +2,12 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.26 – Dezember 2026: Besser am Spieltisch
+- Live-Modus: Die geplanten Szenen der Sitzung (mit Ziel) stehen jetzt auch ohne Ausarbeitung links und lassen sich abhaken – der Stand bleibt gespeichert
+- Handy: Die Werkzeuge im Live-Modus tragen Beschriftungen, die Reiter sind kürzer („Live“, „KI leitet“, „Kampf“; „Welt“, „Bücher“) und passen ohne Abschneiden
+- Das Werkzeug „Spieler“ heißt „Charaktere“ (es zeigt die Charakterbögen)
+- Suchen klarer benannt: „In den Büchern suchen“ (Bibliothek, mit Knopf zu „Fragen & Suchen“) und „Im Netz recherchieren“
+
 ## 1.25 – Dezember 2026: Übersichtlichere Kampagnen-Seite
 - Kampagnen: nur noch eine Reiter-Leiste – Übersicht · Abenteuer · Welt · Charaktere · Material · Dokumente · Notizen. Orakel liegt unter „Abenteuer“, Handouts, Karten und Klangkulisse unter „Material“; die alten Adressen funktionieren weiter
 - Der doppelte Knopf „＋ Neues Abenteuer“ oben rechts ist weg (es bleibt der Unterreiter im Reiter Abenteuer)
