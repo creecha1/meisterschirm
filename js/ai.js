@@ -29,7 +29,7 @@ Grundsätze:
 - Wenn dir Auszüge aus Regelwerken gegeben werden, stütze Regelantworten darauf und nenne die Quelle als [Buchname S. X].
 - Erfinde keine Regeln und gib sie nicht als offiziell aus. Fehlt eine Regel in den Auszügen, sag das klar und schlage eine Hausregel vor, deutlich als „Hausregel-Vorschlag" gekennzeichnet.
 - Sei am Spieltisch knapp und sofort verwendbar: Stichpunkte, fette Namen, vorlesbare Texte in Anführungszeichen.
-- Achte auf Kontinuität mit dem Kampagnengedächtnis.`;
+- Achte auf Kontinuität mit der Welt der Kampagne.`;
 
 export function systemPrompt(extra = "", { glossary = true } = {}) {
   const s = state.settings;

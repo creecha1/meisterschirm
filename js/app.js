@@ -101,17 +101,17 @@ function needKey() {
 // ======================================================================
 const VIEWS = {
   willkommen: { title: "Startseite", icon: "start", render: viewWillkommen },
-  start: { title: "Kampagnen", icon: "tisch", render: viewStart },
+  start: { title: "Kampagnen", icon: "tisch", render: (m) => { if (campTab === "orakel") campTab = "abenteuer"; viewStart(m); } }, // aus dem Menü landet man nie im Orakel
   live: { title: "Live-Modus", icon: "live", render: viewLive },
   assistent: { title: "KI fragen", icon: "assistent", render: viewAssistent },
-  orakel: { title: "Orakel", icon: "orakel", render: (m) => viewOrakel(m, oracleCtx()) },
+  orakel: { title: "Orakel", icon: "orakel", render: (m) => kampRoute("orakel")(m) },
   bibliothek: { title: "Bibliothek", icon: "bibliothek", render: viewBibliothek },
   recherche: { title: "Recherche", icon: "recherche", render: viewRecherche },
-  karten: { title: "Karten", icon: "karten", render: viewKarten },
-  handouts: { title: "Handouts", icon: "handouts", render: viewHandouts },
-  charaktere: { title: "Charaktere", icon: "charaktere", render: viewCharaktere },
+  karten: { title: "Karten", icon: "karten", render: (m) => kampRoute("material", "karten")(m) },
+  handouts: { title: "Handouts", icon: "handouts", render: (m) => kampRoute("material", "handouts")(m) },
+  charaktere: { title: "Charaktere", icon: "charaktere", render: (m) => kampRoute("charaktere")(m) },
   kampf: { title: "Würfel & Kampf", icon: "kampf", render: viewKampf },
-  klang: { title: "Klangkulisse", icon: "klang", render: viewKlang },
+  klang: { title: "Klangkulisse", icon: "klang", render: (m) => kampRoute("material", "klang")(m) },
   teilen: { title: "Spieleransicht", icon: "teilen", render: viewTeilen },
   log: { title: "Kampagnen", icon: "log", render: (m) => { campTab = "abenteuer"; viewStart(m); } }, // alte Links: Log steckt jetzt in den Abenteuern
   uebersetzen: { title: "Übersetzen", icon: "uebersetzen", render: viewUebersetzen },
@@ -141,8 +141,7 @@ function route() {
   if (tabs && name === "live" && state.campaign.current) tabs = null;
   if (tabs) tabs = tabs.filter(([k]) => profi() || !FORTGESCHRITTEN.has(k) || k === name);
   if (tabs) {
-    main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}${top === "start" ? `<button class="tab-aktion" id="neu-abenteuer" title="Leer, mit dem Orakel oder aus einem Buch">＋ Neues Abenteuer</button>` : ""}</nav><div id="seite"></div>`;
-    $("#neu-abenteuer")?.addEventListener("click", () => zuAbenteuern($("#seite"), "neu"));
+    main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}</nav><div id="seite"></div>`;
     v.render($("#seite"));
   } else v.render(main);
   const dsel = $("#design"); if (dsel) dsel.value = document.documentElement.dataset.theme;
@@ -156,7 +155,6 @@ const NAV_LABEL = { start: "Kampagnen", bibliothek: "Bibliothek", willkommen: "S
 // Unterseiten: welche Seite im Menü markiert wird, und Reiter oben auf der Seite
 const PARENT = { orakel: "start", charaktere: "start", handouts: "start", karten: "start", klang: "start", log: "start", recherche: "bibliothek", uebersetzen: "bibliothek", glossar: "bibliothek", spielleitung: "live", kampf: "live", teilen: "live" };
 const SUBTABS = {
-  start: [["start", "Kampagne"], ["orakel", "Orakel"], ["charaktere", "Charaktere"], ["handouts", "Handouts"], ["karten", "Karten"], ["klang", "Klangkulisse"]],
   live: [["live", "Live-Modus"], ["spielleitung", "KI-Spielleitung"], ["kampf", "Würfel & Kampf"], ["teilen", "Spieleransicht"]],
   bibliothek: [["bibliothek", "Bücher"], ["recherche", "Recherche"], ["uebersetzen", "Übersetzen"], ["glossar", "Glossar"]],
 };
@@ -167,7 +165,7 @@ const navLink = (k, sub = false) => `<a href="#${k}" data-view="${k}" class="${s
 const playButton = () => { const c = state.campaign, nr = c.current || c.liveNr || Camp.nextSession();
   return `<a href="#live" data-view="live" class="nav-spielen"><span class="ico">${icon("live")}</span><span><b>Spielen</b><small>${c.current ? `${Camp.sessionLabel(nr)} läuft` : `${Camp.sessionLabel(nr)}`}</small></span></a>`; };
 function renderNav() {
-  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + playButton() + NAV.map((k) => navLink(k)).join("") + `<button class="nav-modus" id="nav-modus">${profi() ? "Weniger zeigen (Einsteiger)" : "Alle Funktionen zeigen"}</button><button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
+  $("#nav").innerHTML = `<a href="#start" class="nav-kampagne" title="Aktive Kampagne – hier wechseln"><small>Aktive Kampagne</small><b id="nav-kampagne"></b></a>` + playButton() + NAV.map((k) => navLink(k)).join("") + `<button class="nav-modus" id="nav-modus" title="Zwischen Einsteiger-Ansicht und allen Funktionen wechseln"><span>Ansicht: ${profi() ? "alle Funktionen" : "Einsteiger"}</span><small>${profi() ? "auf Einsteiger umstellen" : "alle Funktionen zeigen"}</small></button><button class="nav-version" id="nav-neu" title="Was ist neu?">Version ${VERSION} · Was ist neu</button>`;
   $("#nav-neu").onclick = showChangelog;
   $("#nav-modus").onclick = () => { state.settings.modus = profi() ? "einsteiger" : "profi"; save(); renderNav(); route(); toast(profi() ? "Alle Funktionen sichtbar." : "Einsteiger-Ansicht: nur das Wichtigste. Alles andere jederzeit über „Alle Funktionen zeigen“."); };
   updateNavCampaign();
@@ -264,7 +262,11 @@ function viewLiveAuswahl(main) {
 // ======================================================================
 // Ansicht: Kampagnen (Startseite) – Liste aller Kampagnen, darunter die aktive mit Reitern
 // ======================================================================
-const CAMP_TABS = [["uebersicht", "Übersicht"], ["abenteuer", "Abenteuer"], ["welt", "Welt"], ["spieler", "Spieler"], ["dokumente", "Dokumente"], ["material", "Material"], ["notizen", "Notizen"]];
+// Eine einzige Leiste für alles rund um die Kampagne. „orakel“ ist ein Unterort von „Abenteuer“ und steht nicht in der Leiste.
+const CAMP_TABS = [["uebersicht", "Übersicht"], ["abenteuer", "Abenteuer"], ["welt", "Welt"], ["charaktere", "Charaktere"], ["material", "Material"], ["dokumente", "Dokumente"], ["notizen", "Notizen"]];
+let matSub = "mappe"; // Unterbereich im Reiter Material: mappe | handouts | karten | klang
+/** Öffnet die Kampagnen-Seite mit dem gewünschten Reiter (auch von den alten Adressen #orakel, #charaktere, #handouts … aus). */
+const kampRoute = (tab, sub) => (m) => { campTab = tab; if (sub) matSub = sub; viewStart(m); };
 let campTab = "uebersicht";
 let openSession = 0; // in „Sitzungen“ aufgeklappte Sitzung
 const dateDE = (ts) => (ts ? new Date(ts).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -283,7 +285,7 @@ function viewStart(main) {
     <section class="karte k-kampagne">
       <div class="kopf"><div><h2>${esc(c.name)}</h2>${c.tone ? `<p class="klein">${esc(c.tone)}</p>` : ""}</div>
         <div class="zeile"><button class="zweit mini" id="k-bearb">✎ Bearbeiten</button></div></div>
-      <nav class="k-reiter" role="tablist">${CAMP_TABS.map(([k, t]) => `<button role="tab" class="${campTab === k ? "an" : ""}" data-tab="${k}">${t}</button>`).join("")}</nav>
+      <nav class="k-reiter" role="tablist">${CAMP_TABS.filter(([k]) => profi() || k !== "material" || campTab === "material").map(([k, t]) => `<button role="tab" class="${(campTab === "orakel" ? "abenteuer" : campTab) === k ? "an" : ""}" data-tab="${k}">${t}</button>`).join("")}</nav>
       <div id="k-inhalt"></div>
     </section>`;
   $$("[data-kamp]", main).forEach((b) => (b.onclick = async () => {
@@ -298,8 +300,8 @@ function viewStart(main) {
   }
   $("#k-neu").onclick = () => newCampaignDialog(main);
   $("#k-bearb").onclick = () => editCampaignDialog(main);
-  $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; viewStart(main); }));
-  const tab = { uebersicht: tabUebersicht, abenteuer: tabAbenteuer, welt: tabWelt, spieler: tabSpieler, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
+  $$(".k-reiter button", main).forEach((b) => (b.onclick = () => { campTab = b.dataset.tab; if (campTab === "material") matSub = "mappe"; if (location.hash !== "#start") go("start"); else viewStart(main); }));
+  const tab = { uebersicht: tabUebersicht, abenteuer: tabAbenteuer, orakel: tabOrakel, welt: tabWelt, charaktere: tabCharaktere, dokumente: tabDokumente, material: tabMaterial, notizen: tabNotizen }[campTab] || tabUebersicht;
   tab($("#k-inhalt"), main);
 }
 
@@ -684,16 +686,10 @@ function tabWelt(el) {
 }
 
 // ---------- Reiter: Spieler ----------
-function tabSpieler(el, main) {
+/** Charaktere aus einer anderen Kampagne als Kopie übernehmen. */
+function kopiereCharaktere(main) {
   const others = state.campaigns.filter((m) => !Camp.isActive(m.id));
-  el.innerHTML = `
-    <div class="zeile"><a class="knopf" href="#charaktere">Charaktere bearbeiten</a>${others.length ? `<button class="zweit" id="k-kopie">⧉ Aus anderer Kampagne übernehmen</button>` : ""}</div>
-    ${state.characters.length ? `<div class="eintraege">${state.characters.map((ch) => { const d = ch.data || {}; return `
-      <article class="eintrag"><header><b>${esc(d.name || ch.name || "Ohne Namen")}</b></header>
-        <p class="klein">${esc([d.volk || d.spezies, d.klasse || d.profession || d.beruf, d.stufe ? `Stufe ${d.stufe}` : ""].filter(Boolean).join(" · ") || "–")}</p>
-        ${d.spieler ? `<p class="klein">gespielt von ${esc(d.spieler)}</p>` : ""}</article>`; }).join("")}</div>`
-      : `<p class="leer">Noch keine Charaktere in dieser Kampagne.</p>`}`;
-  $("#k-kopie")?.addEventListener("click", async () => {
+  (async () => {
     const d = dialog(`<h3>Charaktere übernehmen</h3><label>Aus Kampagne <select id="d-von">${others.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></label><div id="d-liste" class="k-auswahl"></div>`, async () => {
       const src = await Camp.data($("#d-von").value);
       const ids = $$("#d-liste input:checked", d).map((i) => i.value);
@@ -705,7 +701,7 @@ function tabSpieler(el, main) {
       $("#d-liste").innerHTML = (src?.characters || []).map((x) => `<label><input type="checkbox" value="${x.id}" checked> ${esc(x.data?.name || x.name || "Ohne Namen")}</label>`).join("") || '<p class="klein">Dort gibt es keine Charaktere.</p>';
     };
     $("#d-von").onchange = fill; fill();
-  });
+  })();
 }
 
 
@@ -830,7 +826,17 @@ function docPanel(el, c, { kampagne = false } = {}) {
 }
 
 // ---------- Reiter: Material ----------
-function tabMaterial(el) {
+const MAT_SUB = [["mappe", "Mappe"], ["handouts", "Handouts"], ["karten", "Karten"], ["klang", "Klangkulisse"]];
+function tabMaterial(el, main) {
+  el.innerHTML = `<nav class="k-reiter ab-sub" aria-label="Material">${MAT_SUB.map(([k, t]) => `<button data-matsub="${k}" class="${matSub === k ? "an" : ""}">${t}</button>`).join("")}</nav><div id="mat-host"></div>`;
+  $$("[data-matsub]", el).forEach((bt) => (bt.onclick = () => { matSub = bt.dataset.matsub; const hs = { handouts: "#handouts", karten: "#karten", klang: "#klang", mappe: "#start" }[matSub]; if (location.hash !== hs && matSub !== "mappe") go(matSub); else if (matSub === "mappe" && location.hash !== "#start") go("start"); else viewStart(main); }));
+  const host = $("#mat-host", el);
+  if (matSub === "handouts") return viewHandouts(host);
+  if (matSub === "karten") return viewKarten(host);
+  if (matSub === "klang") return viewKlang(host);
+  tabMaterialMappe(host);
+}
+function tabMaterialMappe(el) {
   const row = (ico, title, n, href, items) => `
     <article class="eintrag k-material"><header><b>${ico} ${title}</b><span class="stat">${n}</span></header>
       ${items.length ? `<ul>${items.slice(0, 6).map((t) => `<li>${esc(t)}</li>`).join("")}${items.length > 6 ? `<li class="klein">… und ${items.length - 6} weitere</li>` : ""}</ul>` : `<p class="klein">Noch nichts.</p>`}
@@ -844,6 +850,15 @@ function tabMaterial(el) {
     ${row("", "Chat mit dem Assistenten", state.chat.length, "#assistent", state.chat.filter((m) => m.role === "user").slice(-6).map((m) => m.content.slice(0, 80)))}
   </div>`;
 }
+
+// ---------- Reiter: Orakel (Unterort von „Abenteuer“) ----------
+function tabOrakel(el, main) {
+  el.innerHTML = `<p class="klein"><a href="#start" id="k-zurueck-ab">‹ Zurück zu den Abenteuern</a></p><div id="orakel-host"></div>`;
+  $("#k-zurueck-ab", el).onclick = (e) => { e.preventDefault(); campTab = "abenteuer"; go("start"); };
+  viewOrakel($("#orakel-host", el), oracleCtx());
+}
+// ---------- Reiter: Charaktere (Liste, Erschaffen, aus anderer Kampagne übernehmen) ----------
+function tabCharaktere(el) { viewCharaktere(el); }
 
 // ---------- Reiter: Notizen ----------
 function tabNotizen(el) {
@@ -954,7 +969,7 @@ function viewAssistent(main) {
       </nav>
       <div id="ki-inhalt" class="ki-inhalt"></div>
       <div class="ki-wissen klein"><span>Einbeziehen:</span>
-        <label><input type="checkbox" id="a-mem" checked> Kampagnenwissen</label>
+        <label><input type="checkbox" id="a-mem" checked> Welt der Kampagne</label>
         <label class="ki-weg" id="a-weg-label">Antwort: <select id="a-weg" aria-label="Reihenfolge Bibliothek und KI">
           <option value="beide">erst Bibliothek, dann KI</option>
           <option value="buch">nur Bibliothek (ohne KI)</option>
@@ -1334,7 +1349,7 @@ function viewHandouts(main) {
         <label>Art <select id="h-art">${Object.entries(HANDOUT_KINDS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select></label>
         <label>Was soll drinstehen?
           <textarea id="h-wunsch" rows="4" placeholder="z. B. Drohbrief an den Baron, unterschrieben mit einem Raben – deutet auf die Diebesgilde hin">${esc(hs.wish || "")}</textarea></label>
-        <label>Bezug aus dem Gedächtnis <select id="h-bezug"><option value="">– keiner –</option>${state.campaign.entities.map((e) => `<option value="${e.id}">${esc(ENTITY_TYPES[e.type] || e.type)}: ${esc(e.name)}</option>`).join("")}</select></label>
+        <label>Bezug aus der Welt <select id="h-bezug"><option value="">– keiner –</option>${state.campaign.entities.map((e) => `<option value="${e.id}">${esc(ENTITY_TYPES[e.type] || e.type)}: ${esc(e.name)}</option>`).join("")}</select></label>
         <label><input type="checkbox" id="h-spoiler" checked> Nur Spielerwissen (keine Geheimnisse verraten)</label>
         <button id="h-ki">Mit KI schreiben</button>
         <details id="h-felder"><summary>Text bearbeiten</summary>
@@ -1398,7 +1413,7 @@ function viewHandouts(main) {
         prompt: `Schreibe ein Handout, das die Spielleitung den Spielern ausdruckt oder zeigt.
 Art: ${k.name.replace(/^\S+\s/, "")}. ${k.hint}
 Wunsch der Spielleitung: ${wish}
-${ref ? `Bezug (aus dem Kampagnengedächtnis): [${ENTITY_TYPES[ref.type] || ref.type}] ${ref.name}: ${ref.text}\n` : ""}${$("#h-spoiler").checked ? "Das Handout ist für die SPIELER: Verrate nichts aus dem Kampagnengedächtnis, was die Figuren nicht wissen können (Geheimnisse, wahre Motive, Lösungen). Andeutungen und Hinweise sind erwünscht.\n" : ""}Passe Sprache, Ton und Epoche an Spielwelt und Art an. Der Text soll sich gut vorlesen lassen. Länge: Text höchstens ${hs.kind === "zeitung" ? 280 : 170} Wörter, Absätze mit \\n.
+${ref ? `Bezug (aus dem Welt der Kampagne): [${ENTITY_TYPES[ref.type] || ref.type}] ${ref.name}: ${ref.text}\n` : ""}${$("#h-spoiler").checked ? "Das Handout ist für die SPIELER: Verrate nichts aus dem Kampagnengedächtnis, was die Figuren nicht wissen können (Geheimnisse, wahre Motive, Lösungen). Andeutungen und Hinweise sind erwünscht.\n" : ""}Passe Sprache, Ton und Epoche an Spielwelt und Art an. Der Text soll sich gut vorlesen lassen. Länge: Text höchstens ${hs.kind === "zeitung" ? 280 : 170} Wörter, Absätze mit \\n.
 Antworte als JSON-Objekt: {"kopf": string, "datum": string, "titel": string, "untertitel": string, "text": string, "unterschrift": string, "fusszeile": string} – Felder, die nicht passen, als leerer String.`,
       });
       hs.data = { ...HANDOUT_EMPTY };
@@ -1426,20 +1441,17 @@ const GENERIC_TEMPLATE = {
 const tpl = () => state.sheetTemplate || GENERIC_TEMPLATE;
 
 let chSub = "liste", chOffen = "";
-const chSubNav = () => `<nav class="k-reiter ab-sub" aria-label="Charaktere"><button data-chsub="liste" class="${chSub === "liste" ? "an" : ""}">Meine Charaktere</button><button data-chsub="neu" id="ch-erschaffen" class="${chSub === "neu" ? "an" : ""}">＋ Erschaffen</button></nav>`;
 function viewCharaktere(main) {
-  const bindSub = () => $$("[data-chsub]", main).forEach((b) => (b.onclick = () => { chSub = b.dataset.chsub; viewCharaktere(main); }));
-  if (chSub === "neu") { main.innerHTML = `${chSubNav()}<div id="wk"></div>`; bindSub(); charakterWerkstatt($("#wk", main), main); return; }
-  main.innerHTML = `${chSubNav()}
+  if (chSub === "neu") { main.innerHTML = `<p class="klein"><a href="#charaktere" id="wk-zur-liste">‹ Zurück zu den Charakteren</a></p><div id="wk"></div>`; $("#wk-zur-liste", main).onclick = (e) => { e.preventDefault(); chSub = "liste"; viewCharaktere(main); }; charakterWerkstatt($("#wk", main), main); return; }
+  main.innerHTML = `
     <section class="karte">
-      <div class="kopf"><h2>Charakterbögen</h2><div>
-        <button id="ch-neu" class="zweit">+ Leerer Bogen</button>
-        <button id="ch-gen">Aus Konzept erzeugen</button></div></div>
+      <div class="kopf"><h2>Charakterbögen</h2><div class="zeile">
+        <button id="ch-erschaffen" title="Schritt für Schritt nach den Regeln deines Regelwerks">＋ Neuer Charakter</button>
+        <details class="mehr"><summary class="mini">Schneller ▾</summary><div class="mehr-menue"><button class="mini" id="ch-gen">Aus Konzept erzeugen (KI)</button><button class="mini" id="ch-neu">Leerer Bogen</button>${state.campaigns.some((m) => !Camp.isActive(m.id)) ? `<button class="mini" id="k-kopie">⧉ Aus anderer Kampagne übernehmen</button>` : ""}</div></details></div></div>
       <p class="klein">Vorlage: <b>${esc(tpl().system)}</b> · <button class="mini" id="ch-tpl">Vorlage aus Regelwerk ableiten</button> <button class="mini" id="ch-tpl-reset">Generische Vorlage</button></p>
       <div id="ch-liste" class="charliste"></div>
     </section>
     <section id="ch-bogen"></section>`;
-  bindSub();
   const list = () => {
     $("#ch-liste").innerHTML = state.characters.length
       ? state.characters.map((c) => `<button class="charkarte" data-id="${c.id}"><b>${esc(c.data.name || "Ohne Namen")}</b><small>${esc([c.data.volk, c.data.klasse].filter(Boolean).join(" · "))}</small></button>`).join("")
@@ -1447,6 +1459,8 @@ function viewCharaktere(main) {
   };
   list();
   $("#ch-liste").onclick = (e) => { const b = e.target.closest(".charkarte"); if (b) sheet(state.characters.find((c) => c.id === b.dataset.id), list); };
+  $("#ch-erschaffen").onclick = () => { chSub = "neu"; viewCharaktere(main); };
+  $("#k-kopie")?.addEventListener("click", () => kopiereCharaktere(main));
   $("#ch-neu").onclick = () => { const c = { id: uid(), data: {} }; state.characters.push(c); save(); list(); sheet(c, list); };
   $("#ch-tpl-reset").onclick = () => { state.sheetTemplate = null; save(); viewCharaktere(main); };
   $("#ch-tpl").onclick = async () => {
@@ -2329,7 +2343,7 @@ function viewLive(main) {
     : advList.map((a) => `<optgroup label="${esc(a.titel)}">${[...list.filter((x) => x.adv === a.id).map((x) => x.nr), ...(nextNew && a === Camp.activeAdv() ? [nextNew] : [])].map(optionHTML).join("")}</optgroup>`).join("");
   const wide = wideLive();
   if (wide && liveTab === "vorlesen") liveTab = "nachschlagen";
-  const TABS = [...(wide ? [] : [["vorlesen", "Vorlesen"]]), ["nachschlagen", "Suchen"], ["kampagne", "Stöbern"], ["dokumente", "Dokumente"]];
+  const TABS = [...(wide ? [] : [["vorlesen", "Vorlesen"]]), ["nachschlagen", "Suchen"], ["kampagne", "Welt"], ["dokumente", "Dokumente"]];
   const notes = state.log.filter((l) => l.session === nr && l.text !== "*Sitzung begonnen*");
   main.innerHTML = `
     <div class="live-kopf">
