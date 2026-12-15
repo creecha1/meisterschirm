@@ -2,6 +2,9 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.32 – Dezember 2026: Welt mit einem Klick
+- Schnellknöpfe (NSCs, Orte, Fraktionen …) mit Anzahl im Reiter Welt; Kurzlinks „NSCs (n) · Orte (n)“ auf den Abenteuer-Karten; Erklärtext eingeklappt
+
 ## 1.31 – Dezember 2026: Freie Quellen sortiert
 - Regelwerke, Abenteuer & Gamebooks, Monsterbücher getrennt; Systemwahl mit allen gängigen Systemen (Cthulhu, DSA, Pathfinder, D&D, Shadowrun, Savage Worlds); Gratis-Abenteuer-Suchlinks je System
 

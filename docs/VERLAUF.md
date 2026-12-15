@@ -338,3 +338,6 @@ Auf Wunsch: freie Regelwerke/Gamebooks auswählbar, auch aus der Recherche. `js/
 
 ## 55. Freie Quellen sortiert (v1.31)
 Karte nach Gruppen (`gruppe`: regel/mehr, `ABENTEUER`), Systemfilter mit denselben Schlüsseln wie `SYSTEMS` der Recherche (Regel-Links kommen von dort, keine doppelte Liste). Hinweis: PR #54 war in den Zweig von #53 gemergt worden, nachdem #53 schon in main war – die Regelwerk-Erkennung (v1.30) kam deshalb erst mit diesem PR nach main.
+
+## 56. Welt mit einem Klick (v1.32)
+Modulvariable `weltFilter {typ, adv}`; Chips statt Typ-Auswahl, Zähler aus der gefilterten Basis (Abenteuer + Suche). Abenteuer-Karten setzen den Filter (`data-welt`) und wechseln in den Reiter Welt; der Reiter selbst setzt ihn zurück.

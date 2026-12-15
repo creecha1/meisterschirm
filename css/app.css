@@ -1094,3 +1094,6 @@ a.w-karte { text-decoration: none; color: inherit; }
 .freie .frei-zeile > div { min-width: 0; }
 .freie .frei-url { flex: 1 1 14rem; min-width: 0; }
 @media (max-width: 600px) { .freie .frei-zeile { flex-direction: column; align-items: stretch; } }
+
+.e-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.ab-welt button { margin-right: .25rem; }
