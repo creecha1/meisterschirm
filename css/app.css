@@ -1079,3 +1079,10 @@ a.w-karte { text-decoration: none; color: inherit; }
 .live-szenen label { display: flex; align-items: flex-start; gap: 8px; margin: 0; cursor: pointer; }
 .live-szenen input:checked + span { opacity: .55; text-decoration: line-through; }
 @media (max-width: 520px) { .live-reiter button, .seiten-reiter a { padding: 8px 9px; font-size: .92rem; } }
+
+.vorbereiten { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
+.vorbereiten h4 { margin: 2px 0 6px; font-size: .95rem; }
+.vorbereiten .weg { padding: 6px 0; border-top: 1px dashed var(--linie); }
+.vorbereiten .weg:first-of-type { border-top: 0; }
+.vorbereiten .weg > small { display: block; margin: 1px 0 6px; opacity: .75; }
+.erweitert > summary { cursor: pointer; font-weight: 600; margin: 4px 0 8px; }

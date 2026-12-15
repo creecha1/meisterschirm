@@ -2,6 +2,11 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.27 – Dezember 2026: Einfacher vorbereiten und einstellen
+- Sitzung vorbereiten: ein Abschnitt mit zwei erklärten Wegen („Mit der KI ausarbeiten“ oder „Selbst vorbereiten“ in acht Schritten); der Knopf beim Abenteuer heißt „Plan im Orakel bearbeiten“; die Startseite nennt das Orakel „KI-Planer“
+- Einstellungen: KI-Zugang steht zuerst, Design weiter unten; Modell und Denktiefe sind unter „Erweitert“ eingeklappt
+- Neue Nutzer starten mit dem günstigeren Modell Sonnet 5.5; wer schon ein Modell gewählt hat (auch Opus), behält es. Kostenschätzungen nutzen dasselbe Modell wie die Anfragen
+
 ## 1.26 – Dezember 2026: Besser am Spieltisch
 - Live-Modus: Die geplanten Szenen der Sitzung (mit Ziel) stehen jetzt auch ohne Ausarbeitung links und lassen sich abhaken – der Stand bleibt gespeichert
 - Handy: Die Werkzeuge im Live-Modus tragen Beschriftungen, die Reiter sind kürzer („Live“, „KI leitet“, „Kampf“; „Welt“, „Bücher“) und passen ohne Abschneiden
