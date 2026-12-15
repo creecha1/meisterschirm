@@ -67,7 +67,7 @@ export const STANDARD_MODELL = "claude-sonnet-5-5";
 export const defaultState = () => ({
   settings: { apiKey: "", model: STANDARD_MODELL, effort: "medium", language: "Deutsch", system: "", design: "", modus: "", provider: "claude", compat: { preset: "openrouter", keys: {}, models: {}, baseUrls: {} } },
   // Aktive Kampagne. Alles, was in campaigns.js unter BOUND steht, gehört zu ihr; die übrigen liegen in kv "kampagne:<id>".
-  campaign: { id: "", name: "Meine Kampagne", pitch: "", tone: "", entities: [], notes: "", played: [], current: 0, created: 0, lastPlayed: 0, extraSessions: [], safety: { lines: "", veils: "" }, prep8: {}, docIds: [], docAll: false, adventures: [], advActive: "" },
+  campaign: { id: "", name: "Meine Kampagne", pitch: "", tone: "", system: "", systemName: "", entities: [], notes: "", played: [], current: 0, created: 0, lastPlayed: 0, extraSessions: [], safety: { lines: "", veils: "" }, prep8: {}, docIds: [], docAll: false, adventures: [], advActive: "" },
   campaigns: [], // Übersicht aller Kampagnen {id, name, tone, created, lastPlayed, played, total}
 
   docs: [], // {id, name, kind: 'regelwerk'|'gamebook'|'sonstiges', pages, chunks, added}
