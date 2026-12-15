@@ -356,7 +356,7 @@ function newCampaignDialog(main) {
       <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel (KI-Planer)</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></label>
       <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Noch keins geladen – Bibliothek → „Freie Regelwerke & Abenteuer“."}</small></label>
     </div>
-    ${books.length ? `<label id="d-buch-z" hidden>Gamebook <select id="d-buch">${books.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></label>` : ""}
+    ${books.length ? `<label id="d-buch-z" hidden>Gamebook <select id="d-buch">${books.map((b) => `<option value="${b.id}">${esc(b.name)}${b.system ? " – " + esc(sysName(b.system)) : ""}</option>`).join("")}</select></label>` : ""}
     <p class="klein">Die bisherige Kampagne bleibt erhalten – du kannst jederzeit oben zurückwechseln.</p>`,
     async () => {
       const weg = d.querySelector("[name=weg]:checked").value, sys = systemAuswahl(d);
@@ -370,7 +370,9 @@ function newCampaignDialog(main) {
       else { toast(`„${name}“ angelegt.`); viewStart(main); }
     }, "Anlegen");
   systemFelderBinden(d);
-  d.querySelectorAll("[name=weg]").forEach((r) => (r.onchange = () => { const z = d.querySelector("#d-buch-z"); if (z) z.hidden = r.value !== "gamebook" || !r.checked; }));
+  const buchSys = () => { const b = state.docs.find((x) => x.id === $("#d-buch", d)?.value), sel = $("#d-sys", d); if (b?.system && sel && !sel.value && [...sel.options].some((o) => o.value === b.system)) { sel.value = b.system; sel.dispatchEvent(new Event("change")); } };
+  d.querySelectorAll("[name=weg]").forEach((r) => (r.onchange = () => { const z = d.querySelector("#d-buch-z"); if (z) z.hidden = r.value !== "gamebook" || !r.checked; if (r.value === "gamebook" && r.checked) buchSys(); }));
+  $("#d-buch", d)?.addEventListener("change", buchSys);
 }
 
 function editCampaignDialog(main) {
@@ -759,20 +761,25 @@ function kopiereCharaktere(main) {
 // Dokumente: Rollen, Tabelle, eingescannte Bücher lesen
 // ======================================================================
 const kindOptions = (sel) => Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(v)}</option>`).join("");
+/** Auswahl „gehört zu Regelwerk“ für Abenteuer und Erweiterungen: eingebaute Systeme, eigene Regelbücher, anderes. */
+const sysOptionen = (sel) => `<option value="">– unbekannt –</option>${Object.values(SYSTEME).map((x) => `<option value="${x.id}" ${sel === x.id ? "selected" : ""}>${esc(x.name.replace(/ \(.*$/, ""))}</option>`).join("")}${state.docs.filter((x) => x.kind === "regelwerk").map((x) => `<option value="doc:${x.id}" ${sel === "doc:" + x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}`;
+const sysName = (v) => (!v ? "" : SYSTEME[v] ? SYSTEME[v].name.replace(/ \(.*$/, "") : state.docs.find((x) => "doc:" + x.id === v)?.name || "");
 function docRow(d, { bib = false, linked = false } = {}) {
   const sc = d.scan;
   const status = sc
     ? `<br><small class="scan-status">Eingescannt: ${scanDone(d)} von ${sc.total} Seiten gelesen${sc.failed.length ? `, ${sc.failed.length} fehlgeschlagen` : ""}</small>`
     : d.scanned ? `<br><small class="klein">per KI gelesen</small>` : "";
   return `<tr data-id="${d.id}"><td>${esc(d.name)}${status}</td>
-    <td><select data-kind aria-label="Rolle">${kindOptions(d.kind)}</select></td><td>${d.pages}</td>
+    <td><select data-kind aria-label="Rolle">${kindOptions(d.kind)}</select>${d.kind === "regelwerk" || d.kind === "hausregeln" ? "" : `<br><label class="klein">gehört zu <select data-sys aria-label="Gehört zu Regelwerk">${sysOptionen(d.system)}</select></label>`}</td><td>${d.pages}</td>
     <td class="rechts">${sc ? `<button class="mini" data-act="scan" data-id="${d.id}">${scanDone(d) ? "Weiterlesen" : "Seiten lesen"}</button>` : ""}${bib ? `<button class="mini" data-act="sum" data-id="${d.id}">Überblick</button><button class="mini" data-act="del" data-id="${d.id}" title="Aus der Bibliothek entfernen">Entfernen</button>` : ""}${linked ? `<button class="mini" data-act="unlink" data-id="${d.id}" title="Nur aus dieser Kampagne lösen, das Buch bleibt in der Bibliothek">Lösen</button>` : ""}</td></tr>`;
 }
 /** Rolle ändern und Scan-Dialog öffnen (für beide Tabellen). */
 function bindDocTable(root, rerender) {
   root.addEventListener("change", (e) => {
-    const sel = e.target.closest("[data-kind]"); if (!sel) return;
-    const d = state.docs.find((x) => x.id === sel.closest("tr").dataset.id); if (d) { d.kind = sel.value; save(); }
+    const sel = e.target.closest("[data-kind], [data-sys]"); if (!sel) return;
+    const d = state.docs.find((x) => x.id === sel.closest("tr").dataset.id); if (!d) return;
+    if (sel.matches("[data-sys]")) { d.system = sel.value; save(); return; }
+    d.kind = sel.value; save(); rerender?.();
   });
   root.addEventListener("click", (e) => {
     const b = e.target.closest('[data-act="scan"]'); if (b) scanDialog(b.dataset.id, rerender);
@@ -1240,7 +1247,7 @@ function viewBibliothek(main) {
       try {
         $("#b-status").textContent = `Lese „${f.name}" …`;
         const r = await importFile(f, $("#b-art").value, (i, n) => ($("#b-status").textContent = `Lese „${f.name}": Seite ${i} von ${n}`));
-        toast(r.scan ? `„${f.name}" ist eingescannt: ${r.scan} Seiten ohne Text.` : `„${f.name}" geladen: ${r.pages} Seiten, ${r.chunks} Abschnitte.`);
+        toast((r.scan ? `„${f.name}" ist eingescannt: ${r.scan} Seiten ohne Text.` : `„${f.name}" geladen: ${r.pages} Seiten, ${r.chunks} Abschnitte.`) + (r.system && $("#b-art").value !== "regelwerk" ? ` Gehört zu: ${sysName(r.system)} (in der Liste änderbar).` : ""));
         if (r.scan) { renderDocs(); scanDialog(r.id, renderDocs); }
       } catch (err) { toast(`${f.name}: ${errMsg(err)}`, "fehler"); }
     }

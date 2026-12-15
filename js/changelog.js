@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.29";
+export const VERSION = "1.30";
 export const CHANGELOG = [
+  { v: "1.30", d: "Dezember 2026", t: "Abenteuer kennen ihr Regelwerk", p: [
+    "Beim Hochladen eines Abenteuers oder einer Erweiterung erkennt die App, zu welchem Regelwerk es gehört (D&D 5e, Pathfinder 2e, Cthulhu, DSA) – und sagt es dir",
+    "Ist sie unsicher, wählst du es in der Bibliotheksliste unter „gehört zu“; das lässt sich jederzeit ändern",
+    "Neue Kampagne „Aus einem Gamebook“: Das passende Regelwerk ist schon vorausgewählt" ] },
   { v: "1.29", d: "Dezember 2026", t: "Freie Regelwerke und Abenteuer", p: [
     "Neu in Bibliothek und Recherche: „Freie Regelwerke & Abenteuer“ – D&D-5e-Regeln (SRD 5.1), Black Flag, Level Up A5E und Monsterbücher mit einem Klick in die Bibliothek holen (freie Lizenzen)",
     "Links zu freien Gamebooks und Abenteuern (Project Aon, Wizards, Basic Fantasy, itch.io, DriveThruRPG, Pathfinder-Regeln, DSA-Wiki)",
