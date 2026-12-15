@@ -10,7 +10,7 @@ export const CHANGELOG = [
     "Ist sie unsicher, wählst du es in der Bibliotheksliste unter „gehört zu“; das lässt sich jederzeit ändern",
     "Neue Kampagne „Aus einem Gamebook“: Das passende Regelwerk ist schon vorausgewählt" ] },
   { v: "1.29", d: "Dezember 2026", t: "Freie Regelwerke und Abenteuer", p: [
-    "Neu in Bibliothek und Recherche: „Freie Regelwerke & Abenteuer“ – D&D-5e-Regeln (SRD 5.1), Black Flag, Level Up A5E und Monsterbücher mit einem Klick in die Bibliothek holen (freie Lizenzen)",
+    "Neu in der Bibliothek: „Freie Regelwerke & Abenteuer“ – D&D-5e-Regeln (SRD 5.1), Black Flag, Level Up A5E und Monsterbücher mit einem Klick in die Bibliothek holen (freie Lizenzen)",
     "Links zu freien Gamebooks und Abenteuern (Project Aon, Wizards, Basic Fantasy, itch.io, DriveThruRPG, Pathfinder-Regeln, DSA-Wiki)",
     "„Von Internetadresse laden“: PDF, Text oder Webseite direkt in die Bibliothek – wenn die Seite das aus der App zulässt, sonst mit klarer Anleitung",
     "In den Ergebnissen der Netz-Recherche hat jede Quelle den Knopf „In die Bibliothek“" ] },

@@ -1173,7 +1173,7 @@ function bubble(m, i) {
 // ======================================================================
 // ---------- Freie Quellen: holen, verlinken, von Adresse laden (Bibliothek und Recherche) ----------
 const SYS_ID = { coc7: "coc", dsa5: "dsa" }; // eingebaute Kampagnen-Systeme → Schlüssel der Recherche-Liste
-function freieQuellenKarte(sys = "alle", { waehlbar = true } = {}) {
+function freieQuellenKarte(sys = "alle") {
   if (sys !== "alle" && !SYSTEMS[sys]) sys = SYS_ID[sys] || "alle";
   const passt = (e) => sys === "alle" || e.system === sys;
   const hat = (e) => state.docs.some((d) => d.name === e.name);
@@ -1192,7 +1192,7 @@ function freieQuellenKarte(sys = "alle", { waehlbar = true } = {}) {
   return `<section class="karte freie">
     <h2>Freie Regelwerke & Abenteuer</h2>
     <p class="klein">Kostenlose Quellen. Was sich direkt laden lässt, kommt mit einem Klick in deine Bibliothek – danach zitiert der Assistent daraus mit Fundstelle. Bei allen anderen: dort herunterladen und unter „Dateien wählen“ ablegen.</p>
-    ${waehlbar ? `<label>System <select class="frei-sys">${Object.entries(SYSTEMS).map(([k, v]) => `<option value="${k}" ${k === sys ? "selected" : ""}>${k === "alle" ? "Alle Systeme" : esc(v.name)}</option>`).join("")}</select></label>` : ""}
+    <label>System <select class="frei-sys">${Object.entries(SYSTEMS).map(([k, v]) => `<option value="${k}" ${k === sys ? "selected" : ""}>${k === "alle" ? "Alle Systeme" : esc(v.name)}</option>`).join("")}</select></label>
     <h3>Regelwerke</h3>${regel.join("") || '<p class="klein">Für dieses System gibt es kein frei lizenziertes Regelbuch zum Holen. Hast du das Buch als PDF, lege es oben unter „Dateien wählen“ ab.</p>'}
     <h3>Abenteuer & Gamebooks</h3>${abenteuer.join("")}
     ${mehr.length ? `<h3>Monsterbücher & Erweiterungen</h3>${mehr.join("")}` : ""}
@@ -2774,14 +2774,11 @@ function viewRecherche(main) {
         <span class="klein">${usesClaude() ? "Claude sucht im Netz, liest nach und fasst mit Quellen zusammen (je Suche ca. 0,01 $ plus Antwort)." : "Braucht Claude als KI-Anbieter – die Direktsuche unten geht immer."}</span></div>
       <div id="r-erg"></div>
     </section>
-    <div id="r-frei"></div>
     <section class="karte">
       <h3>Direkt suchen <small class="klein">– öffnet einen neuen Tab, kostenlos</small></h3>
       <div id="r-links" class="r-links"></div>
     </section>
     `;
-  const freiZeigen = () => { $("#r-frei").innerHTML = freieQuellenKarte(sys, { waehlbar: false }); freieQuellenBinden($("#r-frei"), freiZeigen); };
-  freiZeigen();
   const q = () => $("#r-q").value.trim();
   const full = () => [q(), SYSTEMS[sys].q].filter(Boolean).join(" ");
   const links = () => {
@@ -2795,7 +2792,7 @@ function viewRecherche(main) {
   links();
   $("#r-q").addEventListener("input", links);
   $("#r-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#r-ki").click(); });
-  $("#r-sys").onchange = (e) => { sys = e.target.value; state.settings.researchSystem = sys; save(); links(); freiZeigen(); };
+  $("#r-sys").onchange = (e) => { sys = e.target.value; state.settings.researchSystem = sys; save(); links(); };
 
   const show = (r) => {
     $("#r-erg").innerHTML = `
@@ -2810,7 +2807,7 @@ function viewRecherche(main) {
     const asText = () => `${r.text}\n\nQuellen:\n${r.sources.slice(0, 12).map((x) => `- ${x.title}: ${x.url}`).join("\n")}`;
     $("#r-erg").querySelectorAll("[data-lade]").forEach((b) => (b.onclick = async () => {
       b.disabled = true; const alt = b.textContent; b.textContent = "Lädt …";
-      try { const x = await ladeAdresse(b.dataset.lade, /abenteuer|adventure|module|gamebook/i.test(r.q) ? "gamebook" : "regelwerk"); toast(`In der Bibliothek: ${x.pages} Seiten.`); b.textContent = "✓ geladen"; freiZeigen(); }
+      try { const x = await ladeAdresse(b.dataset.lade, /abenteuer|adventure|module|gamebook/i.test(r.q) ? "gamebook" : "regelwerk"); toast(`In der Bibliothek: ${x.pages} Seiten.`); b.textContent = "✓ geladen"; }
       catch (err) { b.disabled = false; b.textContent = alt; toast(errMsg(err), "fehler"); }
     }));
     $("#r-notiz").onclick = () => { const c = state.campaign; c.notes = `${c.notes ? c.notes + "\n\n" : ""}${r.q}\n${asText()}`; save(); toast(`In die Notizen von „${c.name}“ übernommen.`); };
