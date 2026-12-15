@@ -281,4 +281,13 @@ export const SYSTEME = {
 };
 /** Welches System passt zu den geladenen Büchern? (Name der Bücher gegen die Erkennung) */
 export function systemFuer(namen) { const t = namen.join(" "); return Object.values(SYSTEME).find((s) => s.erkennen.test(t))?.id || ""; }
+/** Zu welchem System gehört ein Text (Abenteuer, Erweiterung)? Zählt Treffer der Erkennung; unsicher → "" (dann wählt die Spielleitung). */
+export function systemAusText(text) {
+  let best = "", n = 0, second = 0;
+  for (const s of Object.values(SYSTEME)) {
+    const re = new RegExp(s.erkennen.source, "gi"), c = (String(text).match(re) || []).length;
+    if (c > n) { second = n; n = c; best = s.id; } else if (c > second) second = c;
+  }
+  return n >= 2 && n >= second * 2 ? best : "";
+}
 export { A5, F5, V5, K5, H5, AC, AD, AP, FP, VP, KP, vz, sum };
