@@ -317,3 +317,6 @@ Teil 2: `js/regelanalyse.js`. Acht gezielte Suchen im eigenen Buch (Schritte, He
 
 ## 48. Pathfinder 2e fest eingebaut (v1.24)
 `SYSTEME.pf2` in js/systeme.js (ORC): sechs Abstammungen (Zwerg, Elf, Gnom, Goblin, Halbling, Mensch plus „Andere“ mit Handwerten), zwölf Klassen (TP, Schlüsselattribut, geübte Fertigkeiten, Wahrnehmung, Rettungswürfe, Zauberattribut). Attribute = Zahl der Steigerungen (Stufe 1, ohne Schwächen). Bewusst nicht eingebaut: Leshy und Orc (Werte nicht sicher), Hintergründe, Talente, Zauber, Klassenmerkmale, Stufenaufstieg. Werte stammen aus dem Gedächtnis des Autors; eine Prüfung gegen Player Core steht aus.
+
+## 49. Bedienungs-Überarbeitung, Teil 1: Struktur (v1.25)
+Ergebnis einer Prüfung aus Sicht einer Spielleitung (drei Leisten übereinander, doppelte Begriffe, fünf Suchorte, Live ohne Plan-Szenen, drei Vorbereitungswege, Einstellungen mit Fachwörtern). Teil 1: eine Leiste für die Kampagne; `kampRoute` öffnet die alten Adressen im Rahmen der Kampagne (`#orakel` → Abenteuer, `#charaktere` → Charaktere, `#handouts/#karten/#klang` → Material mit Unterbereich `matSub`); der Reiter „orakel“ ist unsichtbar und hebt „Abenteuer“ hervor. Teil 2: Spielen (Szenen im Live-Modus, Handy, Suchen). Teil 3: Vorbereitung und Einstellungen.

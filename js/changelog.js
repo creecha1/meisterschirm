@@ -1,6 +1,11 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.24";
+export const VERSION = "1.25";
 export const CHANGELOG = [
+  { v: "1.25", d: "Dezember 2026", t: "Übersichtlichere Kampagnen-Seite", p: [
+    "Kampagnen: nur noch eine Reiter-Leiste – Übersicht · Abenteuer · Welt · Charaktere · Material · Dokumente · Notizen. Orakel liegt unter „Abenteuer“, Handouts, Karten und Klangkulisse unter „Material“; die alten Adressen funktionieren weiter",
+    "Der doppelte Knopf „＋ Neues Abenteuer“ oben rechts ist weg (es bleibt der Unterreiter im Reiter Abenteuer)",
+    "Charaktere: ein Hauptknopf „＋ Neuer Charakter“ (Schritt für Schritt); „Aus Konzept erzeugen“, „Leerer Bogen“ und „Aus anderer Kampagne übernehmen“ stehen unter „Schneller“",
+    "Einheitliche Wörter: „Welt der Kampagne“ statt Kampagnenwissen/-gedächtnis, im Live-Modus heißt der Reiter „Welt“; der Ansicht-Schalter im Menü zeigt jetzt, was gerade eingestellt ist" ] },
   { v: "1.24", d: "Dezember 2026", t: "Pathfinder 2e fest eingebaut", p: [
     "Pathfinder 2e (Player Core, Stufe 1) ist fest eingebaut: sechs Abstammungen, zwölf Klassen, alle Attributssteigerungen (Abstammung, Hintergrund, Klasse, vier frei) und die Rechnungen für Trefferpunkte, Rüstungsklasse, Wahrnehmung, Rettungswürfe, Fertigkeiten, Klassen- und Zauber-SG",
     "Hintergründe, Talente, Zauber und Klassenmerkmale trägst du aus deinem Regelwerk ein (Analyse und KI helfen dabei); offene ORC-Lizenz, Hinweis in der App" ] },

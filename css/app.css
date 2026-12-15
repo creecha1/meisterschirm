@@ -1067,3 +1067,8 @@ a.w-karte { text-decoration: none; color: inherit; }
 
 .wk-voraus { margin: 6px 0 10px; }
 .wk-voraus .zeile { margin: 8px 0 4px; align-items: center; }
+
+.nav-modus { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+.nav-modus small { opacity: .7; font-size: .72rem; }
+.tabelle .mini + .mini { margin-left: 6px; }
+.tabelle td:last-child { white-space: nowrap; }
