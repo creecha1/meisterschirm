@@ -326,3 +326,6 @@ Plan-Szenen im Live-Modus (`liveVorlesen`, `c.szenenOk[nr]`), Handy-Beschriftung
 
 ## 51. Bedienungs-Überarbeitung, Teil 3: Vorbereiten und Einstellungen (v1.27)
 `.vorbereiten` bündelt in jeder Sitzungskarte die zwei Wege (data-ausarbeiten und `.k-prep8` bleiben erhalten). Standardmodell als Konstante `STANDARD_MODELL` (store.js) – für neue Nutzer Sonnet 5.5; bestehende Einstellungen tragen ihr Modell bereits, daher keine stille Umstellung. Alle drei Stellen mit Modellrückfall (ai.js) und die Kostenschätzungen (oracle.js) nutzen die Konstante.
+
+## 52. Regelwerk als erster Schritt der Kampagne (v1.28)
+Kampagnen tragen `system` (eingebaute Id, `doc:<id>`, `k:<id>` für analysierte Bücher oder `frei`) und `systemName`. `Camp.rulebookId()` liefert das Buch (gewähltes, sonst verknüpftes, sonst erstes der Bibliothek) und stellt im Orakel das Regelwerk vor. Auswahl in Neue Kampagne und Bearbeiten (`systemFelder`/`systemSpeichern`); die KI bekommt „Regelsystem: …“; die Charakter-Werkstatt startet mit dem Regelwerk der Kampagne. Anlass: Rückmeldung, dass man nirgends wählen konnte, worauf die Kampagne basiert.

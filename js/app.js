@@ -26,7 +26,7 @@ const ENTITY_TYPES = { nsc: "NSC", ort: "Ort", fraktion: "Fraktion", faden: "Off
 
 function memoryContext(limit = 9000) {
   const c = state.campaign;
-  let out = `KAMPAGNE: ${c.name}\n`;
+  let out = `KAMPAGNE: ${c.name}\n${c.systemName ? `Regelsystem: ${c.systemName}\n` : ""}`;
   const cur = Camp.currentAdv(), multi = Camp.adventures().length > 1;
   if (multi) out += `AKTUELLES ABENTEUER: ${cur.titel}\n`;
   if (c.pitch) out += `Prämisse: ${c.pitch}\n`;
@@ -305,28 +305,70 @@ function viewStart(main) {
   tab($("#k-inhalt"), main);
 }
 
+/** Auswahl „Auf welchem Regelwerk basiert die Kampagne?“ – fest eingebaute Systeme, eigene Bücher, anderes. */
+function systemFelder(c = {}) {
+  const docs = state.docs.filter((d) => d.chunks > 0 && d.kind === "regelwerk");
+  const sel = c.system?.startsWith("k:") ? "doc:" + c.system.slice(2) : c.system || "";
+  return `<fieldset class="system-wahl"><legend>Regelwerk</legend>
+    <label>Auf welchem Regelwerk basiert die Kampagne? <select id="d-sys">
+      <option value="">– noch nicht festgelegt –</option>
+      <optgroup label="Fest eingebaut – ohne Buch nutzbar">${Object.values(SYSTEME).map((x) => `<option value="${x.id}" ${sel === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>
+      ${docs.length ? `<optgroup label="Aus deiner Bibliothek">${docs.map((d) => `<option value="doc:${d.id}" ${sel === "doc:" + d.id ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</optgroup>` : ""}
+      <option value="frei" ${sel === "frei" ? "selected" : ""}>Anderes Regelwerk (Namen selbst eintragen)</option>
+    </select></label>
+    <label id="d-sys-buch-z" hidden>Dein Regelwerk-Buch dazu (optional, für Regelzitate der KI) <select id="d-sys-buch"><option value="">– keins –</option>${docs.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
+    <label id="d-sys-name-z" hidden>Name des Regelwerks <input id="d-sys-name" value="${esc(c.system === "frei" ? c.systemName || "" : "")}" placeholder="z. B. Savage Worlds"></label>
+    <p class="klein">Das Regelwerk bestimmt, wofür die Kampagne gebaut wird: Orakel, Charakter-Werkstatt und die KI richten sich danach. Du kannst es später unter „Bearbeiten“ ändern.</p></fieldset>`;
+}
+/** Zeigt je nach Auswahl die passenden Zusatzfelder. */
+function systemFelderBinden(root) {
+  const upd = () => {
+    const v = $("#d-sys", root).value, docs = state.docs.some((d) => d.chunks > 0 && d.kind === "regelwerk");
+    $("#d-sys-buch-z", root).hidden = !(SYSTEME[v] && docs);
+    $("#d-sys-name-z", root).hidden = v !== "frei";
+  };
+  $("#d-sys", root).onchange = upd; upd();
+}
+/** Liest die Auswahl (vor dem ersten await aufrufen, solange das Fenster noch da ist). */
+function systemAuswahl(root) {
+  return { v: $("#d-sys", root).value, buch: $("#d-sys-buch", root)?.value || "", name: $("#d-sys-name", root)?.value.trim() || "" };
+}
+/** Schreibt die Auswahl in die (aktive) Kampagne und verknüpft ein gewähltes Buch. */
+function systemSpeichern(a, c) {
+  const link = (id) => { if (id) { c.docIds ||= []; if (!c.docIds.includes(id)) c.docIds.push(id); } };
+  c.system = ""; c.systemName = "";
+  if (!a.v) return;
+  if (SYSTEME[a.v]) { c.system = a.v; c.systemName = SYSTEME[a.v].name; link(a.buch); }
+  else if (a.v.startsWith("doc:")) { const id = a.v.slice(4), d = state.docs.find((x) => x.id === id); link(id); c.system = state.kataloge?.[id] ? "k:" + id : "doc:" + id; c.systemName = d?.name || ""; }
+  else if (a.v === "frei") { c.system = "frei"; c.systemName = a.name || "Anderes Regelwerk"; }
+}
+
 function newCampaignDialog(main) {
   const books = state.docs.filter((d) => d.kind === "gamebook");
   const d = dialog(`
     <h3>Neue Kampagne</h3>
     <label>Name <input id="d-name" placeholder="z. B. Die Schatten von Kesselbruck"></label>
+    ${systemFelder()}
+    <p><b>Wie möchtest du starten?</b></p>
     <div class="k-wege">
-      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>Leer anlegen</b><small>Du füllst Welt, Sitzungen und Spieler selbst – die KI hilft auf Nachfrage.</small></label>
-      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte.</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>Selbst bauen – mit Unterstützung</b><small>Du füllst Welt, Abenteuer und Sitzungen selbst. Werkzeuge und die KI helfen jederzeit auf Wunsch (Charakter-Werkstatt, „Fragen &amp; Suchen“, Vorbereitung).</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel (KI-Planer)</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></label>
       <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Erst ein Gamebook in der Bibliothek laden."}</small></label>
     </div>
     ${books.length ? `<label id="d-buch-z" hidden>Gamebook <select id="d-buch">${books.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></label>` : ""}
     <p class="klein">Die bisherige Kampagne bleibt erhalten – du kannst jederzeit oben zurückwechseln.</p>`,
     async () => {
-      const weg = d.querySelector("[name=weg]:checked").value;
+      const weg = d.querySelector("[name=weg]:checked").value, sys = systemAuswahl(d);
       const book = weg === "gamebook" ? state.docs.find((x) => x.id === $("#d-buch")?.value) : null;
       const name = $("#d-name").value.trim() || (book ? book.name.replace(/\.\w+$/, "") : "Neue Kampagne");
       await Camp.create({ name, tone: book ? `nach „${book.name}“` : "", pitch: book ? `Wir spielen das Abenteuer „${book.name}“ aus der Bibliothek.` : "" });
+      systemSpeichern(sys, state.campaign); save();
       updateNavCampaign();
       campTab = "uebersicht";
       if (weg === "orakel") { toast(`„${name}“ angelegt – das Orakel legt los.`); go("orakel"); }
       else { toast(`„${name}“ angelegt.`); viewStart(main); }
     }, "Anlegen");
+  systemFelderBinden(d);
   d.querySelectorAll("[name=weg]").forEach((r) => (r.onchange = () => { const z = d.querySelector("#d-buch-z"); if (z) z.hidden = r.value !== "gamebook" || !r.checked; }));
 }
 
@@ -336,7 +378,8 @@ function editCampaignDialog(main) {
     <h3>Kampagne bearbeiten</h3>
     <label>Name <input id="d-name" value="${esc(c.name)}"></label>
     <label>Prämisse / Worum geht es? <textarea id="d-pitch" rows="3" placeholder="z. B. Ein Dorf am Rand des Finsterwalds wird von verschwundenen Kindern heimgesucht …">${esc(c.pitch)}</textarea></label>
-    <label>Ton, Stil, System <input id="d-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, DSA 5, wenig Magie"></label>
+    <label>Ton und Stil <input id="d-tone" value="${esc(c.tone)}" placeholder="z. B. Düstere Low-Fantasy, wenig Magie"></label>
+    ${systemFelder(c)}
     <fieldset class="sicherheit"><legend>Absprachen der Gruppe (Lines &amp; Veils)</legend>
       <p class="klein">Gilt für jede KI-Antwort in dieser Kampagne – Assistent, Orakel, Handouts, KI-Spielleitung. Am besten in der Session Zero gemeinsam festlegen.</p>
       <label>Lines – kommt nie vor <input id="d-lines" value="${esc(c.safety?.lines || "")}" placeholder="z. B. Gewalt gegen Kinder, Spinnen"></label>
@@ -345,7 +388,8 @@ function editCampaignDialog(main) {
     <div class="zeile"><button type="button" class="zweit" id="d-export" title="Die Datei enthält die Kampagne, aber nicht die verknüpften Bücher – die gehören zur Bibliothek.">⬇ Als Datei sichern</button>
       <label class="datei zweit">⬆ Kampagne importieren<input type="file" id="d-import" accept=".json"></label>
       <button type="button" class="gefahr" id="d-loeschen">Löschen</button></div>`,
-    () => { c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; c.safety = { lines: $("#d-lines").value.trim(), veils: $("#d-veils").value.trim() }; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
+    () => { systemSpeichern(systemAuswahl(d), c); c.name = $("#d-name").value.trim() || "Ohne Namen"; c.pitch = $("#d-pitch").value; c.tone = $("#d-tone").value; c.safety = { lines: $("#d-lines").value.trim(), veils: $("#d-veils").value.trim() }; Camp.refreshMeta(); save(); updateNavCampaign(); viewStart(main); });
+  systemFelderBinden(d);
   $("#d-export").onclick = async () => download(`kampagne-${c.name.replace(/[^\wäöüÄÖÜß-]+/g, "_")}.json`, JSON.stringify(await Camp.exportOne(c.id)), "application/json");
   $("#d-import").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -359,12 +403,15 @@ function editCampaignDialog(main) {
 }
 
 // ---------- Reiter: Übersicht ----------
+/** Anzeigename des Regelwerks der Kampagne. */
+const regelwerkName = (c) => (c.system ? c.systemName || SYSTEME[c.system]?.name || "" : "");
 function tabUebersicht(el, main) {
   const c = state.campaign, o = Camp.oracle(), b = o?.bible;
   const nr = Camp.nextSession(), s = Camp.sessions().find((x) => x.nr === nr);
   const running = c.current === nr && c.current;
   el.innerHTML = `
     ${c.safety?.lines || c.safety?.veils ? `<p class="k-grenzen klein"><b>Absprachen:</b> ${c.safety.lines ? `nie: ${esc(c.safety.lines)}` : ""}${c.safety.lines && c.safety.veils ? " · " : ""}${c.safety.veils ? `nur angedeutet: ${esc(c.safety.veils)}` : ""}</p>` : `<p class="klein k-grenzen">Noch keine Absprachen zu Grenzen (Lines &amp; Veils) – unter „✎ Bearbeiten“ festlegen.</p>`}
+    <p class="klein k-regelwerk">Regelwerk: <b>${esc(regelwerkName(c) || "noch nicht festgelegt")}</b> · <button class="mini zweit" id="k-regelwerk">${regelwerkName(c) ? "ändern" : "festlegen"}</button></p>
     ${Camp.adventures().length > 1 ? `<p class="klein k-abenteuer">Aktuelles Abenteuer: <b>${esc(Camp.activeAdv().titel)}</b> · <a href="#start" data-to-ab>alle Abenteuer</a></p>` : ""}
     <p class="k-praemisse">${c.pitch ? esc(c.pitch) : `<span class="klein">Noch keine Prämisse – unter „✎ Bearbeiten“ eintragen, dann kennt die KI den Rahmen.</span>`}</p>
     <div class="k-weiter ${running ? "laeuft" : ""}">
@@ -393,6 +440,7 @@ function tabUebersicht(el, main) {
           <a class="k-weg" href="#assistent"><b>Mit „KI fragen“</b><small>NSCs, Orte und Ideen erzeugen. Die KI fragt, was davon in die Kampagne soll.</small></a>
           <button class="k-weg" data-tab-go="welt"><b>Selbst eintragen</b><small>Unter „Welt“ NSCs, Orte und Fraktionen anlegen, unter „Notizen“ frei schreiben.</small></button>
         </div></div>`}`;
+  $("#k-regelwerk", el)?.addEventListener("click", () => editCampaignDialog(main));
   $("[data-to-ab]", el)?.addEventListener("click", (e) => { e.preventDefault(); campTab = "abenteuer"; viewStart(main); });
   $("[data-tab-go]", el)?.addEventListener("click", () => { campTab = "welt"; viewStart(main); });
   $("#k-weiter")?.addEventListener("click", () => { Camp.startSession(nr); toast(`${Camp.sessionLabel(nr)} läuft. Gutes Spiel!`); (livePicked = true, go("live")); });
@@ -1506,7 +1554,7 @@ function viewCharaktere(main) {
 let wk = null; // { sys, schritt, w }
 const SCHRITT = { system: "Regelwerk", konzept: "Konzept", volk: "Volk", klasse: "Klasse", hintergrund: "Hintergrund", attribute: "Werte", fertigkeiten: "Fertigkeiten", ausruestung: "Ausrüstung", geschichte: "Geschichte", pruefen: "Prüfen", beruf: "Beruf", herkunft: "Herkunft", abgeleitet: "Abgeleitete Werte", ahnen: "Abstammung", klassepf: "Klasse", hgpf: "Hintergrund", boosts: "Attribute", fertigpf: "Fertigkeiten", talentepf: "Talente" };
 function charakterWerkstatt(el, main) {
-  if (!wk) wk = { sys: systemFuer(state.docs.map((d) => d.name)) || "dnd5e", schritt: 0, w: { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [], wahl: {}, abg: {} } };
+  if (!wk) wk = { sys: (SYSTEME[state.campaign.system] ? state.campaign.system : state.campaign.system?.startsWith("k:") && state.kataloge?.[state.campaign.system.slice(2)] ? state.campaign.system : "") || systemFuer(state.docs.map((d) => d.name)) || "dnd5e", schritt: 0, w: { attr: {}, methode: "", fertigkeiten: [], freiFertig: [], freiBoni: [], wahl: {}, abg: {} } };
   const S = () => SYSTEME[wk.sys] || (state.kataloge?.[String(wk.sys).slice(2)] ? katalogProfil(state.kataloge[String(wk.sys).slice(2)]) : SYSTEME.dnd5e), w = wk.w;
   const label = (k) => (k.startsWith("kat:") ? S().kategorien.find((x) => "kat:" + x.key === k)?.bezeichnung || "Auswahl" : SCHRITT[k] || k);
   const schritte = () => S().schritte;

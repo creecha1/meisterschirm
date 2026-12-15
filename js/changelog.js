@@ -1,6 +1,10 @@
 // Was ist neu – neueste Version zuerst. Bei jedem Update oben ergänzen (und VERSION erhöhen).
-export const VERSION = "1.27";
+export const VERSION = "1.28";
 export const CHANGELOG = [
+  { v: "1.28", d: "Dezember 2026", t: "Kampagne mit Regelwerk beginnen", p: [
+    "Neue Kampagne: erst Name, dann „Auf welchem Regelwerk basiert die Kampagne?“ (fest eingebaut: D&D 5e, Pathfinder 2e, Cthulhu, DSA; eigenes Buch aus der Bibliothek; anderes mit eigenem Namen; oder später), dann „Wie möchtest du starten?“ – selbst bauen mit Unterstützung, mit dem Orakel oder aus einem Gamebook",
+    "Das Regelwerk steht in der Übersicht („Regelwerk: … · ändern“) und lässt sich unter „Bearbeiten“ wechseln; ein gewähltes Buch wird mit der Kampagne verknüpft",
+    "Orakel, Charakter-Werkstatt und die KI richten sich nach dem gewählten Regelwerk (Voreinstellung bzw. Kontext „Regelsystem“)" ] },
   { v: "1.27", d: "Dezember 2026", t: "Einfacher vorbereiten und einstellen", p: [
     "Sitzung vorbereiten: ein Abschnitt mit zwei erklärten Wegen („Mit der KI ausarbeiten“ oder „Selbst vorbereiten“ in acht Schritten); der Knopf beim Abenteuer heißt „Plan im Orakel bearbeiten“; die Startseite nennt das Orakel „KI-Planer“",
     "Einstellungen: KI-Zugang steht zuerst, Design weiter unten; Modell und Denktiefe sind unter „Erweitert“ eingeklappt",

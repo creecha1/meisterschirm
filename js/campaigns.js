@@ -339,6 +339,14 @@ export function endSession(nr = state.campaign.current) {
 const TYPES = ["nsc", "ort", "fraktion", "faden", "gegenstand", "notiz"];
 /** Einträge der Welt, die die KI im aktuellen Abenteuer sehen darf: alle gemeinsamen plus die „nur in diesem Abenteuer“. */
 export const visibleEntities = () => { const cur = currentAdv().id; return state.campaign.entities.filter((e) => !e.nur || e.adv === cur); };
+/** Das Regelwerk-Buch der Kampagne: das gewählte, sonst das erste verknüpfte Regelwerk, sonst das erste der Bibliothek. */
+export function rulebookId() {
+  const k = state.campaign, sys = String(k.system || "");
+  const direkt = sys.startsWith("doc:") || sys.startsWith("k:") ? sys.slice(sys.indexOf(":") + 1) : "";
+  if (direkt && state.docs.some((d) => d.id === direkt)) return direkt;
+  const verknuepft = (k.docIds || []).find((id) => state.docs.find((d) => d.id === id)?.kind === "regelwerk");
+  return verknuepft || state.docs.find((d) => d.kind === "regelwerk")?.id || "";
+}
 export const findEntity = (name) => state.campaign.entities.find((e) => e.name.toLowerCase() === String(name || "").trim().toLowerCase());
 
 /** Holt den Block <kampagne>[…]</kampagne> aus einer KI-Antwort. Gibt den Text ohne Block und die Vorschläge zurück. */

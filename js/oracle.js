@@ -21,7 +21,7 @@ const HANDOUT_ARTEN = ["brief", "steckbrief", "zeitung", "telegramm", "tagebuch"
 function fresh() {
   return {
     step: 1,
-    setup: { rulebook: state.docs.find((d) => d.kind === "regelwerk")?.id || "", extra: [], length: "kurz", sessions: 4, players: 4, level: "Anfänger, Stufe 1", hours: 4, kampf: 50, erkundung: 50, sozial: 50, freiheit: 50, taboos: "" },
+    setup: { rulebook: Camp.rulebookId(), extra: [], length: "kurz", sessions: 4, players: 4, level: "Anfänger, Stufe 1", hours: 4, kampf: 50, erkundung: 50, sozial: 50, freiheit: 50, taboos: "" },
     styles: [], style: null, mix: null, ratio: 70, concepts: [], concept: null, bible: null, sessions: [], prep: {},
   };
 }
@@ -45,7 +45,7 @@ function setupText(o) {
   const s = o.setup;
   const style = o.style ? `Grundstimmung: ${o.style.name}${o.mix ? ` (${o.ratio} %) gemischt mit ${o.mix.name} (${100 - o.ratio} %)` : ""}.` : "";
   return `KAMPAGNEN-RAHMEN
-Regelwerk: ${docName(s.rulebook) || "keins geladen – generisches System, das klar sagen"}${s.extra.length ? `; weitere Bücher: ${s.extra.map(docName).join(", ")}` : ""}.
+Regelwerk: ${docName(s.rulebook) || state.campaign.systemName || "keins geladen – generisches System, das klar sagen"}${s.extra.length ? `; weitere Bücher: ${s.extra.map(docName).join(", ")}` : ""}.
 Länge: ${s.sessions} Sitzung(en) à ca. ${s.hours} Stunden. Gruppe: ${s.players} Spieler, ${s.level}.
 Gewichtung: Kampf ${lvl(s.kampf, "wenig", "mittel", "viel")}, Erkundung ${lvl(s.erkundung, "wenig", "mittel", "viel")}, soziale Szenen ${lvl(s.sozial, "wenig", "mittel", "viel")}.
 Struktur: ${lvl(s.freiheit, "klarer roter Faden", "Mischung aus rotem Faden und Freiheit", "offene Welt/Sandbox mit Fraktionen, die eigenständig handeln")}.
