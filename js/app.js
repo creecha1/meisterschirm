@@ -140,7 +140,7 @@ function route() {
   if (tabs) tabs = tabs.filter(([k]) => profi() || !FORTGESCHRITTEN.has(k) || k === name);
   if (tabs) {
     main.innerHTML = `<nav class="k-reiter seiten-reiter">${tabs.map(([k, t]) => `<a href="#${k}" class="${k === name ? "an" : ""}">${t}</a>`).join("")}${top === "start" ? `<button class="tab-aktion" id="neu-abenteuer" title="Leer, mit dem Orakel oder aus einem Buch">＋ Neues Abenteuer</button>` : ""}</nav><div id="seite"></div>`;
-    $("#neu-abenteuer")?.addEventListener("click", () => newAdventureDialog($("#seite")));
+    $("#neu-abenteuer")?.addEventListener("click", () => zuAbenteuern($("#seite"), "neu"));
     v.render($("#seite"));
   } else v.render(main);
   const dsel = $("#design"); if (dsel) dsel.value = document.documentElement.dataset.theme;
@@ -397,13 +397,18 @@ function tabUebersicht(el, main) {
 }
 
 // ---------- Reiter: Abenteuer ----------
-/** Zur Abenteuer-Ansicht der Kampagne – auch wenn der Dialog von einer anderen Seite (z. B. Orakel) aus aufging. */
-function zuAbenteuern(main) { campTab = "abenteuer"; if (location.hash === "#start") viewStart(main); else go("start"); }
-function newAdventureDialog(main) {
+let abSub = "liste"; // Unterreiter im Reiter „Abenteuer“: „liste“ oder „neu“
+/** Zur Abenteuer-Ansicht der Kampagne (auch von anderen Seiten aus); sub = "neu" öffnet gleich „Neues Abenteuer“. */
+function zuAbenteuern(main, sub = "liste") { campTab = "abenteuer"; abSub = sub; if (location.hash === "#start") viewStart(main); else go("start"); }
+const abSubNav = () => `<nav class="k-reiter ab-sub" aria-label="Abenteuer"><button data-absub="liste" class="${abSub === "liste" ? "an" : ""}">Meine Abenteuer</button><button data-absub="neu" id="ab-neu" class="${abSub === "neu" ? "an" : ""}">＋ Neues Abenteuer</button></nav>`;
+
+/** Formular „Neues Abenteuer“ (leer, mit dem Orakel oder aus einem Buch) – liegt im Reiter Abenteuer. */
+function adventureForm(el, main) {
   const first = Camp.adventures().length === 0;
   const books = state.docs.filter((d) => d.chunks > 0).sort((x, y) => (y.kind === "abenteuer") - (x.kind === "abenteuer"));
   const lesbar = (d) => !(d.scan?.pending?.length);
-  const d = dialog(`
+  el.innerHTML = `
+    <section class="ab-formular">
     <h3>Neues Abenteuer</h3>
     <label>Titel <input id="d-name" placeholder="z. B. Der Rabenfluch (leer lassen bei „Aus einem Buch“)"></label>
     <div class="k-wege">
@@ -416,26 +421,29 @@ function newAdventureDialog(main) {
       <label>Wie viele Sitzungen? <input id="d-n" type="number" min="1" max="15" value="4" style="width:5em"></label>
       <p id="d-schaetz" class="klein"></p>
     </div>
-    <label class="klein"><input type="checkbox" id="d-aufb" ${first ? "" : "checked"}> Baut auf den früheren Abenteuern auf (die KI kennt deren Rückblick)</label>`,
-    () => {
-      const weg = d.querySelector("[name=weg]:checked").value;
-      if (weg === "buch") return adventureFromBook(main, { docId: $("#d-doc", d).value, n: Number($("#d-n", d).value), titel: $("#d-name", d).value.trim(), aufbauend: $("#d-aufb", d).checked });
-      const a = Camp.addAdventure({ titel: $("#d-name", d).value, aufbauend: $("#d-aufb", d).checked });
-      Camp.refreshMeta(); save();
-      if (weg === "orakel") { toast(`„${a.titel}“ angelegt – das Orakel legt los.`); go("orakel"); }
-      else { toast(`„${a.titel}“ angelegt.`); zuAbenteuern(main); }
-    }, "Anlegen");
+    <label class="klein"><input type="checkbox" id="d-aufb" ${first ? "" : "checked"}> Baut auf den früheren Abenteuern auf (die KI kennt deren Rückblick)</label>
+    <div class="zeile"><button id="af-ok">Anlegen</button><button id="af-abbr" class="zweit">Abbrechen</button></div>
+    </section>`;
+  $("#af-abbr", el).onclick = () => { abSub = "liste"; viewStart(main); };
+  $("#af-ok", el).onclick = () => {
+    const weg = el.querySelector("[name=weg]:checked").value;
+    if (weg === "buch") return adventureFromBook(main, { docId: $("#d-doc", el).value, n: Number($("#d-n", el).value), titel: $("#d-name", el).value.trim(), aufbauend: $("#d-aufb", el).checked });
+    const a = Camp.addAdventure({ titel: $("#d-name", el).value, aufbauend: $("#d-aufb", el).checked });
+    Camp.refreshMeta(); save(); abSub = "liste";
+    if (weg === "orakel") { toast(`„${a.titel}“ angelegt – das Orakel legt los.`); go("orakel"); }
+    else { toast(`„${a.titel}“ angelegt.`); zuAbenteuern(main); }
+  };
   // Kostenschätzung für das gewählte Buch
   const schaetzen = async () => {
-    const box = $("#d-buch", d); box.hidden = d.querySelector("[name=weg]:checked").value !== "buch";
+    const box = $("#d-buch", el); box.hidden = el.querySelector("[name=weg]:checked").value !== "buch";
     if (box.hidden) return;
-    const id = $("#d-doc", d).value, n = Math.max(1, Math.min(15, Number($("#d-n", d).value) || 4));
+    const id = $("#d-doc", el).value, n = Math.max(1, Math.min(15, Number($("#d-n", el).value) || 4));
     const doc = state.docs.find((x) => x.id === id), parts = await bookParts(id), est = bookEstimate(parts, n);
-    if ($("#d-doc", d)?.value !== id || !$("#d-schaetz", d)) return;
-    $("#d-schaetz", d).innerHTML = `${doc.pages || "?"} Seiten, ${est.parts} Abschnitte, ${est.requests} KI-Anfragen. ${est.usd ? `<b>Geschätzte Kosten: ${Costs.usd(est.usd[0])} bis ${Costs.usd(est.usd[1])}</b> (Lesemodell für die Abschnitte, dein Modell für Bibel und Plan).` : "Beim kostenlosen Anbieter zählen Tageslimits; das kann dauern."}`;
+    if ($("#d-doc", el)?.value !== id || !$("#d-schaetz", el)) return;
+    $("#d-schaetz", el).innerHTML = `${doc.pages || "?"} Seiten, ${est.parts} Abschnitte, ${est.requests} KI-Anfragen. ${est.usd ? `<b>Geschätzte Kosten: ${Costs.usd(est.usd[0])} bis ${Costs.usd(est.usd[1])}</b> (Lesemodell für die Abschnitte, dein Modell für Bibel und Plan).` : "Beim kostenlosen Anbieter zählen Tageslimits; das kann dauern."}`;
   };
-  d.addEventListener("change", (e) => { if (e.target.name === "weg" || e.target.id === "d-doc" || e.target.id === "d-n") schaetzen(); });
-  const erstes = books.find(lesbar); if (erstes) { $("#d-doc", d).value = erstes.id; $("#d-n", d).value = Math.max(1, Math.min(8, Math.round((erstes.pages || 40) / 12))); }
+  el.addEventListener("change", (e) => { if (e.target.name === "weg" || e.target.id === "d-doc" || e.target.id === "d-n") schaetzen(); });
+  const erstes = books.find(lesbar); if (erstes) { $("#d-doc", el).value = erstes.id; $("#d-n", el).value = Math.max(1, Math.min(8, Math.round((erstes.pages || 40) / 12))); }
 }
 
 /** Ein Buch auswerten und als Abenteuer anlegen – mit Fortschritt und Abbruch. Bei Abbruch oder Fehler bleibt nichts zurück. */
@@ -482,10 +490,11 @@ async function writeRueckblick(a) {
 }
 
 function tabAbenteuer(el, main) {
+  const bindSub = () => $$("[data-absub]", el).forEach((b) => (b.onclick = () => { abSub = b.dataset.absub; viewStart(main); }));
+  if (abSub === "neu") { el.innerHTML = `${abSubNav()}<div id="af"></div>`; bindSub(); adventureForm($("#af", el), main); return; }
   const advs = Camp.adventures(), sess = Camp.sessions(), act = Camp.activeAdv();
-  el.innerHTML = `
+  el.innerHTML = `${abSubNav()}
     <p class="klein">Eine Kampagne besteht aus einem oder mehreren Abenteuern. Jedes hat sein eigenes Orakel (Plan und Ausarbeitung), eigene Dokumente und einen Rückblick. Spätere Abenteuer können auf frühere aufbauen – oder eigenständig sein.</p>
-    <div class="zeile"><button id="ab-neu">＋ Neues Abenteuer</button></div>
     <div id="k-ende-box"></div>
     ${advs.map((a, i) => {
       const ss = sess.filter((x) => x.adv === a.id), played = ss.filter((x) => x.status === "gespielt").length, docs = (a.docIds || []).filter((id) => state.docs.some((d) => d.id === id)).length;
@@ -506,7 +515,7 @@ function tabAbenteuer(el, main) {
         <details class="ab-dok"><summary>Dokumente dieses Abenteuers (${docs})</summary><div class="ab-dok-panel"></div></details>
       </article>`;
     }).join("")}`;
-  $("#ab-neu").onclick = () => newAdventureDialog(main);
+  bindSub();
   $$("article.abenteuer", el).forEach((art) => {
     const a = Camp.advById(art.dataset.adv);
     $(".ab-titel", art).addEventListener("change", (e) => { a.titel = e.target.value.trim() || a.titel; save(); });

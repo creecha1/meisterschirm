@@ -2,6 +2,10 @@
 
 Die App zeigt dasselbe im Menü unter „Was ist neu“ (Quelle: `js/changelog.js`).
 
+## 1.21 – Dezember 2026: Neues Abenteuer als Reiter, Lupe oben rechts
+- „＋ Neues Abenteuer“ ist jetzt ein Unterreiter im Reiter „Abenteuer“ (neben „Meine Abenteuer“) und kein Fenster mehr; der Knopf rechts in der Kampagnen-Leiste führt dorthin
+- Der Knopf oben rechts zeigt eine Lupe und heißt „Fragen & Suchen“; am Handy bleibt nur die gut erkennbare Lupe
+
 ## 1.20 – Dezember 2026: Neues Abenteuer überall, KI-Modus beim Spielen
 - Neues Abenteuer: der Knopf „＋ Neues Abenteuer“ steht in der Reiter-Leiste von „Kampagnen“ (auch auf Orakel, Charaktere, Karten …) – leer, mit dem Orakel oder aus einem Buch
 - Spielen: Die Auswahl der Kampagne bietet jetzt „Die KI leitet“ als anderen Modus (zur KI-Spielleitung)
