@@ -332,3 +332,6 @@ Kampagnen tragen `system` (eingebaute Id, `doc:<id>`, `k:<id>` für analysierte 
 
 ## 53. Freie Quellen holen (v1.29)
 Auf Wunsch: freie Regelwerke/Gamebooks auswählbar, auch aus der Recherche. `js/freie.js`: `HOLEN` (Open5e-API, erlaubt Browser-Zugriff, Lizenzen OGL/CC-BY/ORC → `holeOpen5e` baut Markdown und ruft `importFile`), `LINKS` (Project Aon: Lizenz nur persönlicher Gebrauch, keine Weitergabe; AoN, Wizards, itch.io u. a. erlauben kein Laden aus dem Browser → nur Link), `ladeAdresse(url, art)` (fetch, Dateiendung aus Inhaltstyp; bei CORS-Sperre klare Anleitung). UI: `freieQuellenKarte/-Binden` in Bibliothek und Recherche, Knopf „In die Bibliothek“ je Recherche-Quelle. Bewusst nicht gebaut: Suche in archive.org (meist unlizenzierte Scans).
+
+## 54. Abenteuer kennen ihr Regelwerk (v1.30)
+`doc.system` (eingebaute Id oder `doc:<id>`, leer = unbekannt). `systemAusText` (systeme.js) zählt Treffer der `erkennen`-Muster in Name und Anfang des Buchs; sicher nur bei ≥2 Treffern und doppeltem Abstand zum Zweiten. Bibliotheksliste: Auswahl „gehört zu“ für alle Rollen außer Regelwerk/Hausregeln. Neue Kampagne aus Gamebook belegt `#d-sys` vor, wenn leer.
