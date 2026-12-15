@@ -7,6 +7,7 @@ import { analysiere, analyseSchaetzung, katalogProfil } from "./regelanalyse.js"
 import { SYSTEME, systemFuer, mod as attrMod, vz, wuerfel, wuerfleCoc, PUNKTEKAUF, STANDARD5, F5, AP, FP } from "./systeme.js";
 import { icon } from "./icons.js";
 import { VERSION, CHANGELOG } from "./changelog.js";
+import { HOLEN, LINKS, holeOpen5e, ladeAdresse } from "./freie.js";
 import { importFile, removeDoc, search, formatExcerpts, docText, OCR_SPRACHEN, KINDS, RULE_KINDS, scopedSearch, scopeDocs, scopeIds, readScan, scanEstimate, scanDone, retryFailed } from "./library.js";
 import { roll, describe } from "./dice.js";
 import { generate, STYLES, TYPES } from "./maps.js";
@@ -353,7 +354,7 @@ function newCampaignDialog(main) {
     <div class="k-wege">
       <label class="k-weg"><input type="radio" name="weg" value="leer" checked><b>Selbst bauen – mit Unterstützung</b><small>Du füllst Welt, Abenteuer und Sitzungen selbst. Werkzeuge und die KI helfen jederzeit auf Wunsch (Charakter-Werkstatt, „Fragen &amp; Suchen“, Vorbereitung).</small></label>
       <label class="k-weg"><input type="radio" name="weg" value="orakel"><b>Mit dem Orakel (KI-Planer)</b><small>Die KI entwirft Stimmung, Idee, Kampagnenbibel, Sitzungsplan und Vorlesetexte – du entscheidest bei jedem Schritt.</small></label>
-      <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Erst ein Gamebook in der Bibliothek laden."}</small></label>
+      <label class="k-weg"><input type="radio" name="weg" value="gamebook" ${books.length ? "" : "disabled"}><b>Aus einem Gamebook</b><small>${books.length ? "Ein geladenes Abenteuer wird zur Grundlage." : "Noch keins geladen – Bibliothek → „Freie Regelwerke & Abenteuer“."}</small></label>
     </div>
     ${books.length ? `<label id="d-buch-z" hidden>Gamebook <select id="d-buch">${books.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></label>` : ""}
     <p class="klein">Die bisherige Kampagne bleibt erhalten – du kannst jederzeit oben zurückwechseln.</p>`,
@@ -1163,6 +1164,49 @@ function bubble(m, i) {
 // ======================================================================
 // Ansicht: Bibliothek
 // ======================================================================
+// ---------- Freie Quellen: holen, verlinken, von Adresse laden (Bibliothek und Recherche) ----------
+function freieQuellenKarte(sys = "alle") {
+  const passt = (e) => sys === "alle" || e.system === sys || e.system === "alle";
+  const hat = (e) => state.docs.some((d) => d.name === e.name);
+  const holen = HOLEN.filter(passt), links = LINKS.filter(passt);
+  return `<section class="karte freie">
+    <h2>Freie Regelwerke & Abenteuer</h2>
+    <p class="klein">Kostenlose Quellen mit freier Lizenz. Was sich direkt laden lässt, kommt mit einem Klick in deine Bibliothek – danach zitiert der Assistent daraus mit Fundstelle.</p>
+    ${holen.length ? `<h3>Mit einem Klick holen</h3>${holen.map((e) => `<div class="frei-zeile"><div><b>${esc(e.name)}</b><br><small class="klein">${esc(e.info)} · ${esc(e.lizenz)}</small></div><button class="mini" data-holen="${e.id}" ${hat(e) ? "disabled" : ""}>${hat(e) ? "✓ in der Bibliothek" : "In die Bibliothek holen"}</button></div>`).join("")}` : ""}
+    <h3>Abenteuer & Gamebooks zum Herunterladen</h3>
+    <p class="klein">Diese Seiten erlauben kein Laden aus der App oder verbieten die Weitergabe: dort herunterladen, dann in der Bibliothek unter „Dateien wählen“ ablegen.</p>
+    ${links.map((e) => `<div class="frei-zeile"><div><b>${esc(e.name)}</b><br><small class="klein">${esc(e.info)}</small></div><a class="knopf zweit" href="${esc(e.url)}" target="_blank" rel="noopener">Öffnen ↗</a></div>`).join("")}
+    <h3>Von Internetadresse laden</h3>
+    <div class="zeile"><input class="frei-url" placeholder="https://… (PDF, Textdatei oder Webseite)"><select class="frei-art" aria-label="Rolle">${kindOptions("gamebook")}</select><button class="frei-lade">Laden</button></div>
+    <div class="frei-status klein" role="status"></div>
+  </section>`;
+}
+
+function freieQuellenBinden(root, fertig) {
+  const st = $(".frei-status", root), say = (t, fehler) => { st.textContent = t; st.classList.toggle("fehler", !!fehler); };
+  root.querySelectorAll("[data-holen]").forEach((b) => (b.onclick = async () => {
+    const e = HOLEN.find((x) => x.id === b.dataset.holen);
+    root.querySelectorAll("[data-holen]").forEach((x) => (x.disabled = true));
+    try {
+      say(`Hole „${e.name}“ …`);
+      const r = await holeOpen5e(e, (t) => say(`Hole „${e.name}“ – ${t}`));
+      say(""); toast(`„${e.name}“ geladen (${r.chunks} Abschnitte).`);
+      fertig?.();
+    } catch (err) { say(errMsg(err), true); root.querySelectorAll("[data-holen]").forEach((x) => (x.disabled = false)); }
+  }));
+  $(".frei-lade", root).onclick = async () => {
+    const url = $(".frei-url", root).value.trim();
+    if (!url) return say("Bitte eine Internetadresse eingeben.", true);
+    try {
+      say("Lade …");
+      const r = await ladeAdresse(url, $(".frei-art", root).value, "", (i, n) => say(`Lese Seite ${i} von ${n}`));
+      say(""); toast(`Geladen: ${r.pages} Seiten, ${r.chunks} Abschnitte.`);
+      $(".frei-url", root).value = "";
+      fertig?.();
+    } catch (err) { say(errMsg(err), true); }
+  };
+}
+
 function viewBibliothek(main) {
   main.innerHTML = `
     <section class="karte">
@@ -1175,6 +1219,7 @@ function viewBibliothek(main) {
       <div id="b-status" class="klein"></div>
       <div id="b-liste"></div>
     </section>
+    <div id="b-frei"></div>
     <section class="karte">
       <h2>In den Büchern suchen</h2>
       <p class="klein">Schnelle Stichwortsuche. Für eine Antwort der KI mit Quellen: <button class="mini zweit" id="b-ki-auf" type="button">Fragen &amp; Suchen öffnen</button></p>
@@ -1188,6 +1233,8 @@ function viewBibliothek(main) {
       : '<p class="leer">Noch keine Bücher geladen.</p>';
   };
   renderDocs();
+  $("#b-frei").innerHTML = freieQuellenKarte();
+  freieQuellenBinden($("#b-frei"), () => viewBibliothek(main));
   $("#b-datei").onchange = async (e) => {
     for (const f of e.target.files) {
       try {
@@ -2706,6 +2753,7 @@ function viewRecherche(main) {
         <span class="klein">${usesClaude() ? "Claude sucht im Netz, liest nach und fasst mit Quellen zusammen (je Suche ca. 0,01 $ plus Antwort)." : "Braucht Claude als KI-Anbieter – die Direktsuche unten geht immer."}</span></div>
       <div id="r-erg"></div>
     </section>
+    <div id="r-frei"></div>
     <section class="karte">
       <h3>Direkt suchen <small class="klein">– öffnet einen neuen Tab, kostenlos</small></h3>
       <div id="r-links" class="r-links"></div>
@@ -2715,6 +2763,8 @@ function viewRecherche(main) {
       <div id="r-quellen"></div>
       <p class="klein">Ein gekauftes oder kostenloses Regelwerk als PDF? In der <a href="#bibliothek">Bibliothek</a> laden – dann zitiert der Assistent daraus mit Seitenzahl.</p>
     </section>`;
+  const freiZeigen = () => { $("#r-frei").innerHTML = freieQuellenKarte(sys); freieQuellenBinden($("#r-frei"), freiZeigen); };
+  freiZeigen();
   const q = () => $("#r-q").value.trim();
   const full = () => [q(), SYSTEMS[sys].q].filter(Boolean).join(" ");
   const links = () => {
@@ -2730,19 +2780,24 @@ function viewRecherche(main) {
   links();
   $("#r-q").addEventListener("input", links);
   $("#r-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#r-ki").click(); });
-  $("#r-sys").onchange = (e) => { sys = e.target.value; state.settings.researchSystem = sys; save(); links(); };
+  $("#r-sys").onchange = (e) => { sys = e.target.value; state.settings.researchSystem = sys; save(); links(); freiZeigen(); };
 
   const show = (r) => {
     $("#r-erg").innerHTML = `
       <div class="r-ergebnis">
         <div class="md">${md(r.text)}</div>
-        ${r.sources.length ? `<h4>Quellen</h4><ol class="r-quellenliste">${r.sources.slice(0, 12).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a> <small>${esc(new URL(x.url).hostname.replace(/^www\./, ""))}${x.cited ? " · zitiert" : ""}</small></li>`).join("")}</ol>` : ""}
+        ${r.sources.length ? `<h4>Quellen</h4><ol class="r-quellenliste">${r.sources.slice(0, 12).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a> <small>${esc(new URL(x.url).hostname.replace(/^www\./, ""))}${x.cited ? " · zitiert" : ""}</small> <button class="mini zweit" data-lade="${esc(x.url)}" title="Seite oder PDF in die Bibliothek laden – klappt nur, wenn die Seite das zulässt">In die Bibliothek</button></li>`).join("")}</ol>` : ""}
         <div class="v-platz"></div>
         <div class="zeile"><button class="mini" id="r-notiz">In die Notizen der Kampagne</button><button class="mini" id="r-kopie">⧉ Kopieren</button>
           <span class="klein">${r.searches} ${r.searches === 1 ? "Suche" : "Suchen"}</span></div>
       </div>`;
     if (r.items?.length) showProposals($(".v-platz", main), r.items, { st: r.pstate, store: (v) => (r.pstate = v) });
     const asText = () => `${r.text}\n\nQuellen:\n${r.sources.slice(0, 12).map((x) => `- ${x.title}: ${x.url}`).join("\n")}`;
+    $("#r-erg").querySelectorAll("[data-lade]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true; const alt = b.textContent; b.textContent = "Lädt …";
+      try { const x = await ladeAdresse(b.dataset.lade, /abenteuer|adventure|module|gamebook/i.test(r.q) ? "gamebook" : "regelwerk"); toast(`In der Bibliothek: ${x.pages} Seiten.`); b.textContent = "✓ geladen"; freiZeigen(); }
+      catch (err) { b.disabled = false; b.textContent = alt; toast(errMsg(err), "fehler"); }
+    }));
     $("#r-notiz").onclick = () => { const c = state.campaign; c.notes = `${c.notes ? c.notes + "\n\n" : ""}${r.q}\n${asText()}`; save(); toast(`In die Notizen von „${c.name}“ übernommen.`); };
     $("#r-kopie").onclick = () => { navigator.clipboard.writeText(asText()); toast("Kopiert."); };
   };
